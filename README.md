@@ -14,7 +14,7 @@ your SIEM) for AI agents, and sends every one it finds to Elasticsearch, Splunk,
 webhook. It's headless, read-only, and runs entirely in your environment.
 
 <p align="center">
-  <img src="docs/assets/dashboard-screenshot.png" alt="Screenshot of the Deckard dashboard with found agents" width="100%">
+  <img src="docs/assets/dashboard-screenshot.png" alt="Screenshot of the Deckard dashboard with found agents" width="66%">
 </p>
 
 ## Quickstart
