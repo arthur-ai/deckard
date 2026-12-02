@@ -13,6 +13,10 @@ Deckard scans your systems (cloud AI platforms, endpoints, network logs and
 your SIEM) for AI agents, and sends every one it finds to Elasticsearch, Splunk, your SIEM or any
 webhook. It's headless, read-only, and runs entirely in your environment.
 
+<p align="center">
+  <img src="docs/assets/dashboard-screenshot.png" alt="Screenshot of the Deckard dashboard with found agents" width="66%">
+</p>
+
 ## Quickstart
 
 Find the AI agents on your own machine in a couple of minutes, with no accounts or
