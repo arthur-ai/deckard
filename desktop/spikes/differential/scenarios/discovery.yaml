@@ -1,0 +1,52 @@
+# One config, run by both the engine and the Rust port. The harness sets
+# DECKARD_WEBHOOK_URL to a different receiver path for each, so their events stay apart.
+# The access keys are fake: the fake AWS server picks a fixture set by the key that
+# signed each request (see ../fixtures/).
+version: 1
+schedule:
+  interval: 6h
+  max_concurrent_scans: 1
+sources:
+  # Two regions, every part exercised: pagination, skipped records, people and refused
+  # calls in CloudTrail, gateways and their targets, and parts refused in us-west-2.
+  - name: bedrock-prod
+    vendor: aws_bedrock
+    fields:
+      - {key: regions, value: "us-east-1, us-west-2"}
+      - {key: access_key_id, value: AKIAPRODEXAMPLE00001}
+      - {key: secret_access_key, value: fake-secret-prod}
+    configs:
+      - name: agents-and-callers
+        query: ""
+        query_language: none
+        lookback_window_seconds: 21600
+  # Every part refused: must fail the scan rather than read as an account with no agents.
+  - name: bedrock-denied
+    vendor: aws_bedrock
+    fields:
+      - {key: regions, value: us-east-1}
+      - {key: access_key_id, value: AKIADENIEDEXAMPLE001}
+      - {key: secret_access_key, value: fake-secret-denied}
+    configs:
+      - name: agents-and-callers
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # STS refuses the key, and quotes it back: the scan fails as authentication_failed,
+  # with the key redacted from the outcome's error.
+  - name: bedrock-badkey
+    vendor: aws_bedrock
+    fields:
+      - {key: regions, value: us-east-1}
+      - {key: access_key_id, value: AKIABADKEYEXAMPLE001}
+      - {key: secret_access_key, value: fake-secret-badkey}
+    configs:
+      - name: inventory-only
+        query: ""
+        query_language: none
+        lookback_window_seconds: 3600
+destination:
+  type: webhook
+  url: "${DECKARD_WEBHOOK_URL}"
+  allow_insecure_http: true
+emit_scan_outcomes: true

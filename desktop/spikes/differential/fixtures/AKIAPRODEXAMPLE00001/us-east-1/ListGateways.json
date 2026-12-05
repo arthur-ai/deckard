@@ -1,0 +1,4 @@
+{"pages": [{"items": [
+  {"gatewayId": "gw-alpha-0001", "name": "tools-gateway", "status": "READY", "createdAt": "2026-10-01T00:00:00Z", "updatedAt": "2026-11-20T10:00:00Z", "authorizerType": "CUSTOM_JWT", "protocolType": "MCP"},
+  {"gatewayId": "gw-beta-0002", "name": "", "status": "READY", "createdAt": "2026-10-01T00:00:00Z", "updatedAt": "2026-11-21T10:00:00Z", "authorizerType": "AWS_IAM", "protocolType": "MCP"}
+]}]}

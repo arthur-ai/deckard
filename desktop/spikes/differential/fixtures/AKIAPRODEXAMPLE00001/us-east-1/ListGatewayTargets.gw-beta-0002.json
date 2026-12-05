@@ -1,0 +1,1 @@
+{"error": {"status": 403, "code": "AccessDeniedException", "message": "User: arn:aws:iam::123456789012:user/deckard-scanner is not authorized to perform: bedrock-agentcore:ListGatewayTargets"}}

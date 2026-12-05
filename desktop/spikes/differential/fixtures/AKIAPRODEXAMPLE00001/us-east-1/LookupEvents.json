@@ -1,0 +1,82 @@
+{
+  "pages": [
+    {
+      "Events": [
+        {
+          "EventId": "e1",
+          "EventName": "InvokeModel",
+          "EventSource": "bedrock.amazonaws.com",
+          "EventTime": 1796119200,
+          "CloudTrailEvent": "{\"eventVersion\":\"1.11\",\"eventTime\":\"2026-12-01T10:00:00Z\",\"eventName\":\"InvokeModel\",\"eventType\":\"AwsApiCall\",\"userIdentity\":{\"type\":\"AssumedRole\",\"arn\":\"arn:aws:sts::123456789012:assumed-role/support-bot/session-support-bot\",\"sessionContext\":{\"sessionIssuer\":{\"type\":\"Role\",\"arn\":\"arn:aws:iam::123456789012:role/support-bot\"}}},\"requestParameters\":{\"modelId\":\"anthropic.claude-sonnet-4-5-v1:0\"}}"
+        },
+        {
+          "EventId": "e2",
+          "EventName": "Converse",
+          "EventSource": "bedrock.amazonaws.com",
+          "EventTime": 1796211000,
+          "CloudTrailEvent": "{\"eventVersion\":\"1.11\",\"eventTime\":\"2026-12-02T11:30:00Z\",\"eventName\":\"Converse\",\"eventType\":\"AwsApiCall\",\"userIdentity\":{\"type\":\"AssumedRole\",\"arn\":\"arn:aws:sts::123456789012:assumed-role/support-bot/session-support-bot\",\"sessionContext\":{\"sessionIssuer\":{\"type\":\"Role\",\"arn\":\"arn:aws:iam::123456789012:role/support-bot\"}}},\"requestParameters\":{\"modelId\":\"amazon.nova-pro-v1:0\"}}"
+        },
+        {
+          "EventId": "e3",
+          "EventName": "ConverseStream",
+          "EventSource": "bedrock.amazonaws.com",
+          "EventTime": 1796374800,
+          "CloudTrailEvent": "{\"eventVersion\":\"1.11\",\"eventTime\":\"2026-12-04T09:00:00Z\",\"eventName\":\"ConverseStream\",\"eventType\":\"AwsServiceEvent\",\"userIdentity\":{\"type\":\"AssumedRole\",\"arn\":\"arn:aws:sts::123456789012:assumed-role/support-bot/session-support-bot\",\"sessionContext\":{\"sessionIssuer\":{\"type\":\"Role\",\"arn\":\"arn:aws:iam::123456789012:role/support-bot\"}}},\"requestParameters\":{\"modelId\":\"meta.llama4-v1:0\"}}"
+        },
+        {
+          "EventId": "e4",
+          "EventName": "InvokeModel",
+          "EventSource": "bedrock.amazonaws.com",
+          "EventTime": 1796212800,
+          "CloudTrailEvent": "{\"eventVersion\":\"1.11\",\"eventTime\":\"2026-12-02T12:00:00Z\",\"eventName\":\"InvokeModel\",\"eventType\":\"AwsApiCall\",\"userIdentity\":{\"type\":\"AssumedRole\",\"arn\":\"arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_Admin_abc/alice\",\"sessionContext\":{\"sessionIssuer\":{\"type\":\"Role\",\"arn\":\"arn:aws:iam::123456789012:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_Admin_abc\"}}},\"requestParameters\":{\"modelId\":\"anthropic.claude-sonnet-4-5-v1:0\"}}"
+        },
+        {
+          "EventId": "e5",
+          "EventName": "Converse",
+          "EventSource": "bedrock.amazonaws.com",
+          "EventTime": 1796216400,
+          "CloudTrailEvent": "{\"eventVersion\":\"1.11\",\"eventTime\":\"2026-12-02T13:00:00Z\",\"eventName\":\"Converse\",\"eventType\":\"AwsApiCall\",\"userIdentity\":{\"type\":\"Root\",\"arn\":\"arn:aws:iam::123456789012:root\"},\"requestParameters\":{\"modelId\":\"amazon.nova-lite-v1:0\"}}"
+        },
+        {
+          "EventId": "e6",
+          "EventName": "InvokeModel",
+          "EventSource": "bedrock.amazonaws.com",
+          "EventTime": 1796220000,
+          "CloudTrailEvent": "{\"eventVersion\":\"1.11\",\"eventTime\":\"2026-12-02T14:00:00Z\",\"eventName\":\"InvokeModel\",\"eventType\":\"AwsApiCall\",\"userIdentity\":{\"type\":\"AssumedRole\",\"arn\":\"arn:aws:sts::123456789012:assumed-role/denied-bot/session-denied-bot\",\"sessionContext\":{\"sessionIssuer\":{\"type\":\"Role\",\"arn\":\"arn:aws:iam::123456789012:role/denied-bot\"}}},\"requestParameters\":null,\"errorCode\":\"AccessDenied\"}"
+        },
+        {
+          "EventId": "e7",
+          "EventName": "InvokeModel",
+          "EventSource": "bedrock.amazonaws.com",
+          "EventTime": 1796284800,
+          "CloudTrailEvent": "{\"eventVersion\":\"1.11\",\"eventTime\":\"2026-12-03T08:00:00Z\",\"eventName\":\"InvokeModel\",\"eventType\":\"AwsApiCall\",\"userIdentity\":{\"type\":\"IAMUser\",\"arn\":\"arn:aws:iam::123456789012:user/batch-job\"},\"requestParameters\":{\"modelId\":\"cohere.command-r-v1:0\"},\"errorCode\":\"ThrottlingException\"}"
+        },
+        {
+          "EventId": "e8",
+          "EventName": "ListFoundationModels",
+          "EventSource": "bedrock.amazonaws.com",
+          "EventTime": 1796288400,
+          "CloudTrailEvent": "{\"eventVersion\":\"1.11\",\"eventTime\":\"2026-12-03T09:00:00Z\",\"eventName\":\"ListFoundationModels\",\"eventType\":\"AwsApiCall\",\"userIdentity\":{\"type\":\"AssumedRole\",\"arn\":\"arn:aws:sts::123456789012:assumed-role/support-bot/session-support-bot\",\"sessionContext\":{\"sessionIssuer\":{\"type\":\"Role\",\"arn\":\"arn:aws:iam::123456789012:role/support-bot\"}}},\"requestParameters\":{}}"
+        }
+      ]
+    },
+    {
+      "Events": [
+        {
+          "EventId": "e9",
+          "EventName": "InvokeModelWithResponseStream",
+          "EventSource": "bedrock.amazonaws.com",
+          "EventTime": 1796312700,
+          "CloudTrailEvent": "{\"eventVersion\":\"1.11\",\"eventTime\":\"2026-12-03T15:45:00Z\",\"eventName\":\"InvokeModelWithResponseStream\",\"eventType\":\"AwsApiCall\",\"userIdentity\":{\"type\":\"AssumedRole\",\"arn\":\"arn:aws:sts::123456789012:assumed-role/support-bot/session-support-bot\",\"sessionContext\":{\"sessionIssuer\":{\"type\":\"Role\",\"arn\":\"arn:aws:iam::123456789012:role/support-bot\"}}},\"requestParameters\":{\"modelId\":\"anthropic.claude-sonnet-4-5-v1:0\"}}"
+        },
+        {
+          "EventId": "e10",
+          "EventName": "Converse",
+          "EventSource": "bedrock.amazonaws.com",
+          "EventTime": 1796313600,
+          "CloudTrailEvent": "{\"eventVersion\":\"1.11\",\"eventTime\":\"2026-12-03T16:00:00Z\",\"eventName\":\"Converse\",\"eventType\":\"AwsApiCall\",\"userIdentity\":{\"type\":\"AssumedRole\",\"arn\":\"arn:aws:sts::123456789012:assumed-role/report-writer/session-report-writer\",\"sessionContext\":{\"sessionIssuer\":{\"type\":\"Role\",\"arn\":\"arn:aws:iam::123456789012:role/report-writer\"}}},\"requestParameters\":{}}"
+        }
+      ]
+    }
+  ]
+}

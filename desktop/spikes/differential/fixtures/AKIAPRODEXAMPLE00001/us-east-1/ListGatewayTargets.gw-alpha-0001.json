@@ -1,0 +1,5 @@
+{"pages": [{"items": [
+  {"targetId": "tgt-mcp-1", "name": "github-mcp", "status": "READY", "createdAt": "2026-10-02T00:00:00Z", "updatedAt": "2026-11-22T10:00:00Z", "targetType": "MCP_SERVER"},
+  {"targetId": "tgt-lambda-2", "name": "lookup-fn", "status": "READY", "createdAt": "2026-10-02T00:00:00Z", "updatedAt": "2026-11-22T10:00:00Z", "targetType": "LAMBDA"},
+  {"targetId": "tgt-untyped-3", "name": "mystery", "status": "READY", "createdAt": "2026-10-02T00:00:00Z", "updatedAt": "2026-11-22T10:00:00Z"}
+]}]}

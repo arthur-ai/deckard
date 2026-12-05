@@ -1,0 +1,7 @@
+[workspace]
+resolver = "3"
+members = ["harness", "deckard-headless"]
+
+[workspace.package]
+edition = "2024"
+publish = false

@@ -1,0 +1,5 @@
+target/
+stage/
+download/
+bundle/osquery/osqueryi
+local-scan/
