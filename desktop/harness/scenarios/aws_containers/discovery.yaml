@@ -1,0 +1,104 @@
+# The ECS and EKS scenario: aws_containers sources against the fake AWS
+# (../../fixtures/aws/AKIACONTAINERS*) and the fake Kubernetes (../../fixtures/k8s/),
+# run by both the engine image and deckard-headless. EKS's DescribeCluster names the
+# fake Kubernetes as each cluster's endpoint, with a CA made for the run.
+version: 1
+schedule:
+  interval: 6h
+  max_concurrent_scans: 1
+sources:
+  # Two regions. us-east-1: two ECS clusters (one refused), services in two pages and two
+  # describe batches, a rollout, tasks no service owns, roles from a task definition, an
+  # override and the container instances; four EKS clusters (one being built, one whose
+  # Kubernetes API refuses the key, one failing part-way) with IRSA, Pod Identity, node
+  # groups and a Fargate profile, and every Kubernetes kind. CloudTrail: callers in two
+  # pages, a refused call. us-west-2: no ECS cluster, EKS and CloudTrail refused.
+  - name: containers-prod
+    vendor: aws_containers
+    fields:
+      - {key: regions, value: "us-east-1, us-west-2"}
+      - {key: access_key_id, value: AKIACONTAINERSPROD01}
+      - {key: secret_access_key, value: fake-secret-containers}
+    configs:
+      - name: workloads
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # The same account without CloudTrail, every workload reported.
+  - name: containers-all
+    vendor: aws_containers
+    fields:
+      - {key: regions, value: us-east-1}
+      - {key: read_cloudtrail, value: "no"}
+      - {key: report_all_workloads, value: "Yes"}
+      - {key: access_key_id, value: AKIACONTAINERSPROD01}
+      - {key: secret_access_key, value: fake-secret-containers}
+    configs:
+      - name: workloads
+        query: ""
+        query_language: none
+        lookback_window_seconds: 3600
+  # Every workload listing refused, CloudTrail read: fails as permission_denied, with
+  # the refused scopes reported.
+  - name: containers-denied
+    vendor: aws_containers
+    fields:
+      - {key: regions, value: us-east-1}
+      - {key: access_key_id, value: AKIACONTAINERSDENIED}
+      - {key: secret_access_key, value: fake-secret-denied}
+    configs:
+      - name: workloads
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # STS refuses the key: authentication_failed.
+  - name: containers-badkey
+    vendor: aws_containers
+    fields:
+      - {key: regions, value: us-east-1}
+      - {key: access_key_id, value: AKIACONTAINERSBADKEY}
+      - {key: secret_access_key, value: fake-secret-badkey}
+    configs:
+      - name: workloads
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # Configuration errors: a region that is not one, a flag that is not one, no regions.
+  - name: containers-bad-region
+    vendor: aws_containers
+    fields:
+      - {key: regions, value: "us-east-1, Moon-1"}
+      - {key: access_key_id, value: AKIACONTAINERSPROD01}
+      - {key: secret_access_key, value: fake-secret-containers}
+    configs:
+      - name: workloads
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  - name: containers-bad-flag
+    vendor: aws_containers
+    fields:
+      - {key: regions, value: us-east-1}
+      - {key: report_all_workloads, value: maybe}
+      - {key: access_key_id, value: AKIACONTAINERSPROD01}
+      - {key: secret_access_key, value: fake-secret-containers}
+    configs:
+      - name: workloads
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  - name: containers-no-regions
+    vendor: aws_containers
+    fields:
+      - {key: access_key_id, value: AKIACONTAINERSPROD01}
+      - {key: secret_access_key, value: fake-secret-containers}
+    configs:
+      - name: workloads
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+destination:
+  type: webhook
+  url: "${DECKARD_WEBHOOK_URL}"
+  allow_insecure_http: true
+emit_scan_outcomes: true

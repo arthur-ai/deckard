@@ -1,0 +1,101 @@
+{
+ "pages": [
+  {
+   "services": [
+    {
+     "name": "projects/ctr-prod/locations/us-central1/services/webui",
+     "template": {
+      "containers": [
+       {
+        "image": "ghcr.io/open-webui/open-webui:main",
+        "env": [
+         {
+          "name": "TOKEN",
+          "value": "never-copied"
+         }
+        ]
+       },
+       {
+        "image": "gcr.io/cloud-sql-connectors/proxy:2",
+        "env": [
+         {
+          "name": "TOKEN",
+          "value": "never-copied"
+         }
+        ]
+       }
+      ],
+      "serviceAccount": "agent-sa@ctr-prod.iam.gserviceaccount.com"
+     },
+     "updateTime": "2026-12-01T10:00:00.123456789Z",
+     "createTime": "2026-01-01T00:00:00Z"
+    },
+    {
+     "name": "projects/ctr-prod/locations/europe-west4/services/web",
+     "template": {
+      "containers": [
+       {
+        "image": "nginx:1.27",
+        "env": [
+         {
+          "name": "TOKEN",
+          "value": "never-copied"
+         }
+        ]
+       }
+      ]
+     },
+     "createTime": "2026-06-01T00:00:00Z"
+    }
+   ]
+  },
+  {
+   "services": [
+    {
+     "name": "projects/ctr-prod/services/orphan",
+     "template": {
+      "containers": [
+       {
+        "image": "letta/letta:1"
+       }
+      ]
+     }
+    },
+    {
+     "name": "projects/ctr-prod/locations/us-central1/services/undated",
+     "template": {
+      "containers": [
+       {
+        "image": "letta/letta:1",
+        "env": [
+         {
+          "name": "TOKEN",
+          "value": "never-copied"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "name": "projects/ctr-prod/locations/us-central1/services/plain",
+     "template": {
+      "containers": [
+       {
+        "image": "busybox:1.36",
+        "env": [
+         {
+          "name": "TOKEN",
+          "value": "never-copied"
+         }
+        ]
+       }
+      ],
+      "serviceAccount": "plain@ctr-prod.iam.gserviceaccount.com"
+     },
+     "updateTime": "2026-05-01T00:00:00Z"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,56 @@
+{
+ "serviceaccounts": {
+  "pages": [
+   {
+    "items": []
+   }
+  ]
+ },
+ "replicasets": {
+  "error": {
+   "status": 403,
+   "message": "replicasets.apps is forbidden: User \"scanner\" cannot list resource \"replicasets\" in API group \"apps\" at the cluster scope"
+  }
+ },
+ "deployments": {
+  "pages": [
+   {
+    "items": []
+   }
+  ]
+ },
+ "statefulsets": {
+  "error": {
+   "status": 404,
+   "message": "the server could not find the requested resource"
+  }
+ },
+ "daemonsets": {
+  "pages": [
+   {
+    "items": []
+   }
+  ]
+ },
+ "cronjobs": {
+  "pages": [
+   {
+    "items": []
+   }
+  ]
+ },
+ "jobs": {
+  "pages": [
+   {
+    "items": []
+   }
+  ]
+ },
+ "pods": {
+  "pages": [
+   {
+    "items": []
+   }
+  ]
+ }
+}

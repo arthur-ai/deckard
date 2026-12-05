@@ -27,3 +27,8 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 ureq = { version = "3", default-features = false, features = ["rustls", "json"] }
 tokio = { version = "1", features = ["rt", "time", "macros"] }
+aws-sdk-ecs = "1.162.0"
+aws-sdk-eks = "1.165.0"
+aws-sdk-ec2 = "1.286.0"
+aws-sdk-iam = "1.141.0"
+aws-sigv4 = "1.6.6"

@@ -1,0 +1,24 @@
+{
+ "pages": [
+  {
+   "serviceArns": [
+    "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/agent-web",
+    "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/api",
+    "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/gone",
+    "arn:aws:ecs:us-east-1:111122223333:service/legacy",
+    "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/rollout",
+    "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/nameless",
+    "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/undated"
+   ]
+  },
+  {
+   "serviceArns": [
+    "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/filler-0",
+    "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/filler-1",
+    "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/filler-2",
+    "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/filler-3",
+    "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/filler-4"
+   ]
+  }
+ ]
+}

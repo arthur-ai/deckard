@@ -1,0 +1,120 @@
+{
+ "pages": [
+  {
+   "by": {
+    "arn:aws:ecs:us-east-1:111122223333:task-definition/agent-web:4": {
+     "taskDefinition": {
+      "taskDefinitionArn": "arn:aws:ecs:us-east-1:111122223333:task-definition/agent-web:4",
+      "family": "agent-web",
+      "containerDefinitions": [
+       {
+        "name": "c0",
+        "image": "ghcr.io/openhands/openhands:0.9"
+       },
+       {
+        "name": "c1",
+        "image": "public.ecr.aws/aws-observability/aws-otel-collector:v0.40"
+       }
+      ],
+      "taskRoleArn": "arn:aws:iam::111122223333:role/service-role/agent-task-role",
+      "executionRoleArn": "arn:aws:iam::111122223333:role/ecsTaskExecutionRole"
+     }
+    },
+    "arn:aws:ecs:us-east-1:111122223333:task-definition/api:1": {
+     "taskDefinition": {
+      "taskDefinitionArn": "arn:aws:ecs:us-east-1:111122223333:task-definition/api:1",
+      "family": "api",
+      "containerDefinitions": [
+       {
+        "name": "c0",
+        "image": "nginx:1.27"
+       }
+      ],
+      "taskRoleArn": "arn:aws:iam::111122223333:role/api-role",
+      "executionRoleArn": "arn:aws:iam::111122223333:role/ecsTaskExecutionRole"
+     }
+    },
+    "arn:aws:ecs:us-east-1:111122223333:task-definition/legacy:2": {
+     "taskDefinition": {
+      "taskDefinitionArn": "arn:aws:ecs:us-east-1:111122223333:task-definition/legacy:2",
+      "family": "legacy",
+      "containerDefinitions": [
+       {
+        "name": "c0",
+        "image": "paulgauthier/aider:v0.80"
+       }
+      ],
+      "executionRoleArn": "arn:aws:iam::111122223333:role/ecsTaskExecutionRole"
+     }
+    },
+    "arn:aws:ecs:us-east-1:111122223333:task-definition/webui:7": {
+     "taskDefinition": {
+      "taskDefinitionArn": "arn:aws:ecs:us-east-1:111122223333:task-definition/webui:7",
+      "family": "webui",
+      "containerDefinitions": [
+       {
+        "name": "c0",
+        "image": "ghcr.io/open-webui/open-webui:v0.6"
+       }
+      ],
+      "taskRoleArn": "arn:aws:iam::111122223333:role/webui-role",
+      "executionRoleArn": "arn:aws:iam::111122223333:role/ecsTaskExecutionRole"
+     }
+    },
+    "arn:aws:ecs:us-east-1:111122223333:task-definition/webui:6": {
+     "taskDefinition": {
+      "taskDefinitionArn": "arn:aws:ecs:us-east-1:111122223333:task-definition/webui:6",
+      "family": "webui",
+      "containerDefinitions": [
+       {
+        "name": "c0",
+        "image": "ghcr.io/open-webui/open-webui:v0.5"
+       }
+      ],
+      "taskRoleArn": "arn:aws:iam::111122223333:role/webui-role",
+      "executionRoleArn": "arn:aws:iam::111122223333:role/ecsTaskExecutionRole"
+     }
+    },
+    "arn:aws:ecs:us-east-1:111122223333:task-definition/hermes:1": {
+     "taskDefinition": {
+      "taskDefinitionArn": "arn:aws:ecs:us-east-1:111122223333:task-definition/hermes:1",
+      "family": "hermes",
+      "containerDefinitions": [
+       {
+        "name": "c0",
+        "image": "nousresearch/hermes-agent:latest"
+       }
+      ],
+      "executionRoleArn": "arn:aws:iam::111122223333:role/ecsTaskExecutionRole"
+     }
+    },
+    "arn:aws:ecs:us-east-1:111122223333:task-definition/nightly-agent:3": {
+     "taskDefinition": {
+      "taskDefinitionArn": "arn:aws:ecs:us-east-1:111122223333:task-definition/nightly-agent:3",
+      "family": "nightly-agent",
+      "containerDefinitions": [
+       {
+        "name": "c0",
+        "image": "letta/letta:0.6"
+       }
+      ],
+      "executionRoleArn": "arn:aws:iam::111122223333:role/ecsTaskExecutionRole"
+     }
+    },
+    "arn:aws:ecs:us-east-1:111122223333:task-definition/filler:1": {
+     "taskDefinition": {
+      "taskDefinitionArn": "arn:aws:ecs:us-east-1:111122223333:task-definition/filler:1",
+      "family": "filler",
+      "containerDefinitions": [
+       {
+        "name": "c0",
+        "image": "busybox:1.36"
+       }
+      ],
+      "executionRoleArn": "arn:aws:iam::111122223333:role/ecsTaskExecutionRole"
+     }
+    }
+   }
+  }
+ ]
+}

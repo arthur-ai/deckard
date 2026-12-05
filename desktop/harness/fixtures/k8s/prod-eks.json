@@ -1,0 +1,515 @@
+{
+ "serviceaccounts": {
+  "pages": [
+   {
+    "items": [
+     {
+      "metadata": {
+       "namespace": "team-a",
+       "name": "agent-sa",
+       "annotations": {
+        "eks.amazonaws.com/role-arn": " arn:aws:iam::111122223333:role/agent-task-role "
+       }
+      }
+     },
+     {
+      "metadata": {
+       "namespace": "team-a",
+       "name": "default"
+      }
+     },
+     {
+      "metadata": {
+       "namespace": "team-a",
+       "name": "pi-sa"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "replicasets": {
+  "pages": [
+   {
+    "items": [
+     {
+      "metadata": {
+       "namespace": "team-a",
+       "name": "web-5d9f",
+       "ownerReferences": [
+        {
+         "kind": "Deployment",
+         "name": "web"
+        }
+       ]
+      }
+     },
+     {
+      "metadata": {
+       "namespace": "team-c",
+       "name": "canary-77aa",
+       "ownerReferences": [
+        {
+         "kind": "Rollout",
+         "name": "canary"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "deployments": {
+  "pages": [
+   {
+    "items": [
+     {
+      "metadata": {
+       "namespace": "team-a",
+       "name": "agent",
+       "creationTimestamp": "2026-11-01T00:00:00Z"
+      },
+      "spec": {
+       "template": {
+        "metadata": {
+         "labels": {}
+        },
+        "spec": {
+         "containers": [
+          {
+           "name": "c0",
+           "image": "ghcr.io/block/goose:1.0",
+           "env": [
+            {
+             "name": "SECRET",
+             "value": "never-copied"
+            }
+           ]
+          }
+         ],
+         "serviceAccountName": "agent-sa"
+        }
+       }
+      },
+      "status": {
+       "conditions": [
+        {
+         "type": "Available",
+         "lastUpdateTime": "2026-12-02T08:00:00.123456789Z",
+         "lastTransitionTime": "2026-11-30T00:00:00Z"
+        }
+       ]
+      }
+     },
+     {
+      "metadata": {
+       "namespace": "team-a",
+       "name": "web",
+       "creationTimestamp": "2026-10-01T00:00:00Z"
+      },
+      "spec": {
+       "template": {
+        "metadata": {
+         "labels": {}
+        },
+        "spec": {
+         "containers": [
+          {
+           "name": "c0",
+           "image": "nginx:1.27",
+           "env": [
+            {
+             "name": "SECRET",
+             "value": "never-copied"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      }
+     },
+     {
+      "metadata": {
+       "namespace": "kube-system",
+       "name": "coredns",
+       "creationTimestamp": "2026-01-01T00:00:00Z"
+      },
+      "spec": {
+       "template": {
+        "metadata": {
+         "labels": {}
+        },
+        "spec": {
+         "containers": [
+          {
+           "name": "c0",
+           "image": "coredns:1.11",
+           "env": [
+            {
+             "name": "SECRET",
+             "value": "never-copied"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   },
+   {
+    "items": [
+     {
+      "metadata": {
+       "namespace": "amazon-cloudwatch",
+       "name": "agent",
+       "creationTimestamp": "2026-01-01T00:00:00Z"
+      },
+      "spec": {
+       "template": {
+        "metadata": {
+         "labels": {}
+        },
+        "spec": {
+         "containers": [
+          {
+           "name": "c0",
+           "image": "ghcr.io/block/goose:1.0",
+           "env": [
+            {
+             "name": "SECRET",
+             "value": "never-copied"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      }
+     },
+     {
+      "metadata": {
+       "namespace": "team-a",
+       "name": "",
+       "creationTimestamp": "2026-01-01T00:00:00Z"
+      },
+      "spec": {
+       "template": {
+        "metadata": {
+         "labels": {}
+        },
+        "spec": {
+         "containers": [
+          {
+           "name": "c0",
+           "image": "ghcr.io/block/goose:1.0",
+           "env": [
+            {
+             "name": "SECRET",
+             "value": "never-copied"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "statefulsets": {
+  "pages": [
+   {
+    "items": [
+     {
+      "metadata": {
+       "namespace": "team-a",
+       "name": "vector-db",
+       "creationTimestamp": "2026-09-01T00:00:00Z"
+      },
+      "spec": {
+       "template": {
+        "metadata": {
+         "labels": {}
+        },
+        "spec": {
+         "containers": [
+          {
+           "name": "c0",
+           "image": "qdrant/qdrant:v1.12",
+           "env": [
+            {
+             "name": "SECRET",
+             "value": "never-copied"
+            }
+           ]
+          }
+         ],
+         "serviceAccountName": "pi-sa"
+        }
+       }
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "daemonsets": {
+  "pages": [
+   {
+    "items": []
+   }
+  ]
+ },
+ "cronjobs": {
+  "pages": [
+   {
+    "items": [
+     {
+      "metadata": {
+       "namespace": "team-b",
+       "name": "nightly",
+       "creationTimestamp": "2026-08-01T00:00:00Z"
+      },
+      "spec": {
+       "jobTemplate": {
+        "spec": {
+         "template": {
+          "metadata": {
+           "labels": {}
+          },
+          "spec": {
+           "containers": [
+            {
+             "name": "c0",
+             "image": "nousresearch/hermes-agent:v2",
+             "env": [
+              {
+               "name": "SECRET",
+               "value": "never-copied"
+              }
+             ]
+            }
+           ]
+          }
+         }
+        }
+       }
+      },
+      "status": {
+       "lastScheduleTime": "2026-12-04T02:00:00Z"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "jobs": {
+  "pages": [
+   {
+    "items": [
+     {
+      "metadata": {
+       "namespace": "team-b",
+       "name": "nightly-29001",
+       "ownerReferences": [
+        {
+         "kind": "CronJob",
+         "name": "nightly"
+        }
+       ],
+       "creationTimestamp": "2026-12-04T02:00:00Z"
+      },
+      "spec": {
+       "template": {
+        "metadata": {
+         "labels": {}
+        },
+        "spec": {
+         "containers": [
+          {
+           "name": "c0",
+           "image": "nousresearch/hermes-agent:v2",
+           "env": [
+            {
+             "name": "SECRET",
+             "value": "never-copied"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      }
+     },
+     {
+      "metadata": {
+       "namespace": "team-b",
+       "name": "one-off",
+       "ownerReferences": [
+        {
+         "kind": "JobSet",
+         "name": "js"
+        }
+       ],
+       "creationTimestamp": "2026-12-03T00:00:00+02:00"
+      },
+      "spec": {
+       "template": {
+        "metadata": {
+         "labels": {}
+        },
+        "spec": {
+         "containers": [
+          {
+           "name": "c0",
+           "image": "busybox:1.36",
+           "env": [
+            {
+             "name": "SECRET",
+             "value": "never-copied"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "pods": {
+  "pages": [
+   {
+    "items": [
+     {
+      "metadata": {
+       "namespace": "team-a",
+       "name": "web-5d9f-x1",
+       "ownerReferences": [
+        {
+         "kind": "ReplicaSet",
+         "name": "web-5d9f"
+        }
+       ],
+       "creationTimestamp": "2026-12-01T00:00:00Z"
+      },
+      "spec": {
+       "containers": [
+        {
+         "image": "nginx:1.27"
+        }
+       ]
+      }
+     },
+     {
+      "metadata": {
+       "namespace": "team-c",
+       "name": "canary-77aa-q",
+       "ownerReferences": [
+        {
+         "kind": "ReplicaSet",
+         "name": "canary-77aa"
+        }
+       ],
+       "creationTimestamp": "2026-12-01T00:00:00Z"
+      },
+      "spec": {
+       "containers": [
+        {
+         "image": "letta/letta:0.6"
+        }
+       ]
+      },
+      "status": {
+       "startTime": "2026-12-01T00:00:05Z",
+       "containerStatuses": [
+        {
+         "image": "letta/letta:0.6",
+         "imageID": "docker.io/letta/letta@sha256:eee555"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "items": [
+     {
+      "metadata": {
+       "namespace": "serverless-x",
+       "name": "fn",
+       "labels": {
+        "tier": "fun"
+       },
+       "creationTimestamp": "2026-12-02T00:00:00Z"
+      },
+      "spec": {
+       "initContainers": [
+        {
+         "image": "busybox:1.36"
+        }
+       ],
+       "containers": [
+        {
+         "image": "ghcr.io/open-webui/open-webui@sha256:fff666"
+        }
+       ]
+      },
+      "status": {
+       "containerStatuses": [
+        {
+         "image": "ghcr.io/open-webui/open-webui@sha256:fff666",
+         "imageID": "ghcr.io/open-webui/open-webui@sha256:fff666"
+        }
+       ],
+       "initContainerStatuses": [
+        {
+         "image": "busybox:1.36",
+         "imageID": "docker.io/library/busybox@sha256:999"
+        }
+       ]
+      }
+     },
+     {
+      "metadata": {
+       "namespace": "serverless-x",
+       "name": "node-fn",
+       "labels": {
+        "tier": "batch"
+       },
+       "creationTimestamp": "2026-12-02T00:00:00Z"
+      },
+      "spec": {
+       "containers": [
+        {
+         "image": "paulgauthier/aider:v0.81"
+        }
+       ]
+      }
+     },
+     {
+      "metadata": {
+       "namespace": "team-d",
+       "name": "undated"
+      },
+      "spec": {
+       "containers": [
+        {
+         "image": "sweagent/swe-agent:1.0"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

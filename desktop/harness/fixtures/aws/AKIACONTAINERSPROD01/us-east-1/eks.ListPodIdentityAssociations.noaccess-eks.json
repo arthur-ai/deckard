@@ -1,0 +1,7 @@
+{
+ "error": {
+  "status": 403,
+  "code": "AccessDeniedException",
+  "message": "not authorized: eks:ListPodIdentityAssociations"
+ }
+}

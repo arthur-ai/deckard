@@ -1,0 +1,17 @@
+{
+ "pages": [
+  {
+   "clusters": [
+    {
+     "name": "gke-noauth",
+     "location": "us-west1",
+     "status": "RUNNING",
+     "endpoint": "${K8S_HOSTPORT}/gke-noauth",
+     "masterAuth": {
+      "clusterCaCertificate": "${K8S_CA}"
+     }
+    }
+   ]
+  }
+ ]
+}

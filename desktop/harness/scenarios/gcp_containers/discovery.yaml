@@ -1,0 +1,121 @@
+# The Cloud Run and GKE scenario: gcp_containers sources against the fake Google
+# (../../fixtures/gcp/ctr-*) and the fake Kubernetes (../../fixtures/k8s/gke-*), run by
+# both the engine image and deckard-headless. GKE's cluster listing names the fake
+# Kubernetes as each cluster's endpoint, with a CA made for the run. Service account keys
+# are made per run, as in the gcp scenario.
+version: 1
+schedule:
+  interval: 6h
+  max_concurrent_scans: 1
+sources:
+  # Two projects. ctr-prod: Cloud Run services in two pages (one unaddressable, one
+  # undated), jobs in every region Cloud Run serves (one refused), three clusters (one
+  # stopping, one whose Kubernetes API refuses the key) and one with Workload Identity
+  # and a legacy node pool, the default compute account resolved, and AI callers from
+  # the audit log. ctr-second: Cloud Run and the audit log refused, no clusters.
+  - name: run-gke-prod
+    vendor: gcp_containers
+    fields:
+      - {key: project_ids, value: "ctr-prod, ctr-second"}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/scanner.json"}}
+    configs:
+      - name: workloads
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # Jobs in the regions named, every workload reported, the default account unresolved
+  # (Resource Manager refused), GKE not enabled.
+  - name: run-gke-regions
+    vendor: gcp_containers
+    fields:
+      - {key: project_ids, value: ctr-third}
+      - {key: regions, value: us-east4}
+      - {key: report_all_workloads, value: "true"}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/second.json"}}
+    configs:
+      - name: workloads
+        query: ""
+        query_language: none
+        lookback_window_seconds: 86400
+  # No key: Application Default Credentials, allowed by ARTHUR_ENGINE_GCP_CONTAINERS_ALLOW_ADC.
+  - name: run-gke-adc
+    vendor: gcp_containers
+    fields:
+      - {key: project_ids, value: ctr-third}
+      - {key: regions, value: us-east4}
+    configs:
+      - name: workloads
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # Every listing refused: permission_denied, with the refused scopes reported.
+  - name: run-gke-denied
+    vendor: gcp_containers
+    fields:
+      - {key: project_ids, value: ctr-denied}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/scanner.json"}}
+    configs:
+      - name: workloads
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # A cluster's Kubernetes API answers 401: the scan ends as authentication_failed.
+  - name: run-gke-kube401
+    vendor: gcp_containers
+    fields:
+      - {key: project_ids, value: ctr-kube401}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/scanner.json"}}
+    configs:
+      - name: workloads
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # A revoked key: the token endpoint refuses it, authentication_failed.
+  - name: run-gke-revoked
+    vendor: gcp_containers
+    fields:
+      - {key: project_ids, value: ctr-prod}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/revoked.json"}}
+    configs:
+      - name: workloads
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # Configuration errors: a project name, a region that is not one, a flag that is not one.
+  - name: run-gke-bad-project
+    vendor: gcp_containers
+    fields:
+      - {key: project_ids, value: "ctr-prod, My Project"}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/scanner.json"}}
+    configs:
+      - name: workloads
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  - name: run-gke-bad-region
+    vendor: gcp_containers
+    fields:
+      - {key: project_ids, value: ctr-prod}
+      - {key: regions, value: "us-central1, US-East4"}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/scanner.json"}}
+    configs:
+      - name: workloads
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  - name: run-gke-bad-flag
+    vendor: gcp_containers
+    fields:
+      - {key: project_ids, value: ctr-prod}
+      - {key: report_all_workloads, value: "2"}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/scanner.json"}}
+    configs:
+      - name: workloads
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+destination:
+  type: webhook
+  url: "${DECKARD_WEBHOOK_URL}"
+  allow_insecure_http: true
+emit_scan_outcomes: true

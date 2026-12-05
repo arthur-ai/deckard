@@ -36,6 +36,7 @@
 
 mod fake_aws;
 mod fake_google;
+mod fake_k8s;
 mod normalize;
 mod proxy;
 mod serve;
@@ -168,6 +169,9 @@ async fn main() -> Result<()> {
     tokio::spawn(async move { proxy::serve(proxy_listener, &serving, proxied).await });
     let google = Google { proxy: format!("http://127.0.0.1:{proxy_port}"), ca: tls.ca.clone() };
 
+    let k8s = fake_k8s::start(&root.join("out/k8s-tls"), root.join("fixtures/k8s"), state.clone()).await?;
+    println!("fake Kubernetes on {k8s}");
+
     let local = root.join("fixtures/local");
     let keys = root.join("out/gcp-keys");
     proxy::make_service_accounts(&keys)?;
@@ -186,6 +190,22 @@ async fn main() -> Result<()> {
                 ("HARNESS_KEYS".into(), keys.display().to_string()),
                 ("GOOGLE_APPLICATION_CREDENTIALS".into(), keys.join("adc.json").display().to_string()),
                 ("ARTHUR_ENGINE_GCP_VERTEX_ALLOW_ADC".into(), "true".into()),
+            ],
+        },
+        Scenario {
+            name: "aws_containers",
+            dir: root.join("scenarios/aws_containers"),
+            mounts: Vec::new(),
+            env: Vec::new(),
+        },
+        Scenario {
+            name: "gcp_containers",
+            dir: root.join("scenarios/gcp_containers"),
+            mounts: vec![keys.clone()],
+            env: vec![
+                ("HARNESS_KEYS".into(), keys.display().to_string()),
+                ("GOOGLE_APPLICATION_CREDENTIALS".into(), keys.join("adc.json").display().to_string()),
+                ("ARTHUR_ENGINE_GCP_CONTAINERS_ALLOW_ADC".into(), "true".into()),
             ],
         },
     ];

@@ -1,0 +1,17 @@
+{
+ "pages": [
+  {
+   "containerInstances": [
+    {
+     "containerInstanceArn": "arn:aws:ecs:us-east-1:111122223333:container-instance/prod-ecs/ci-1",
+     "ec2InstanceId": "i-0aaa1111"
+    },
+    {
+     "containerInstanceArn": "arn:aws:ecs:us-east-1:111122223333:container-instance/prod-ecs/ci-2",
+     "ec2InstanceId": "i-0bbb2222"
+    }
+   ],
+   "failures": []
+  }
+ ]
+}

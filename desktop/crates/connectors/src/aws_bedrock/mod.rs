@@ -1,7 +1,7 @@
 //! AWS Bedrock's side of a scan. Port of `discovery/cloud/aws_bedrock/connector.py`;
 //! its module docstring is the spec, and this follows it part by part.
 
-mod client;
+pub mod client;
 
 use std::collections::{BTreeMap, BTreeSet};
 

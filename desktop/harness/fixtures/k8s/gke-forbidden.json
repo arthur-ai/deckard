@@ -1,0 +1,6 @@
+{
+ "error": {
+  "status": 403,
+  "message": "serviceaccounts is forbidden: User \"scanner@harness-prod.iam.gserviceaccount.com\" cannot list resource \"replicasets\""
+ }
+}

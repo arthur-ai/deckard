@@ -1,0 +1,63 @@
+{
+ "pages": [
+  {
+   "clusters": [
+    {
+     "name": "gke-prod",
+     "location": "us-central1",
+     "status": "RUNNING",
+     "endpoint": "${K8S_HOSTPORT}/gke-prod",
+     "masterAuth": {
+      "clusterCaCertificate": "${K8S_CA}"
+     },
+     "workloadIdentityConfig": {
+      "workloadPool": "ctr-prod.svc.id.goog"
+     },
+     "nodePools": [
+      {
+       "name": "pool-1",
+       "config": {
+        "serviceAccount": "nodes@ctr-prod.iam.gserviceaccount.com",
+        "workloadMetadataConfig": {
+         "mode": "GKE_METADATA"
+        }
+       }
+      },
+      {
+       "name": "pool-legacy",
+       "config": {
+        "workloadMetadataConfig": {
+         "mode": "GCE_METADATA"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "name": "gke-stopping",
+     "location": "us-east1",
+     "status": "STOPPING",
+     "endpoint": "10.0.0.1"
+    },
+    {
+     "name": "gke-forbidden",
+     "location": "us-east1-b",
+     "endpoint": "${K8S_HOSTPORT}/gke-forbidden",
+     "masterAuth": {
+      "clusterCaCertificate": "${K8S_CA}"
+     },
+     "nodePools": [
+      {
+       "config": {
+        "serviceAccount": "nodes@ctr-prod.iam.gserviceaccount.com"
+       }
+      }
+     ]
+    }
+   ],
+   "missingZones": [
+    "asia-east1-a"
+   ]
+  }
+ ]
+}

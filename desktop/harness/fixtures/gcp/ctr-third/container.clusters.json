@@ -1,0 +1,12 @@
+{
+ "error": {
+  "status": 404,
+  "body": {
+   "error": {
+    "code": 404,
+    "message": "Kubernetes Engine API is not enabled",
+    "status": "NOT_FOUND"
+   }
+  }
+ }
+}

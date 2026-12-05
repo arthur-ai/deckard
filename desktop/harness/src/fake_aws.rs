@@ -19,6 +19,8 @@
 //! any: a missing fixture would otherwise read as a refused part in both
 //! implementations and pass.
 
+mod containers;
+
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -63,6 +65,10 @@ enum Protocol {
     RestJson,
     Json11,
     Query,
+    /// ECS: JSON 1.1 paged by `nextToken`, not CloudTrail's `NextToken`.
+    Json11Lower,
+    /// EC2's own query protocol: XML in EC2's shape, errors in `<Response><Errors>`.
+    Ec2,
 }
 
 struct Call {
@@ -74,6 +80,10 @@ struct Call {
     fixture: String,
     page: usize,
     protocol: Protocol,
+    /// What a describe call asked for, recorded beside the call (see `containers`).
+    detail: String,
+    /// The request's JSON body, or its form for a query protocol, for `containers`.
+    request: Value,
 }
 
 pub async fn handle(
@@ -95,8 +105,9 @@ pub async fn handle(
         let mut recorded = state.recorded.lock().unwrap();
         let phase = recorded.phase.clone();
         recorded.calls.entry(phase).or_default().push(format!(
-            "{} {} {} {} page={}",
-            call.akid, call.service, call.region, call.fixture, call.page
+            "{} {} {} {} page={}{}",
+            call.akid, call.service, call.region, call.fixture, call.page,
+            if call.detail.is_empty() { String::new() } else { format!(" {}", call.detail) }
         ));
     }
     let Some(fixture) = load(&state, &call) else {
@@ -116,14 +127,25 @@ pub async fn handle(
         state.recorded.lock().unwrap().misses.push(line.clone());
         return error(&call.protocol, 400, "FixtureMissing", &line);
     };
+    let page = &match containers::select(&call, page) {
+        Ok(page) => page,
+        Err(line) => {
+            state.recorded.lock().unwrap().misses.push(line.clone());
+            return error(&call.protocol, 400, "FixtureMissing", &line);
+        }
+    };
     if let Some(e) = page.get("error") {
         return fixture_error(&call.protocol, e);
     }
     let more = call.page + 1 < pages.len();
     let token = more.then(|| format!("page-{}", call.page + 1));
+    if let Some(response) = containers::respond(&call, page) {
+        return response;
+    }
     match call.protocol {
         Protocol::Query => sts_response(&call.operation, page),
-        Protocol::RestJson | Protocol::Json11 => {
+        Protocol::Ec2 => error(&call.protocol, 400, "FixtureMissing", "no EC2 response for this call"),
+        Protocol::RestJson | Protocol::Json11 | Protocol::Json11Lower => {
             let mut body = page.clone();
             if let (Some(token), Some(map)) = (token, body.as_object_mut()) {
                 let key = if matches!(call.protocol, Protocol::Json11) {
@@ -133,7 +155,7 @@ pub async fn handle(
                 };
                 map.insert(key.into(), Value::String(token));
             }
-            let content_type = if matches!(call.protocol, Protocol::Json11) {
+            let content_type = if matches!(call.protocol, Protocol::Json11 | Protocol::Json11Lower) {
                 "application/x-amz-json-1.1"
             } else {
                 "application/json"
@@ -141,7 +163,7 @@ pub async fn handle(
             (
                 StatusCode::OK,
                 [(header::CONTENT_TYPE, content_type)],
-                body.to_string(),
+                crate::fake_k8s::fill(body.to_string()),
             )
                 .into_response()
         }
@@ -221,6 +243,21 @@ fn identify(method: &Method, uri: &Uri, headers: &HeaderMap, body: &[u8]) -> Res
                 Protocol::Json11,
             )
         }
+        "ecs" | "eks" | "ec2" | "iam" => {
+            let (operation, fixture, page, protocol, detail, request) =
+                containers::identify(service, method, path, &query, headers, body)?;
+            return Ok(Call {
+                akid: akid.to_string(),
+                region: region.to_string(),
+                service: service.to_string(),
+                operation,
+                fixture,
+                page,
+                protocol,
+                detail,
+                request,
+            });
+        }
         other => return Err(format!("unknown service {other} {method} {path}")),
     };
     Ok(Call {
@@ -231,6 +268,8 @@ fn identify(method: &Method, uri: &Uri, headers: &HeaderMap, body: &[u8]) -> Res
         fixture,
         page,
         protocol,
+        detail: String::new(),
+        request: Value::Null,
     })
 }
 
@@ -271,10 +310,22 @@ fn error(protocol: &Protocol, status: u16, code: &str, message: &str) -> Respons
                 .insert("x-amzn-ErrorType", HeaderValue::from_str(code).unwrap());
             response
         }
-        Protocol::Json11 => (
+        Protocol::Json11 | Protocol::Json11Lower => (
             status,
             [(header::CONTENT_TYPE, "application/x-amz-json-1.1")],
             json!({"__type": code, "message": message}).to_string(),
+        )
+            .into_response(),
+        Protocol::Ec2 => (
+            status,
+            [(header::CONTENT_TYPE, "text/xml")],
+            format!(
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Response><Errors><Error><Code>{}</Code>\
+                 <Message>{}</Message></Error></Errors>\
+                 <RequestID>00000000-0000-0000-0000-000000000000</RequestID></Response>",
+                xml(code),
+                xml(message)
+            ),
         )
             .into_response(),
         Protocol::Query => (

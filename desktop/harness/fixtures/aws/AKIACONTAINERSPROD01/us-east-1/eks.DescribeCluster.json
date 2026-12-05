@@ -1,0 +1,60 @@
+{
+ "pages": [
+  {
+   "by": {
+    "prod-eks": {
+     "cluster": {
+      "name": "prod-eks",
+      "arn": "arn:aws:eks:us-east-1:111122223333:cluster/prod-eks",
+      "status": "ACTIVE",
+      "endpoint": "${K8S_ENDPOINT}/prod-eks",
+      "certificateAuthority": {
+       "data": "${K8S_CA}"
+      },
+      "version": "1.31",
+      "createdAt": 1760000000
+     }
+    },
+    "building-eks": {
+     "cluster": {
+      "name": "building-eks",
+      "arn": "arn:aws:eks:us-east-1:111122223333:cluster/building-eks",
+      "status": "CREATING",
+      "endpoint": "${K8S_ENDPOINT}/building-eks",
+      "certificateAuthority": {
+       "data": "${K8S_CA}"
+      },
+      "version": "1.31",
+      "createdAt": 1760000000
+     }
+    },
+    "noaccess-eks": {
+     "cluster": {
+      "name": "noaccess-eks",
+      "arn": "arn:aws:eks:us-east-1:111122223333:cluster/noaccess-eks",
+      "status": "ACTIVE",
+      "endpoint": "${K8S_ENDPOINT}/noaccess-eks",
+      "certificateAuthority": {
+       "data": "${K8S_CA}"
+      },
+      "version": "1.31",
+      "createdAt": 1760000000
+     }
+    },
+    "failing-eks": {
+     "cluster": {
+      "name": "failing-eks",
+      "arn": "arn:aws:eks:us-east-1:111122223333:cluster/failing-eks",
+      "status": "UPDATING",
+      "endpoint": "${K8S_ENDPOINT}/failing-eks",
+      "certificateAuthority": {
+       "data": "${K8S_CA}"
+      },
+      "version": "1.31",
+      "createdAt": 1760000000
+     }
+    }
+   }
+  }
+ ]
+}

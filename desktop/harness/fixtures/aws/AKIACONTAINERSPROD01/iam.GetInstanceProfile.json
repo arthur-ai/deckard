@@ -1,0 +1,13 @@
+{
+ "pages": [
+  {
+   "by": {
+    "ecs-instance-profile": {
+     "roles": [
+      "arn:aws:iam::111122223333:role/ecs-instance-role"
+     ]
+    }
+   }
+  }
+ ]
+}

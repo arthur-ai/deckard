@@ -1,0 +1,14 @@
+{
+ "pages": [
+  {
+   "nodegroups": [
+    "ng-1"
+   ]
+  },
+  {
+   "nodegroups": [
+    "ng-2"
+   ]
+  }
+ ]
+}

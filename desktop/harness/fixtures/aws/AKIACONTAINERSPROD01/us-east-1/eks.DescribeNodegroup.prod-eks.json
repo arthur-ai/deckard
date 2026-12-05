@@ -1,0 +1,22 @@
+{
+ "pages": [
+  {
+   "by": {
+    "ng-1": {
+     "nodegroup": {
+      "nodegroupName": "ng-1",
+      "clusterName": "prod-eks",
+      "nodeRole": "arn:aws:iam::111122223333:role/eks-node-role"
+     }
+    },
+    "ng-2": {
+     "nodegroup": {
+      "nodegroupName": "ng-2",
+      "clusterName": "prod-eks",
+      "nodeRole": "arn:aws:iam::111122223333:role/gpu-node-role"
+     }
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+{
+ "pages": [
+  {
+   "clusters": [
+    "prod-eks",
+    "building-eks"
+   ]
+  },
+  {
+   "clusters": [
+    "noaccess-eks",
+    "failing-eks"
+   ]
+  }
+ ]
+}

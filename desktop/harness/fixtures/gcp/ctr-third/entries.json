@@ -1,0 +1,21 @@
+{
+ "pages": [
+  {
+   "entries": [
+    {
+     "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "authenticationInfo": {
+       "principalEmail": "runner@ctr-third.iam.gserviceaccount.com"
+      },
+      "serviceName": "aiplatform.googleapis.com",
+      "methodName": "google.cloud.aiplatform.v1.PredictionService.GenerateContent",
+      "resourceName": "projects/ctr-third/locations/us-east4/publishers/google/models/gemini-2.5-flash"
+     },
+     "timestamp": "2026-11-12T00:00:00Z",
+     "logName": "projects/ctr-third/logs/cloudaudit.googleapis.com%2Fdata_access"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,37 @@
+{
+ "pages": [
+  {
+   "jobs": [
+    {
+     "name": "projects/ctr-prod/locations/us-central1/jobs/nightly",
+     "template": {
+      "taskCount": 1,
+      "template": {
+       "containers": [
+        {
+         "image": "paulgauthier/aider:v0.80"
+        }
+       ],
+       "serviceAccount": "AI-Batch@ctr-prod.iam.gserviceaccount.com"
+      }
+     },
+     "updateTime": "2026-12-03T01:00:00Z"
+    },
+    {
+     "name": "projects/ctr-prod/locations/us-central1/jobs/cleanup",
+     "template": {
+      "taskCount": 1,
+      "template": {
+       "containers": [
+        {
+         "image": "busybox:1.36"
+        }
+       ]
+      }
+     },
+     "updateTime": "2026-12-03T02:00:00Z"
+    }
+   ]
+  }
+ ]
+}

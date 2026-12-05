@@ -22,6 +22,8 @@
 //! recorded: token grants (each side caches its token differently) and calls to anything
 //! else, which are answered 404 and listed apart.
 
+mod containers;
+
 use std::collections::HashMap;
 
 use axum::{
@@ -125,6 +127,9 @@ pub async fn handle(state: State, method: Method, host: String, path_and_query: 
         let project = request["resourceNames"][0].as_str().unwrap_or_default().trim_start_matches("projects/").to_string();
         return answer(&state, &format!("{project}/entries.json"), &token, "nextPageToken");
     }
+    if let Some(response) = containers::handle(&state, &method, &host, path, &query, identity.as_deref()) {
+        return response;
+    }
     // Anything else (the metadata server, a credential's region lookup): not Google here.
     {
         let mut recorded = state.recorded.lock().unwrap();
@@ -188,5 +193,7 @@ fn answer(state: &State, file: &str, token: &str, token_key: &str) -> Response {
     if page_no + 1 < pages.len() {
         body[token_key] = json!(format!("page-{}", page_no + 1));
     }
-    json_response(200, &body)
+    // A GKE cluster's endpoint and CA are the fake Kubernetes'.
+    let filled = crate::fake_k8s::fill(serde_json::to_string(&body).unwrap());
+    json_response(200, &serde_json::from_str(&filled).unwrap())
 }

@@ -1,0 +1,102 @@
+{
+ "pages": [
+  {
+   "tasks": [
+    {
+     "taskArn": "arn:aws:ecs:us-east-1:111122223333:task/prod-ecs/t1",
+     "group": "service:agent-web",
+     "taskDefinitionArn": "arn:aws:ecs:us-east-1:111122223333:task-definition/agent-web:4",
+     "launchType": "FARGATE",
+     "containers": [
+      {
+       "name": "agent",
+       "image": "ghcr.io/openhands/openhands:0.9",
+       "imageDigest": "sha256:aaa111"
+      },
+      {
+       "name": "sidecar",
+       "image": "public.ecr.aws/aws-observability/aws-otel-collector:v0.40"
+      }
+     ],
+     "startedAt": 1796100000,
+     "createdAt": 1796099000
+    },
+    {
+     "taskArn": "arn:aws:ecs:us-east-1:111122223333:task/prod-ecs/t2",
+     "group": "service:legacy",
+     "taskDefinitionArn": "arn:aws:ecs:us-east-1:111122223333:task-definition/legacy:2",
+     "containerInstanceArn": "arn:aws:ecs:us-east-1:111122223333:container-instance/prod-ecs/ci-1",
+     "containers": [
+      {
+       "image": "paulgauthier/aider:v0.80",
+       "imageDigest": "sha256:bbb222"
+      }
+     ],
+     "startedAt": 1796100100
+    },
+    {
+     "taskArn": "arn:aws:ecs:us-east-1:111122223333:task/prod-ecs/t3",
+     "group": "service:rollout",
+     "taskDefinitionArn": "arn:aws:ecs:us-east-1:111122223333:task-definition/webui:7",
+     "containers": [
+      {
+       "image": "ghcr.io/open-webui/open-webui:v0.6",
+       "imageDigest": "sha256:ccc333"
+      }
+     ],
+     "startedAt": 1796000400
+    },
+    {
+     "taskArn": "arn:aws:ecs:us-east-1:111122223333:task/prod-ecs/t4",
+     "group": "service:rollout",
+     "taskDefinitionArn": "arn:aws:ecs:us-east-1:111122223333:task-definition/webui:6",
+     "containers": [
+      {
+       "image": "ghcr.io/open-webui/open-webui:v0.5",
+       "imageDigest": "sha256:ddd444"
+      }
+     ],
+     "startedAt": 1795000000
+    },
+    {
+     "taskArn": "arn:aws:ecs:us-east-1:111122223333:task/prod-ecs/t5",
+     "group": "family:nightly-agent",
+     "taskDefinitionArn": "arn:aws:ecs:us-east-1:111122223333:task-definition/nightly-agent:3",
+     "overrides": {
+      "taskRoleArn": "override-role"
+     },
+     "containers": [
+      {
+       "image": "letta/letta:0.6"
+      }
+     ],
+     "startedAt": 1796200000
+    },
+    {
+     "taskArn": "arn:aws:ecs:us-east-1:111122223333:task/prod-ecs/t6",
+     "taskDefinitionArn": "arn:aws:ecs:us-east-1:111122223333:task-definition/hermes:1",
+     "containerInstanceArn": "arn:aws:ecs:us-east-1:111122223333:container-instance/prod-ecs/ci-2",
+     "containers": [
+      {
+       "image": "nousresearch/hermes-agent:latest"
+      }
+     ],
+     "createdAt": 1796150000,
+     "stoppedAt": 1796160000
+    },
+    {
+     "taskArn": "arn:aws:ecs:us-east-1:111122223333:task/prod-ecs/t7",
+     "group": "batch-jobs",
+     "taskDefinitionArn": "arn:aws:ecs:us-east-1:111122223333:task-definition/filler:1",
+     "containerInstanceArn": "arn:aws:ecs:us-east-1:111122223333:container-instance/prod-ecs/ci-1",
+     "containers": [
+      {
+       "image": "busybox:1.36"
+      }
+     ]
+    }
+   ],
+   "failures": []
+  }
+ ]
+}

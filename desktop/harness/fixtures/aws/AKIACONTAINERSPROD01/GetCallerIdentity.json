@@ -1,0 +1,9 @@
+{
+ "pages": [
+  {
+   "Account": "111122223333",
+   "Arn": "arn:aws:iam::111122223333:user/container-scanner",
+   "UserId": "AIDACONTAINERSCANNER1"
+  }
+ ]
+}

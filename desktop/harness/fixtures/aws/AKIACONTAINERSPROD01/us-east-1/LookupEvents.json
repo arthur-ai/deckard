@@ -1,0 +1,47 @@
+{
+ "pages": [
+  {
+   "Events": [
+    {
+     "EventId": "ev-1",
+     "EventName": "InvokeModel",
+     "EventSource": "bedrock.amazonaws.com",
+     "EventTime": 1796119200,
+     "CloudTrailEvent": "{\"eventVersion\": \"1.11\", \"eventTime\": \"2026-12-01T10:00:00Z\", \"eventName\": \"InvokeModel\", \"eventType\": \"AwsApiCall\", \"userIdentity\": {\"type\": \"AssumedRole\", \"arn\": \"arn:aws:sts::111122223333:assumed-role/Agent-Task-Role/task-1\", \"sessionContext\": {\"sessionIssuer\": {\"type\": \"Role\", \"arn\": \"arn:aws:iam::111122223333:role/service-role/Agent-Task-Role\"}}}, \"requestParameters\": {\"modelId\": \"anthropic.claude-sonnet-4-5-v1:0\"}}"
+    },
+    {
+     "EventId": "ev-2",
+     "EventName": "InvokeModel",
+     "EventSource": "bedrock.amazonaws.com",
+     "EventTime": 1796205600,
+     "CloudTrailEvent": "{\"eventVersion\": \"1.11\", \"eventTime\": \"2026-12-02T10:00:00Z\", \"eventName\": \"InvokeModel\", \"eventType\": \"AwsApiCall\", \"userIdentity\": {\"type\": \"AssumedRole\", \"arn\": \"arn:aws:sts::111122223333:assumed-role/agent-task-role/task-2\", \"sessionContext\": {\"sessionIssuer\": {\"type\": \"Role\", \"arn\": \"arn:aws:iam::111122223333:role/agent-task-role\"}}}, \"requestParameters\": {\"modelId\": \"amazon.nova-pro-v1:0\"}}"
+    },
+    {
+     "EventId": "ev-3",
+     "EventName": "InvokeModel",
+     "EventSource": "bedrock.amazonaws.com",
+     "EventTime": 1796122800,
+     "CloudTrailEvent": "{\"eventVersion\": \"1.11\", \"eventTime\": \"2026-12-01T11:00:00Z\", \"eventName\": \"InvokeModel\", \"eventType\": \"AwsApiCall\", \"userIdentity\": {\"type\": \"AssumedRole\", \"arn\": \"arn:aws:sts::111122223333:assumed-role/eks-node-role/i-0node\", \"sessionContext\": {\"sessionIssuer\": {\"type\": \"Role\", \"arn\": \"arn:aws:iam::111122223333:role/eks-node-role\"}}}, \"requestParameters\": {\"modelId\": \"meta.llama3-70b-instruct-v1:0\"}}"
+    }
+   ]
+  },
+  {
+   "Events": [
+    {
+     "EventId": "ev-4",
+     "EventName": "InvokeModel",
+     "EventSource": "bedrock.amazonaws.com",
+     "EventTime": 1796126400,
+     "CloudTrailEvent": "{\"eventVersion\": \"1.11\", \"eventTime\": \"2026-12-01T12:00:00Z\", \"eventName\": \"InvokeModel\", \"eventType\": \"AwsApiCall\", \"userIdentity\": {\"type\": \"AssumedRole\", \"arn\": \"arn:aws:sts::111122223333:assumed-role/denied-role/s\", \"sessionContext\": {\"sessionIssuer\": {\"type\": \"Role\", \"arn\": \"arn:aws:iam::111122223333:role/denied-role\"}}}, \"requestParameters\": {\"modelId\": \"anthropic.claude-sonnet-4-5-v1:0\"}, \"errorCode\": \"AccessDeniedException\"}"
+    },
+    {
+     "EventId": "ev-5",
+     "EventName": "InvokeModel",
+     "EventSource": "bedrock.amazonaws.com",
+     "EventTime": 1796288400,
+     "CloudTrailEvent": "{\"eventVersion\": \"1.11\", \"eventTime\": \"2026-12-03T09:00:00Z\", \"eventName\": \"InvokeModel\", \"eventType\": \"AwsApiCall\", \"userIdentity\": {\"type\": \"AssumedRole\", \"arn\": \"arn:aws:sts::111122223333:assumed-role/override-role/s\", \"sessionContext\": {\"sessionIssuer\": {\"type\": \"Role\", \"arn\": \"arn:aws:iam::111122223333:role/override-role\"}}}, \"requestParameters\": {\"modelId\": \"cohere.command-r-v1:0\"}}"
+    }
+   ]
+  }
+ ]
+}
