@@ -66,6 +66,11 @@ fn sorted(value: &Value) -> Value {
     }
 }
 
+/// One value on one line, keys sorted.
+pub fn canonical(value: &Value) -> String {
+    serde_json::to_string(&sorted(value)).unwrap()
+}
+
 /// One event per line block, keys sorted, so a diff points at the field that differs.
 pub fn pretty(events: &[Value]) -> String {
     events

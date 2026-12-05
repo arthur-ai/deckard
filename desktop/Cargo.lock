@@ -2189,16 +2189,19 @@ name = "deckard-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "chrono",
  "indexmap",
  "log",
  "regex",
+ "rustls 0.23.48",
  "serde",
  "serde_json",
  "serde_yaml_ng",
  "sha2 0.10.9",
  "ureq",
  "uuid",
+ "webpki-roots",
 ]
 
 [[package]]

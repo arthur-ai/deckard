@@ -10,15 +10,16 @@
 pub mod ambient;
 pub mod config;
 pub mod coverage;
+pub mod destination;
 pub mod py;
 pub mod pyjson;
 pub mod registry;
 pub mod scan;
 pub mod schedule;
 pub mod secrets;
+pub mod sinks;
 pub mod sources;
 pub mod time;
-pub mod webhook;
 
 pub const AGENT_EVENT: &str = "arthur.discovery.agent";
 pub const MCP_SERVER_EVENT: &str = "arthur.discovery.mcp_server";
@@ -30,6 +31,24 @@ pub type Event = serde_json::Value;
 /// Where events go. A scan publishes its records in batches, then its outcome.
 pub trait Sink: Send {
     fn publish(&mut self, events: &[Event]) -> Result<(), SinkError>;
+
+    /// `Sink.send`: deliver every event, and return those the destination refused one
+    /// by one (a document its mapping cannot take), which the scan reports as failed
+    /// records and goes on without. A sink that cannot refuse one event takes them all.
+    fn send(&mut self, events: &[Event]) -> Result<Vec<Refused>, SinkError> {
+        self.publish(events).map(|()| Vec::new())
+    }
+}
+
+/// `RefusedEvent`: one event the destination took the request for but would not keep.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Refused {
+    /// Where the event was in what `send` was handed.
+    pub position: usize,
+    /// The destination's own name for the refusal, e.g. `document_parsing_exception`.
+    pub reason: String,
+    /// Scrubbed of the destination's secrets.
+    pub detail: String,
 }
 
 /// A destination refused or could not take a batch. The message names the destination

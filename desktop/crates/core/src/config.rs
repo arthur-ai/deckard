@@ -24,7 +24,6 @@ use std::{
 
 use anyhow::{Result, bail};
 use regex::Regex;
-use serde::Deserialize;
 use serde_yaml_ng::{Mapping, Value};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
@@ -46,23 +45,8 @@ pub const QUERY_LANGUAGES: &[&str] = &["esql", "kql", "none", "spl"];
 const FILE_KEY: &str = "file";
 const SECRET_KEY: &str = "secret";
 
-#[derive(Deserialize, Clone, Debug, PartialEq)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum Destination {
-    Webhook {
-        url: String,
-        #[serde(default)]
-        allow_insecure_http: bool,
-        #[serde(default = "batch_size")]
-        batch_size: usize,
-        #[serde(default)]
-        headers: BTreeMap<String, String>,
-    },
-}
-
-fn batch_size() -> usize {
-    100
-}
+/// Every sink target the engine accepts: see `destination`.
+pub use crate::destination::Destination;
 
 /// `ScheduleConfig`.
 #[derive(Debug, Clone, PartialEq)]
@@ -235,7 +219,11 @@ pub fn load_with(
         bail!("Discovery config {shown} is invalid:\n{}", unreadable.join("\n"));
     }
     let mut problems = Vec::new();
-    let config = validate(&raw, sensitive_fields, &mut problems);
+    let mut config = validate(&raw, sensitive_fields, &mut problems);
+    // A relative csv path is the config directory's, as `{file: ...}` is.
+    if let Some(c) = config.as_mut() {
+        c.destination = c.destination.take().map(|d| d.resolved(&base));
+    }
     match config {
         Some(config) if problems.is_empty() => {
             let gaps = config.configs_with_gaps();
@@ -497,22 +485,7 @@ fn validate(raw: &Value, sensitive_fields: SensitiveFields<'_>, problems: &mut V
     let emit_scan_outcomes = boolean(map.get("emit_scan_outcomes"), true, "emit_scan_outcomes", problems);
     let destination = match map.get("destination") {
         None | Some(Value::Null) => None,
-        Some(value) => match serde_yaml_ng::from_value::<Destination>(value.clone()) {
-            Ok(d) => {
-                let Destination::Webhook { url, allow_insecure_http, .. } = &d;
-                let scheme = url.split("://").next().unwrap_or_default().to_lowercase();
-                if !(scheme == "https" || (*allow_insecure_http && scheme == "http")) {
-                    problems.push("  destination.webhook.url: must be https".into());
-                }
-                Some(d)
-            }
-            // serde's message names the field and the expected type; it can quote a
-            // variant name, which is the file's text but never a secret's value.
-            Err(e) => {
-                problems.push(format!("  destination: {}", first_line(&e.to_string())));
-                None
-            }
-        },
+        Some(value) => crate::destination::parse(value, problems),
     };
     let mut scans = Vec::new();
     match map.get("sources") {
@@ -536,10 +509,6 @@ fn validate(raw: &Value, sensitive_fields: SensitiveFields<'_>, problems: &mut V
     }
     let schedule = schedule?;
     Some(AppConfig { scans, destination, emit_scan_outcomes, schedule })
-}
-
-fn first_line(s: &str) -> &str {
-    s.lines().next().unwrap_or_default()
 }
 
 fn extra_keys(map: &Mapping, allowed: &[&str], at: &str, problems: &mut Vec<String>) {
