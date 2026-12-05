@@ -5,7 +5,7 @@
 # diffed; then a check of serve mode's scenario switching.
 #
 #   harness/run.sh [--live] [--image arthurplatform/deckard:0.2.3] [--only engine|port]
-#                  [--scenario fixtures|gcp]
+#                  [--scenario fixtures|gcp|aws_containers|gcp_containers]
 #
 # Serve mode, for scanning against the fakes by hand or from the app:
 #   "$CARGO_TARGET_DIR/release/deckard-harness" serve --scenario aws-new-agent --port 4599

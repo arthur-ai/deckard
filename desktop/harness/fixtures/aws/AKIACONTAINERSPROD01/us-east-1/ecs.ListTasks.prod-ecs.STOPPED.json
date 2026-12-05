@@ -1,0 +1,15 @@
+{
+ "pages": [
+  {
+   "taskArns": [
+    "arn:aws:ecs:us-east-1:111122223333:task/prod-ecs/t5",
+    "arn:aws:ecs:us-east-1:111122223333:task/prod-ecs/t6"
+   ]
+  },
+  {
+   "taskArns": [
+    "arn:aws:ecs:us-east-1:111122223333:task/prod-ecs/t7"
+   ]
+  }
+ ]
+}

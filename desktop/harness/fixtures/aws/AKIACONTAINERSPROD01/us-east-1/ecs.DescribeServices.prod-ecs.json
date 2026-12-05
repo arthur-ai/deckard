@@ -1,0 +1,116 @@
+{
+ "pages": [
+  {
+   "services": [
+    {
+     "serviceName": "agent-web",
+     "serviceArn": "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/agent-web",
+     "status": "ACTIVE",
+     "taskDefinition": "arn:aws:ecs:us-east-1:111122223333:task-definition/agent-web:4",
+     "createdAt": 1764000000,
+     "deployments": [
+      {
+       "id": "d1",
+       "taskDefinition": "arn:aws:ecs:us-east-1:111122223333:task-definition/agent-web:4",
+       "createdAt": 1795000000.5,
+       "updatedAt": 1795100000
+      }
+     ]
+    },
+    {
+     "serviceName": "api",
+     "serviceArn": "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/api",
+     "status": "ACTIVE",
+     "taskDefinition": "arn:aws:ecs:us-east-1:111122223333:task-definition/api:1",
+     "createdAt": 1764000000,
+     "deployments": [
+      {
+       "id": "d2",
+       "taskDefinition": "arn:aws:ecs:us-east-1:111122223333:task-definition/api:1",
+       "createdAt": 1764000000,
+       "updatedAt": 1764000100
+      }
+     ]
+    },
+    {
+     "serviceName": "gone",
+     "serviceArn": "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/gone",
+     "status": "INACTIVE",
+     "taskDefinition": "arn:aws:ecs:us-east-1:111122223333:task-definition/agent-web:1",
+     "createdAt": 1700000000
+    },
+    {
+     "serviceName": "legacy",
+     "serviceArn": "arn:aws:ecs:us-east-1:111122223333:service/legacy",
+     "status": "ACTIVE",
+     "taskDefinition": "arn:aws:ecs:us-east-1:111122223333:task-definition/legacy:2",
+     "createdAt": 1790000000,
+     "deployments": []
+    },
+    {
+     "serviceName": "rollout",
+     "serviceArn": "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/rollout",
+     "status": "ACTIVE",
+     "taskDefinition": "arn:aws:ecs:us-east-1:111122223333:task-definition/webui:7",
+     "createdAt": 1780000000,
+     "deployments": [
+      {
+       "id": "d3",
+       "taskDefinition": "arn:aws:ecs:us-east-1:111122223333:task-definition/webui:7",
+       "createdAt": 1796000000,
+       "updatedAt": 1796000300
+      },
+      {
+       "id": "d4",
+       "taskDefinition": "arn:aws:ecs:us-east-1:111122223333:task-definition/webui:6",
+       "createdAt": 1790000000,
+       "updatedAt": 1796000200
+      }
+     ]
+    },
+    {
+     "serviceArn": "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/nameless",
+     "status": "ACTIVE",
+     "taskDefinition": "arn:aws:ecs:us-east-1:111122223333:task-definition/api:1"
+    },
+    {
+     "serviceName": "undated",
+     "serviceArn": "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/undated",
+     "status": "ACTIVE",
+     "taskDefinition": "arn:aws:ecs:us-east-1:111122223333:task-definition/hermes:1"
+    },
+    {
+     "serviceName": "filler-0",
+     "serviceArn": "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/filler-0",
+     "taskDefinition": "arn:aws:ecs:us-east-1:111122223333:task-definition/filler:1",
+     "createdAt": 1760000000
+    },
+    {
+     "serviceName": "filler-1",
+     "serviceArn": "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/filler-1",
+     "taskDefinition": "arn:aws:ecs:us-east-1:111122223333:task-definition/filler:1",
+     "createdAt": 1760000001
+    },
+    {
+     "serviceName": "filler-2",
+     "serviceArn": "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/filler-2",
+     "taskDefinition": "arn:aws:ecs:us-east-1:111122223333:task-definition/filler:1",
+     "createdAt": 1760000002
+    },
+    {
+     "serviceName": "filler-3",
+     "serviceArn": "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/filler-3",
+     "taskDefinition": "arn:aws:ecs:us-east-1:111122223333:task-definition/filler:1",
+     "createdAt": 1760000003
+    },
+    {
+     "serviceName": "filler-4",
+     "serviceArn": "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/filler-4",
+     "taskDefinition": "arn:aws:ecs:us-east-1:111122223333:task-definition/filler:1",
+     "createdAt": 1760000004
+    }
+   ],
+   "failures": []
+  }
+ ]
+}

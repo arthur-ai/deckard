@@ -1,0 +1,10 @@
+{
+ "pages": [
+  {
+   "instances": {
+    "i-0aaa1111": "arn:aws:iam::111122223333:instance-profile/ecs-instance-profile",
+    "i-0bbb2222": "arn:aws:iam::111122223333:instance-profile/ecs-instance-profile"
+   }
+  }
+ ]
+}

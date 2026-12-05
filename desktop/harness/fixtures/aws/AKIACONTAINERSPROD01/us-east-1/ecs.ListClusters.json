@@ -1,0 +1,14 @@
+{
+ "pages": [
+  {
+   "clusterArns": [
+    "arn:aws:ecs:us-east-1:111122223333:cluster/prod-ecs"
+   ]
+  },
+  {
+   "clusterArns": [
+    "arn:aws:ecs:us-east-1:111122223333:cluster/batch-ecs"
+   ]
+  }
+ ]
+}

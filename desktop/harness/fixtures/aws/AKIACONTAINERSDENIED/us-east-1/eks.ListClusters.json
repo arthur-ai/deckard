@@ -1,0 +1,7 @@
+{
+ "error": {
+  "status": 403,
+  "code": "AccessDeniedException",
+  "message": "User: arn:aws:iam::444455556666:user/scanner is not authorized to perform: eks:ListClusters"
+ }
+}

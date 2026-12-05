@@ -28,6 +28,8 @@
 //! any: a missing fixture would otherwise read as a refused part in both
 //! implementations and pass.
 
+mod containers;
+
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -75,6 +77,10 @@ enum Protocol {
     /// CloudWatch Logs: JSON 1.1, its page token spelled `nextToken`.
     LogsJson,
     Ec2Query,
+    /// ECS: JSON 1.1 paged by `nextToken`, not CloudTrail's `NextToken`.
+    Json11Lower,
+    /// EC2's own query protocol: XML in EC2's shape, errors in `<Response><Errors>`.
+    Ec2,
 }
 
 struct Call {
@@ -89,6 +95,8 @@ struct Call {
     /// What else the call line shows: a request's parameters where the call is one that logs
     /// them (CloudWatch Logs' window, an AssumeRole's role, EC2/SSM/Organizations filters).
     detail: String,
+    /// The request's JSON body, or its form for a query protocol, for `containers`.
+    request: Value,
 }
 
 pub async fn handle(
@@ -136,16 +144,29 @@ pub async fn handle(
         state.recorded.lock().unwrap().misses.push(line.clone());
         return error(&call.protocol, 400, "FixtureMissing", &line);
     };
+    let page = &match containers::select(&call, page) {
+        Ok(page) => page,
+        Err(line) => {
+            state.recorded.lock().unwrap().misses.push(line.clone());
+            return error(&call.protocol, 400, "FixtureMissing", &line);
+        }
+    };
     if let Some(e) = page.get("error") {
         return fixture_error(&call.protocol, e);
     }
     let more = call.page + 1 < pages.len();
     let token = more.then(|| format!("page-{}", call.page + 1));
+    if let Some(response) = containers::respond(&call, page) {
+        return response;
+    }
     match call.protocol {
-        Protocol::Query if call.operation == "AssumeRole" => assume_role_response(page),
+        // The fleet scenarios' pages name only the key; the network scenarios' carry the
+        // whole `Credentials` structure, which the generic query rendering nests.
+        Protocol::Query if call.operation == "AssumeRole" && page.get("Credentials").is_none() => assume_role_response(page),
         Protocol::Query => sts_response(&call.operation, page),
         Protocol::Ec2Query => ec2_response(&call.operation, page, token.as_deref()),
-        Protocol::RestJson | Protocol::Json11 | Protocol::LogsJson => {
+        Protocol::Ec2 => error(&call.protocol, 400, "FixtureMissing", "no EC2 response for this call"),
+        Protocol::RestJson | Protocol::Json11 | Protocol::LogsJson | Protocol::Json11Lower => {
             let mut body = page.clone();
             if let (Some(token), Some(map)) = (token, body.as_object_mut()) {
                 let key = if matches!(call.protocol, Protocol::Json11) {
@@ -155,7 +176,7 @@ pub async fn handle(
                 };
                 map.insert(key.into(), Value::String(token));
             }
-            let content_type = if matches!(call.protocol, Protocol::Json11 | Protocol::LogsJson) {
+            let content_type = if matches!(call.protocol, Protocol::Json11 | Protocol::LogsJson | Protocol::Json11Lower) {
                 "application/x-amz-json-1.1"
             } else {
                 "application/json"
@@ -163,7 +184,7 @@ pub async fn handle(
             (
                 StatusCode::OK,
                 [(header::CONTENT_TYPE, content_type)],
-                body.to_string(),
+                crate::fake_k8s::fill(body.to_string()),
             )
                 .into_response()
         }
@@ -209,7 +230,8 @@ fn identify(method: &Method, uri: &Uri, headers: &HeaderMap, body: &[u8]) -> Res
                 (action.clone(), action, 0, Protocol::Query)
             }
         }
-        "ec2" => {
+        // The containers scenarios' EC2 calls are answered by `containers`.
+        "ec2" if !akid.starts_with("AKIACONTAINERS") => {
             let form: HashMap<String, String> = form_urlencoded::parse(body).into_owned().collect();
             let action = form.get("Action").cloned().ok_or("EC2 request with no Action")?;
             detail = form_detail(body, &["Action", "Version", "NextToken"]);
@@ -295,6 +317,21 @@ fn identify(method: &Method, uri: &Uri, headers: &HeaderMap, body: &[u8]) -> Res
                 Protocol::Json11,
             )
         }
+        "ecs" | "eks" | "ec2" | "iam" => {
+            let (operation, fixture, page, protocol, detail, request) =
+                containers::identify(service, method, path, &query, headers, body)?;
+            return Ok(Call {
+                akid: akid.to_string(),
+                region: region.to_string(),
+                service: service.to_string(),
+                operation,
+                fixture,
+                page,
+                protocol,
+                detail,
+                request,
+            });
+        }
         other => return Err(format!("unknown service {other} {method} {path}")),
     };
     Ok(Call {
@@ -306,6 +343,7 @@ fn identify(method: &Method, uri: &Uri, headers: &HeaderMap, body: &[u8]) -> Res
         page,
         protocol,
         detail,
+        request: Value::Null,
     })
 }
 
@@ -450,13 +488,13 @@ fn error(protocol: &Protocol, status: u16, code: &str, message: &str) -> Respons
                 .insert("x-amzn-ErrorType", HeaderValue::from_str(code).unwrap());
             response
         }
-        Protocol::Json11 | Protocol::LogsJson => (
+        Protocol::Json11 | Protocol::LogsJson | Protocol::Json11Lower => (
             status,
             [(header::CONTENT_TYPE, "application/x-amz-json-1.1")],
             json!({"__type": code, "message": message}).to_string(),
         )
             .into_response(),
-        Protocol::Ec2Query => (
+        Protocol::Ec2Query | Protocol::Ec2 => (
             status,
             [(header::CONTENT_TYPE, "text/xml;charset=UTF-8")],
             format!(

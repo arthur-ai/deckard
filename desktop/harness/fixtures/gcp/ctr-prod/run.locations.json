@@ -1,0 +1,19 @@
+{
+ "pages": [
+  {
+   "locations": [
+    {
+     "name": "projects/ctr-prod/locations/us-central1",
+     "locationId": "us-central1"
+    },
+    {
+     "name": "projects/ctr-prod/locations/europe-west4",
+     "locationId": "europe-west4"
+    },
+    {
+     "name": "projects/ctr-prod/locations/nowhere"
+    }
+   ]
+  }
+ ]
+}

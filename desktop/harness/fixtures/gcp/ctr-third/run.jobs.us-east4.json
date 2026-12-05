@@ -1,0 +1,41 @@
+{
+ "pages": [
+  {
+   "jobs": [
+    {
+     "name": "projects/ctr-third/locations/us-east4/jobs/etl",
+     "template": {
+      "taskCount": 1,
+      "template": {
+       "containers": [
+        {
+         "image": "python:3.12"
+        }
+       ]
+      }
+     },
+     "updateTime": "2026-11-11T11:11:11Z"
+    }
+   ]
+  },
+  {
+   "jobs": [
+    {
+     "name": "projects/ctr-third/locations/us-east4/jobs/agent",
+     "template": {
+      "taskCount": 1,
+      "template": {
+       "containers": [
+        {
+         "image": "ghcr.io/openhands/openhands:0.9"
+        }
+       ],
+       "serviceAccount": "runner@ctr-third.iam.gserviceaccount.com"
+      }
+     },
+     "updateTime": "2026-11-12T00:00:00Z"
+    }
+   ]
+  }
+ ]
+}

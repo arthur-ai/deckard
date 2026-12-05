@@ -1,0 +1,7 @@
+{
+ "error": {
+  "status": 400,
+  "code": "AccessDeniedException",
+  "message": "User is not authorized to perform: cloudtrail:LookupEvents"
+ }
+}

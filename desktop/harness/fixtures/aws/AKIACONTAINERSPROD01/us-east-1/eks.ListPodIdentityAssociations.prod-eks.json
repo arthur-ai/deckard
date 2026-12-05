@@ -1,0 +1,14 @@
+{
+ "pages": [
+  {
+   "associations": [
+    {
+     "associationId": "a-1",
+     "namespace": "team-a",
+     "serviceAccount": "pi-sa",
+     "clusterName": "prod-eks"
+    }
+   ]
+  }
+ ]
+}

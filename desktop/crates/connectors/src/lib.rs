@@ -2,10 +2,13 @@
 //! `discovery.standalone_connectors()` registers, as far as this build has them.
 
 pub mod aws_bedrock;
+pub mod aws_containers;
 pub mod aws_credentials;
+pub mod gcp_containers;
 pub mod gcp_credentials;
 pub mod gcp_vertex;
 pub mod google_http;
+pub mod kube;
 pub mod endpoint {
     //! What every endpoint source shares: the payload, and turning it into records.
     pub mod envelope;
@@ -37,7 +40,9 @@ use serde_json::Value;
 pub fn sensitive_fields(vendor: &str) -> Option<&'static [&'static str]> {
     match vendor {
         aws_bedrock::VENDOR => Some(aws_credentials::SENSITIVE_FIELDS),
+        aws_containers::VENDOR => Some(aws_containers::SENSITIVE_FIELDS),
         gcp_vertex::VENDOR => Some(gcp_vertex::SENSITIVE_FIELDS),
+        gcp_containers::VENDOR => Some(gcp_containers::SENSITIVE_FIELDS),
         local::VENDOR => Some(local::SENSITIVE_FIELDS),
         cloudwatch_logs::VENDOR => Some(cloudwatch_logs::SENSITIVE_FIELDS),
         gcp_logging::VENDOR => Some(gcp_logging::SENSITIVE_FIELDS),
@@ -62,7 +67,9 @@ pub fn run_scan(scan: &Scan, sink: &mut dyn Sink, emit_scan_outcomes: bool) -> V
 pub fn run_scan_until(scan: &Scan, sink: &mut dyn Sink, emit_scan_outcomes: bool, should_stop: Option<StopCheck<'_>>) -> Value {
     match scan.vendor.as_str() {
         aws_bedrock::VENDOR => aws_bedrock::run_scan_until(scan, sink, emit_scan_outcomes, should_stop),
+        aws_containers::VENDOR => aws_containers::run_scan(scan, sink, emit_scan_outcomes, should_stop),
         gcp_vertex::VENDOR => gcp_vertex::run_scan(scan, sink, emit_scan_outcomes, should_stop),
+        gcp_containers::VENDOR => gcp_containers::run_scan(scan, sink, emit_scan_outcomes, should_stop),
         local::VENDOR => local::run_scan(scan, sink, emit_scan_outcomes),
         cloudwatch_logs::VENDOR => cloudwatch_logs::run_scan(scan, sink, emit_scan_outcomes, should_stop),
         gcp_logging::VENDOR => gcp_logging::run_scan(scan, sink, emit_scan_outcomes, should_stop),

@@ -1,0 +1,17 @@
+{
+ "pages": [
+  {
+   "by": {
+    "a-1": {
+     "association": {
+      "associationId": "a-1",
+      "namespace": "team-a",
+      "serviceAccount": "pi-sa",
+      "clusterName": "prod-eks",
+      "roleArn": "arn:aws:iam::111122223333:role/vector-role"
+     }
+    }
+   }
+  }
+ ]
+}

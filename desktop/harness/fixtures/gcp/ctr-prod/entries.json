@@ -1,0 +1,77 @@
+{
+ "pages": [
+  {
+   "entries": [
+    {
+     "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "authenticationInfo": {
+       "principalEmail": "agent-sa@ctr-prod.iam.gserviceaccount.com"
+      },
+      "serviceName": "aiplatform.googleapis.com",
+      "methodName": "google.cloud.aiplatform.v1.PredictionService.GenerateContent",
+      "resourceName": "projects/ctr-prod/locations/us-central1/publishers/google/models/gemini-2.5-flash"
+     },
+     "timestamp": "2026-12-01T10:00:00Z",
+     "logName": "projects/ctr-prod/logs/cloudaudit.googleapis.com%2Fdata_access"
+    },
+    {
+     "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "authenticationInfo": {
+       "principalEmail": "ai-batch@ctr-prod.iam.gserviceaccount.com"
+      },
+      "serviceName": "aiplatform.googleapis.com",
+      "methodName": "google.cloud.aiplatform.v1.PredictionService.GenerateContent",
+      "resourceName": "projects/ctr-prod/locations/us-central1/publishers/google/models/gemini-2.5-pro"
+     },
+     "timestamp": "2026-12-01T11:00:00Z",
+     "logName": "projects/ctr-prod/logs/cloudaudit.googleapis.com%2Fdata_access"
+    },
+    {
+     "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "authenticationInfo": {
+       "principalEmail": "123456789012-compute@developer.gserviceaccount.com"
+      },
+      "serviceName": "aiplatform.googleapis.com",
+      "methodName": "google.cloud.aiplatform.v1.PredictionService.GenerateContent",
+      "resourceName": "projects/ctr-prod/locations/europe-west4/publishers/google/models/gemini-2.0-flash"
+     },
+     "timestamp": "2026-12-01T12:00:00Z",
+     "logName": "projects/ctr-prod/logs/cloudaudit.googleapis.com%2Fdata_access"
+    }
+   ]
+  },
+  {
+   "entries": [
+    {
+     "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "authenticationInfo": {
+       "principalEmail": "agent-sa@ctr-prod.iam.gserviceaccount.com"
+      },
+      "serviceName": "aiplatform.googleapis.com",
+      "methodName": "google.cloud.aiplatform.v1.PredictionService.GenerateContent",
+      "resourceName": "projects/ctr-prod/locations/europe-west4/publishers/google/models/text-embedding-005"
+     },
+     "timestamp": "2026-12-02T10:00:00Z",
+     "logName": "projects/ctr-prod/logs/cloudaudit.googleapis.com%2Fdata_access"
+    },
+    {
+     "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "authenticationInfo": {
+       "principalEmail": "someone@example.com"
+      },
+      "serviceName": "aiplatform.googleapis.com",
+      "methodName": "google.cloud.aiplatform.v1.PredictionService.GenerateContent",
+      "resourceName": "projects/ctr-prod/locations/us-central1/publishers/google/models/gemini-2.5-pro"
+     },
+     "timestamp": "2026-12-02T11:00:00Z",
+     "logName": "projects/ctr-prod/logs/cloudaudit.googleapis.com%2Fdata_access"
+    }
+   ]
+  }
+ ]
+}

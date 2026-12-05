@@ -22,6 +22,8 @@
 //! recorded: token grants (each side caches its token differently) and calls to anything
 //! else, which are answered 404 and listed apart.
 
+mod containers;
+
 use std::collections::HashMap;
 
 use axum::{
@@ -128,6 +130,9 @@ pub async fn handle(state: State, method: Method, host: String, path_and_query: 
         let project = request["resourceNames"][0].as_str().unwrap_or_default().trim_start_matches("projects/").to_string();
         return answer(&state, &format!("{project}/entries.json"), &token, "nextPageToken");
     }
+    if let Some(response) = containers::handle(&state, &method, &host, path, &query, identity.as_deref()) {
+        return response;
+    }
     if (host == "compute.googleapis.com" || host == "cloudresourcemanager.googleapis.com") && method == Method::GET {
         return compute(&state, &host, path, &query, identity.as_deref());
     }
@@ -229,7 +234,9 @@ fn answer(state: &State, file: &str, token: &str, token_key: &str) -> Response {
     if page_no + 1 < pages.len() {
         body[token_key] = json!(format!("page-{}", page_no + 1));
     }
-    json_response(200, &body)
+    // A GKE cluster's endpoint and CA are the fake Kubernetes'.
+    let filled = crate::fake_k8s::fill(serde_json::to_string(&body).unwrap());
+    json_response(200, &serde_json::from_str(&filled).unwrap())
 }
 
 /// The gcp_network connector's reads: Cloud DNS and serverless flow logs, from
@@ -280,7 +287,13 @@ fn network(
         return Some(answer(state, &format!("{project}/entries.{log}.json"), &token, "nextPageToken"));
     }
     let jobs = Regex::new(r"^/v2/projects/([^/]+)/locations/([^/]+)/jobs$").unwrap();
-    if let Some(c) = jobs.captures(path).filter(|_| host == "run.googleapis.com" && method == Method::GET) {
+    // Cloud Run jobs are the containers scenarios' too: answer only where this scenario has
+    // the network fixture, and leave the rest to `containers`.
+    let has_fixture = |file: &str| state.roots.read().unwrap().gcp.iter().any(|root| root.join(file).is_file());
+    if let Some(c) = jobs
+        .captures(path)
+        .filter(|c| host == "run.googleapis.com" && method == Method::GET && has_fixture(&format!("{}/runJobs.{}.json", &c[1], &c[2])))
+    {
         let mut params: Vec<String> = query.iter().map(|(k, v)| format!("{k}={v}")).collect();
         params.sort();
         record(state, format!("gcp {} GET {host}{path} {}", identity.unwrap_or("-"), params.join(" ")));

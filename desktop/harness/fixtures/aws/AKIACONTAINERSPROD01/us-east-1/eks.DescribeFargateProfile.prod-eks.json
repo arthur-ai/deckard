@@ -1,0 +1,22 @@
+{
+ "pages": [
+  {
+   "by": {
+    "fp-1": {
+     "fargateProfile": {
+      "fargateProfileName": "fp-1",
+      "clusterName": "prod-eks",
+      "selectors": [
+       {
+        "namespace": "serverless-*",
+        "labels": {
+         "tier": "f?n"
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

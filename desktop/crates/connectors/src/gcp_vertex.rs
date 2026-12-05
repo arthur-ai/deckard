@@ -248,7 +248,8 @@ fn record_for(engine: &Value, settings: &Settings) -> Option<Record> {
 }
 
 /// `discovery/cloud/gcp_vertex/audit.py`: who calls Vertex AI models in a project.
-mod audit {
+/// `callers` (`read_entries` and `fold`) is gcp_containers' too.
+pub mod audit {
     use super::*;
 
     const ENTRIES_LIST_URL: &str = "https://logging.googleapis.com/v2/entries:list";
@@ -272,13 +273,16 @@ mod audit {
     }
 
     /// `since_for`.
-    fn since(lookback_hours: i64, now: DateTime<Utc>) -> DateTime<Utc> {
+    pub fn since(lookback_hours: i64, now: DateTime<Utc>) -> DateTime<Utc> {
         if lookback_hours > 0 { now - Duration::hours(lookback_hours) } else { now - Duration::days(DEFAULT_LOOKBACK_DAYS) }
     }
 
-    struct ReadError {
-        status: Option<u16>,
-        kind: &'static str,
+    /// `AuditReadError` (a status), or what else stopped the read (`kind`).
+    pub struct ReadError {
+        pub status: Option<u16>,
+        pub kind: &'static str,
+        /// `Cloud Logging answered {status}: {message}`, when there is a status.
+        pub message: String,
     }
 
     /// `read_entries`, paged.
@@ -298,11 +302,21 @@ mod audit {
         loop {
             let response = http
                 .post(ENTRIES_LIST_URL, "application/json", &body.to_string(), &headers)
-                .map_err(|_| ReadError { status: None, kind: "ConnectionError" })?;
+                .map_err(|_| ReadError { status: None, kind: "ConnectionError", message: String::new() })?;
             if response.status >= 400 {
-                return Err(ReadError { status: Some(response.status), kind: "AuditReadError" });
+                // `_error_message`: Google's own, else the reason phrase.
+                let message = serde_json::from_str::<Value>(&response.body)
+                    .ok()
+                    .and_then(|b| b.get("error").and_then(|e| e.get("message")).filter(|m| deckard_classify::document::truthy(m)).map(google_http::py_str))
+                    .unwrap_or_else(|| response.reason.clone());
+                return Err(ReadError {
+                    status: Some(response.status),
+                    kind: "AuditReadError",
+                    message: format!("Cloud Logging answered {}: {message}", response.status),
+                });
             }
-            let page: Value = serde_json::from_str(&response.body).map_err(|_| ReadError { status: None, kind: "JSONDecodeError" })?;
+            let page: Value = serde_json::from_str(&response.body)
+                .map_err(|_| ReadError { status: None, kind: "JSONDecodeError", message: String::new() })?;
             for entry in page.get("entries").and_then(Value::as_array).into_iter().flatten() {
                 if !each(entry) {
                     return Ok(());
@@ -310,32 +324,36 @@ mod audit {
             }
             let Some(next) = page.get("nextPageToken").and_then(Value::as_str).filter(|t| !t.is_empty()) else { return Ok(()) };
             if !seen.insert(next.to_string()) {
-                return Err(ReadError { status: Some(200), kind: "AuditReadError" });
+                return Err(ReadError {
+                    status: Some(200),
+                    kind: "AuditReadError",
+                    message: "Cloud Logging answered 200: Cloud Logging repeated a page token".into(),
+                });
             }
             body["pageToken"] = json!(next);
         }
     }
 
-    struct Caller {
-        email: String,
-        location: String,
-        models: BTreeSet<String>,
-        last_seen: Option<DateTime<FixedOffset>>,
+    pub struct Caller {
+        pub email: String,
+        pub location: String,
+        pub models: BTreeSet<String>,
+        pub last_seen: Option<DateTime<FixedOffset>>,
     }
 
     #[derive(Default)]
-    struct Counts {
-        read: usize,
-        calls: usize,
-        agent_engine_calls: usize,
-        user_calls: usize,
-        unparsed: usize,
-        capped: bool,
+    pub struct Counts {
+        pub read: usize,
+        pub calls: usize,
+        pub agent_engine_calls: usize,
+        pub user_calls: usize,
+        pub unparsed: usize,
+        pub capped: bool,
     }
 
-    /// `audit_records`: the project's model callers as records; a refused read is logged.
-    pub fn records(http: &Http, _credentials: &Credentials, token: &Token, project_id: &str, lookback_hours: i64, now: DateTime<Utc>) -> Vec<Record> {
-        let filter = filter(project_id, since(lookback_hours, now));
+    /// `read_entries` folded (`fold`): each (service account, region) that called a
+    /// model, in the order first seen.
+    pub fn callers(http: &Http, token: &Token, project_id: &str, filter: &str) -> Result<(Vec<Caller>, Counts), ReadError> {
         let agent_engine = Regex::new(r"^service-\d+@gcp-sa-aiplatform-re\.iam\.gserviceaccount\.com$").unwrap();
         let service_account = Regex::new(r"^[^@\s]+@[^@\s]+\.gserviceaccount\.com$").unwrap();
         let model_path =
@@ -343,7 +361,7 @@ mod audit {
         let mut counts = Counts::default();
         // Keyed in the order first seen, as the Python dict is.
         let mut callers: Vec<Caller> = Vec::new();
-        let result = read(http, token, project_id, &filter, |entry| {
+        let result = read(http, token, project_id, filter, |entry| {
             if counts.read >= MAX_ENTRIES {
                 counts.capped = true;
                 return false;
@@ -391,7 +409,13 @@ mod audit {
             }
             true
         });
-        match result {
+        result.map(|()| (callers, counts))
+    }
+
+    /// `audit_records`: the project's model callers as records; a refused read is logged.
+    pub fn records(http: &Http, _credentials: &Credentials, token: &Token, project_id: &str, lookback_hours: i64, now: DateTime<Utc>) -> Vec<Record> {
+        let filter = filter(project_id, since(lookback_hours, now));
+        let (callers, counts) = match callers(http, token, project_id, &filter) {
             Err(ReadError { status: Some(status), .. }) => {
                 log::warn!(
                     "Vertex AI audit log not read for project {project_id} (HTTP {status}). Reading Data Access audit \
@@ -403,8 +427,8 @@ mod audit {
                 log::warn!("Vertex AI audit log not read for project {project_id} ({kind}); the Agent Engine listing is unaffected.");
                 return Vec::new();
             }
-            Ok(()) => {}
-        }
+            Ok(found) => found,
+        };
         let accounts: BTreeSet<&str> = callers.iter().map(|c| c.email.as_str()).collect();
         log::info!(
             "Vertex AI audit log for {project_id}: {} entr{} read, {} model call(s) from {} service account(s); {} by the \

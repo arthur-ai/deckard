@@ -1,0 +1,266 @@
+{
+ "serviceaccounts": {
+  "pages": [
+   {
+    "items": [
+     {
+      "metadata": {
+       "namespace": "team",
+       "name": "agent-ksa",
+       "annotations": {
+        "iam.gke.io/gcp-service-account": "agent-sa@ctr-prod.iam.gserviceaccount.com"
+       }
+      }
+     },
+     {
+      "metadata": {
+       "namespace": "team",
+       "name": "default"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "replicasets": {
+  "pages": [
+   {
+    "items": [
+     {
+      "metadata": {
+       "namespace": "team",
+       "name": "agent-6f7",
+       "ownerReferences": [
+        {
+         "kind": "Deployment",
+         "name": "agent"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "deployments": {
+  "pages": [
+   {
+    "items": [
+     {
+      "metadata": {
+       "namespace": "team",
+       "name": "agent",
+       "creationTimestamp": "2026-11-20T00:00:00Z"
+      },
+      "spec": {
+       "template": {
+        "metadata": {
+         "labels": {
+          "app": "x"
+         }
+        },
+        "spec": {
+         "containers": [
+          {
+           "image": "ghcr.io/block/goose:1.2"
+          }
+         ],
+         "serviceAccountName": "agent-ksa"
+        }
+       }
+      },
+      "status": {
+       "conditions": [
+        {
+         "lastUpdateTime": "2026-12-02T00:00:00Z"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "items": [
+     {
+      "metadata": {
+       "namespace": "team",
+       "name": "web",
+       "creationTimestamp": "2026-10-20T00:00:00Z"
+      },
+      "spec": {
+       "template": {
+        "metadata": {
+         "labels": {
+          "app": "x"
+         }
+        },
+        "spec": {
+         "containers": [
+          {
+           "image": "nginx:1.27"
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "statefulsets": {
+  "pages": [
+   {
+    "items": []
+   }
+  ]
+ },
+ "daemonsets": {
+  "pages": [
+   {
+    "items": [
+     {
+      "metadata": {
+       "namespace": "gmp-system",
+       "name": "collector",
+       "creationTimestamp": "2026-01-01T00:00:00Z"
+      },
+      "spec": {
+       "template": {
+        "metadata": {
+         "labels": {
+          "app": "x"
+         }
+        },
+        "spec": {
+         "containers": [
+          {
+           "image": "goose"
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "cronjobs": {
+  "pages": [
+   {
+    "items": [
+     {
+      "metadata": {
+       "namespace": "team",
+       "name": "digest",
+       "creationTimestamp": "2026-11-01T00:00:00Z"
+      },
+      "spec": {
+       "jobTemplate": {
+        "spec": {
+         "template": {
+          "metadata": {
+           "labels": {
+            "app": "x"
+           }
+          },
+          "spec": {
+           "containers": [
+            {
+             "image": "nousresearch/hermes-agent:v2"
+            }
+           ],
+           "serviceAccountName": "agent-ksa"
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "jobs": {
+  "pages": [
+   {
+    "items": [
+     {
+      "metadata": {
+       "namespace": "team",
+       "name": "digest-1",
+       "ownerReferences": [
+        {
+         "kind": "CronJob",
+         "name": "digest"
+        }
+       ],
+       "creationTimestamp": "2026-12-04T00:00:00Z"
+      },
+      "spec": {
+       "template": {
+        "metadata": {
+         "labels": {
+          "app": "x"
+         }
+        },
+        "spec": {
+         "containers": [
+          {
+           "image": "nousresearch/hermes-agent:v2"
+          }
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "pods": {
+  "pages": [
+   {
+    "items": [
+     {
+      "metadata": {
+       "namespace": "team",
+       "name": "agent-6f7-abc",
+       "ownerReferences": [
+        {
+         "kind": "ReplicaSet",
+         "name": "agent-6f7"
+        }
+       ]
+      },
+      "spec": {
+       "containers": [
+        {
+         "image": "x"
+        }
+       ]
+      }
+     },
+     {
+      "metadata": {
+       "namespace": "sandbox",
+       "name": "scratch",
+       "creationTimestamp": "2026-12-04T05:00:00Z"
+      },
+      "spec": {
+       "containers": [
+        {
+         "image": "sweagent/swe-agent:1.0"
+        }
+       ]
+      },
+      "status": {
+       "startTime": "2026-12-04T05:00:01.5Z"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

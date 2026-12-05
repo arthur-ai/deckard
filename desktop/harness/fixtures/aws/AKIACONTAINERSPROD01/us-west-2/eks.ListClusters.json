@@ -1,0 +1,7 @@
+{
+ "error": {
+  "status": 403,
+  "code": "AccessDeniedException",
+  "message": "User is not authorized to perform: eks:ListClusters"
+ }
+}
