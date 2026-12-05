@@ -1,0 +1,7 @@
+{
+ "error": {
+  "status": 400,
+  "code": "InvalidTypeNameException",
+  "message": "The type name Custom:ArthurAIDiscovery is not valid."
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "pages": [
+  {
+   "TypeName": "Custom:ArthurAIDiscovery",
+   "InstanceId": "i-0a000000000000012",
+   "SchemaVersion": "1.0",
+   "CaptureTime": "2026-11-30T10:05:00Z",
+   "Entries": [
+    {
+     "Key": "inventory",
+     "Part": "1",
+     "Parts": "1",
+     "Sha256": "85ac8fe8c5263eec02277e53f44f7f49827275352c7a4bdfb2f1f11a6c8b4dec",
+     "Value": "no-cache"
+    },
+    {
+     "Key": "status",
+     "Part": "1",
+     "Parts": "1",
+     "Sha256": "90777ea5d79d4727f93eb7a71ee720e3db8975c3af8f7c430e692664f56114c6",
+     "Value": "ok last=2026-11-30T10:00:00Z rows=22 next=timer"
+    }
+   ]
+  }
+ ]
+}

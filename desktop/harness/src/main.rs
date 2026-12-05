@@ -188,6 +188,7 @@ async fn main() -> Result<()> {
                 ("ARTHUR_ENGINE_GCP_VERTEX_ALLOW_ADC".into(), "true".into()),
             ],
         },
+        Scenario { name: "ec2", dir: root.join("scenarios/ec2"), mounts: vec![], env: vec![] },
     ];
     scenarios.retain(|s| args.scenario.as_deref().is_none_or(|only| only == s.name));
     let mut _live_scan = None;

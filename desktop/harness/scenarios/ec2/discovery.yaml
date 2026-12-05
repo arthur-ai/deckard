@@ -1,0 +1,85 @@
+# The EC2 scenario: aws_ec2 sources against the fake AWS (../../fixtures/aws/AKIAEC2*
+# and ASIAEC2*, written by ../../fixtures/make_fleet_fixtures.py), run by both the engine
+# image and deckard-headless. The access keys are fake; the fake AWS picks a fixture set
+# by the key that signed each request, and a member account's by the key its role's
+# AssumeRole handed out.
+version: 1
+schedule:
+  interval: 6h
+  max_concurrent_scans: 1
+sources:
+  # One account, two regions, both listings paged: instances read and decoded,
+  # stopped, Windows, not managed by SSM, excluded by tag, with no inventory, reporting
+  # before the lookback, with a part missing, gone from SSM, refused, no cache, and a
+  # garbled payload; one instance's parts arrive on two pages.
+  - name: ec2-fleet
+    vendor: aws_ec2
+    fields:
+      - {key: regions, value: "us-east-1, us-west-2"}
+      - {key: exclude_tags, value: "env=sandbox, team=nobody"}
+      - {key: access_key_id, value: AKIAEC2FLEET0000001}
+      - {key: secret_access_key, value: fake-secret-ec2-fleet}
+    configs:
+      - name: inventory
+        query: ""
+        query_language: none
+        lookback_window_seconds: 94608000
+  # Every account in the organization, through the member role: one read, one refusing
+  # the role, one suspended, one refusing SSM in a region; a region one account has not
+  # enabled. Completes, with the refusals as denied scopes.
+  - name: ec2-org
+    vendor: aws_ec2
+    fields:
+      - {key: regions, value: "us-east-1, eu-west-1"}
+      - {key: accounts, value: all}
+      - {key: external_id, value: harness-external-id}
+      - {key: access_key_id, value: AKIAEC2ORG000000001}
+      - {key: secret_access_key, value: fake-secret-ec2-org}
+    configs:
+      - name: inventory
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # The only account named refuses the role: the scan fails as permission_denied.
+  - name: ec2-refused
+    vendor: aws_ec2
+    fields:
+      - {key: regions, value: us-east-1}
+      - {key: accounts, value: "666666666666"}
+      - {key: member_role_name, value: deckard-reader}
+      - {key: access_key_id, value: AKIAEC2REFUSED000001}
+      - {key: secret_access_key, value: fake-secret-ec2-refused}
+    configs:
+      - name: inventory
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # A key AWS does not know: authentication_failed.
+  - name: ec2-badkey
+    vendor: aws_ec2
+    fields:
+      - {key: regions, value: us-east-1}
+      - {key: access_key_id, value: AKIAEC2BADKEY0000001}
+      - {key: secret_access_key, value: fake-secret-ec2-badkey}
+    configs:
+      - name: inventory
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # Settings refused before any call.
+  - name: ec2-bad-region
+    vendor: aws_ec2
+    fields:
+      - {key: regions, value: "us-east-1, mars-north-1, eu"}
+      - {key: access_key_id, value: AKIAEC2BADKEY0000001}
+      - {key: secret_access_key, value: fake-secret-ec2-badkey}
+    configs:
+      - name: inventory
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+destination:
+  type: webhook
+  url: "${DECKARD_WEBHOOK_URL}"
+  allow_insecure_http: true
+emit_scan_outcomes: true

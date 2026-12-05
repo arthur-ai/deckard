@@ -1,0 +1,7 @@
+{
+ "error": {
+  "status": 400,
+  "code": "AccessDeniedException",
+  "message": "User: arn:aws:sts::555555555555:assumed-role/arthur-ai-discovery/arthur-ai-discovery is not authorized to perform: ssm:DescribeInstanceInformation"
+ }
+}

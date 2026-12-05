@@ -1,0 +1,7 @@
+{
+ "error": {
+  "status": 403,
+  "code": "AccessDenied",
+  "message": "User: arn:aws:iam::111111111111:user/deckard-scanner is not authorized to perform: sts:AssumeRole"
+ }
+}

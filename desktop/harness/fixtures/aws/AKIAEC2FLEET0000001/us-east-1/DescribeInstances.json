@@ -1,0 +1,238 @@
+{
+ "pages": [
+  {
+   "reservationSet": [
+    {
+     "reservationId": "r-011111111",
+     "ownerId": "111111111111",
+     "instancesSet": [
+      {
+       "instanceId": "i-0a000000000000001",
+       "imageId": "ami-00000000000000000",
+       "instanceState": {
+        "code": 16,
+        "name": "running"
+       },
+       "instanceType": "t3.small",
+       "tagSet": [
+        {
+         "key": "Name",
+         "value": "build-01"
+        },
+        {
+         "key": "env",
+         "value": "prod"
+        }
+       ]
+      },
+      {
+       "instanceId": "i-0a000000000000002",
+       "imageId": "ami-00000000000000000",
+       "instanceState": {
+        "code": 16,
+        "name": "running"
+       },
+       "instanceType": "t3.small",
+       "platform": "windows",
+       "tagSet": [
+        {
+         "key": "Name",
+         "value": "win-01"
+        }
+       ]
+      },
+      {
+       "instanceId": "i-0a000000000000003",
+       "imageId": "ami-00000000000000000",
+       "instanceState": {
+        "code": 16,
+        "name": "running"
+       },
+       "instanceType": "t3.small",
+       "tagSet": [
+        {
+         "key": "Name",
+         "value": "unmanaged-01"
+        }
+       ]
+      },
+      {
+       "instanceId": "i-0a000000000000004",
+       "imageId": "ami-00000000000000000",
+       "instanceState": {
+        "code": 80,
+        "name": "stopped"
+       },
+       "instanceType": "t3.small",
+       "tagSet": [
+        {
+         "key": "Name",
+         "value": "old-box"
+        },
+        {
+         "key": "env",
+         "value": "prod"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "reservationSet": [
+    {
+     "reservationId": "r-011111111",
+     "ownerId": "111111111111",
+     "instancesSet": [
+      {
+       "instanceId": "i-0a000000000000005",
+       "imageId": "ami-00000000000000000",
+       "instanceState": {
+        "code": 16,
+        "name": "running"
+       },
+       "instanceType": "t3.small",
+       "tagSet": [
+        {
+         "key": "Name",
+         "value": "split-parts"
+        }
+       ]
+      },
+      {
+       "instanceId": "i-0a000000000000006",
+       "imageId": "ami-00000000000000000",
+       "instanceState": {
+        "code": 16,
+        "name": "running"
+       },
+       "instanceType": "t3.small",
+       "tagSet": [
+        {
+         "key": "Name",
+         "value": "sandbox-01"
+        },
+        {
+         "key": "env",
+         "value": "sandbox"
+        }
+       ]
+      },
+      {
+       "instanceId": "i-0a000000000000007",
+       "imageId": "ami-00000000000000000",
+       "instanceState": {
+        "code": 16,
+        "name": "running"
+       },
+       "instanceType": "t3.small",
+       "tagSet": [
+        {
+         "key": "Name",
+         "value": "no-inventory"
+        }
+       ]
+      },
+      {
+       "instanceId": "i-0a000000000000008",
+       "imageId": "ami-00000000000000000",
+       "instanceState": {
+        "code": 16,
+        "name": "running"
+       },
+       "instanceType": "t3.small",
+       "tagSet": [
+        {
+         "key": "Name",
+         "value": "stale-01"
+        }
+       ]
+      },
+      {
+       "instanceId": "i-0a000000000000009",
+       "imageId": "ami-00000000000000000",
+       "instanceState": {
+        "code": 80,
+        "name": "pending"
+       },
+       "instanceType": "t3.small",
+       "tagSet": [
+        {
+         "key": "Name",
+         "value": "missing-part"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "reservationId": "r-011111111",
+     "ownerId": "111111111111",
+     "instancesSet": [
+      {
+       "instanceId": "i-0a000000000000010",
+       "imageId": "ami-00000000000000000",
+       "instanceState": {
+        "code": 16,
+        "name": "running"
+       },
+       "instanceType": "t3.small",
+       "tagSet": [
+        {
+         "key": "Name",
+         "value": "gone-from-ssm"
+        }
+       ]
+      },
+      {
+       "instanceId": "i-0a000000000000011",
+       "imageId": "ami-00000000000000000",
+       "instanceState": {
+        "code": 16,
+        "name": "running"
+       },
+       "instanceType": "t3.small",
+       "tagSet": [
+        {
+         "key": "Name",
+         "value": "refused-read"
+        }
+       ]
+      },
+      {
+       "instanceId": "i-0a000000000000012",
+       "imageId": "ami-00000000000000000",
+       "instanceState": {
+        "code": 16,
+        "name": "running"
+       },
+       "instanceType": "t3.small",
+       "tagSet": [
+        {
+         "key": "Name",
+         "value": "no-cache"
+        }
+       ]
+      },
+      {
+       "instanceId": "i-0a000000000000013",
+       "imageId": "ami-00000000000000000",
+       "instanceState": {
+        "code": 16,
+        "name": "running"
+       },
+       "instanceType": "t3.small",
+       "tagSet": [
+        {
+         "key": "Name",
+         "value": "garbled"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

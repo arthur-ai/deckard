@@ -1,0 +1,7 @@
+{
+ "error": {
+  "status": 400,
+  "code": "InvalidInstanceId",
+  "message": "Instance i-0a000000000000010 is not managed by Systems Manager."
+ }
+}

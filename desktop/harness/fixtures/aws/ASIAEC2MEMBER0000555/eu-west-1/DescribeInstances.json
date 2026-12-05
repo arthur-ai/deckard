@@ -1,0 +1,29 @@
+{
+ "pages": [
+  {
+   "reservationSet": [
+    {
+     "reservationId": "r-055555555",
+     "ownerId": "555555555555",
+     "instancesSet": [
+      {
+       "instanceId": "i-0d000000000000001",
+       "imageId": "ami-00000000000000000",
+       "instanceState": {
+        "code": 16,
+        "name": "running"
+       },
+       "instanceType": "t3.small",
+       "tagSet": [
+        {
+         "key": "Name",
+         "value": "member-d-eu"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
