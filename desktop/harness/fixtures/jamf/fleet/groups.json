@@ -1,0 +1,17 @@
+[
+ {
+  "id": "1",
+  "name": "Engineering Macs",
+  "smartGroup": true
+ },
+ {
+  "id": "2",
+  "name": "Kiosks",
+  "smartGroup": false
+ },
+ {
+  "id": "3",
+  "name": "All Managed",
+  "smartGroup": true
+ }
+]
