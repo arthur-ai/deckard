@@ -18,7 +18,8 @@ const CONNECTOR_SUPPLIED: &[&str] = &["creation_source", "task_id"];
 /// `check_columns`: (missing, unmapped), each sorted.
 pub fn check_columns(columns: &[String]) -> (Vec<String>, Vec<String>) {
     let supplied: std::collections::BTreeSet<&str> = columns.iter().map(String::as_str).collect();
-    let missing = REQUIRED.iter().filter(|c| !supplied.contains(*c)).map(|c| c.to_string()).collect();
+    let mut missing: Vec<String> = REQUIRED.iter().filter(|c| !supplied.contains(*c)).map(|c| c.to_string()).collect();
+    missing.sort();
     let unmapped = supplied
         .iter()
         .filter(|c| !REQUIRED.contains(c) && !OPTIONAL.contains(c) && !CONNECTOR_SUPPLIED.contains(c))

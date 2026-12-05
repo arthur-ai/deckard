@@ -341,9 +341,8 @@ fn split_host_port(authority: &str) -> (String, u16) {
 /// OpenSSL's words for a certificate rustls refused, as Python's `ssl` reports them.
 fn python_ssl_error(e: &TlsError, host: &str) -> String {
     let verify = |reason: &str| {
-        format!(
-            "SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: {reason} (_ssl.c:1035)')"
-        )
+        let text = format!("[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: {reason} (_ssl.c:1035)");
+        format!("SSLCertVerificationError(1, {})", deckard_core::py::repr(&text))
     };
     match e {
         TlsError::InvalidCertificate(CertificateError::UnknownIssuer) => verify("unable to get local issuer certificate"),

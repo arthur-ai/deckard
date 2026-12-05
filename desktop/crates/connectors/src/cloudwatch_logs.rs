@@ -229,7 +229,7 @@ where
             };
             (
                 ScanError::Vendor {
-                    kind: "ClientError",
+                    kind: modeled_error(operation, &code),
                     message: format!("An error occurred ({code}) when calling the {operation} operation: {message}"),
                     status,
                     code: Some(code.clone()),
@@ -255,6 +255,43 @@ where
             String::new(),
         ),
     }
+}
+
+/// The exception type botocore raises for an error code: the service's modeled
+/// exception, named after the code, or plain `ClientError`.
+fn modeled_error(operation: &str, code: &str) -> &'static str {
+    const LOGS: &[&str] = &[
+        "AccessDeniedException",
+        "ConflictException",
+        "DataAlreadyAcceptedException",
+        "InternalServerException",
+        "InvalidOperationException",
+        "InvalidParameterException",
+        "InvalidSequenceTokenException",
+        "LimitExceededException",
+        "MalformedQueryException",
+        "OperationAbortedException",
+        "ResourceAlreadyExistsException",
+        "ResourceNotFoundException",
+        "ServiceQuotaExceededException",
+        "ServiceUnavailableException",
+        "ThrottlingException",
+        "TooManyTagsException",
+        "UnrecognizedClientException",
+        "ValidationException",
+    ];
+    const STS: &[&str] = &[
+        "ExpiredTokenException",
+        "IDPCommunicationError",
+        "IDPRejectedClaim",
+        "InvalidAuthorizationMessageException",
+        "InvalidIdentityToken",
+        "MalformedPolicyDocument",
+        "PackedPolicyTooLarge",
+        "RegionDisabledException",
+    ];
+    let modeled = if operation == "AssumeRole" { STS } else { LOGS };
+    modeled.iter().find(|c| **c == code).copied().unwrap_or("ClientError")
 }
 
 /// The HTTP status of a raw response, whatever the SDK calls its type.
