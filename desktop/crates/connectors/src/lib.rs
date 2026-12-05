@@ -12,6 +12,7 @@ pub mod endpoint {
     pub mod records;
 }
 pub mod local;
+pub mod vercel_ai;
 
 use std::sync::Arc;
 
@@ -25,6 +26,7 @@ pub fn sensitive_fields(vendor: &str) -> Option<&'static [&'static str]> {
         aws_bedrock::VENDOR => Some(aws_credentials::SENSITIVE_FIELDS),
         gcp_vertex::VENDOR => Some(gcp_vertex::SENSITIVE_FIELDS),
         local::VENDOR => Some(local::SENSITIVE_FIELDS),
+        vercel_ai::VENDOR => Some(vercel_ai::SENSITIVE_FIELDS),
         _ => None,
     }
 }
@@ -43,6 +45,7 @@ pub fn run_scan_until(scan: &Scan, sink: &mut dyn Sink, emit_scan_outcomes: bool
         aws_bedrock::VENDOR => aws_bedrock::run_scan_until(scan, sink, emit_scan_outcomes, should_stop),
         gcp_vertex::VENDOR => gcp_vertex::run_scan(scan, sink, emit_scan_outcomes, should_stop),
         local::VENDOR => local::run_scan(scan, sink, emit_scan_outcomes),
+        vercel_ai::VENDOR => vercel_ai::run_scan(scan, sink, emit_scan_outcomes, should_stop),
         other => {
             let publisher = deckard_core::scan::start(scan, sink);
             let error = ScanError::Configuration(format!("No discovery connector is registered for vendor '{other}'"));

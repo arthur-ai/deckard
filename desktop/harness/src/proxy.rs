@@ -61,7 +61,7 @@ pub fn make_tls(dir: &Path) -> Result<Tls> {
     openssl(&["req", "-new", "-key", "leaf.key", "-subj", "/CN=googleapis.com", "-out", "leaf.csr"], dir)?;
     std::fs::write(
         dir.join("leaf.ext"),
-        "subjectAltName=DNS:googleapis.com,DNS:*.googleapis.com\nbasicConstraints=CA:FALSE\n\
+        "subjectAltName=DNS:googleapis.com,DNS:*.googleapis.com,DNS:vercel.com,DNS:*.vercel.com\nbasicConstraints=CA:FALSE\n\
          keyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n\
          subjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid,issuer\n",
     )?;

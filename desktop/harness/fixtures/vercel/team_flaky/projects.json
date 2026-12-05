@@ -1,0 +1,21 @@
+{
+  "": {
+    "body": {
+      "projects": [
+        {
+          "id": "prj_f1",
+          "name": "first",
+          "updatedAt": 1764000000001
+        },
+        {
+          "id": "prj_f2",
+          "name": "second",
+          "updatedAt": 1764000000002
+        }
+      ],
+      "pagination": {
+        "next": null
+      }
+    }
+  }
+}

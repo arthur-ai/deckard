@@ -1,0 +1,265 @@
+{
+  "": {
+    "body": {
+      "projects": [
+        {
+          "id": "prj_chat",
+          "name": "chat-app",
+          "env": [
+            {
+              "key": "IGNORED",
+              "value": "x"
+            }
+          ],
+          "updatedAt": 1764000001000,
+          "targets": {
+            "production": {
+              "id": "dpl_chat",
+              "readyAt": 1764000005000,
+              "createdAt": 1764000004000,
+              "meta": {
+                "gitlabCommitRef": "main"
+              }
+            }
+          }
+        },
+        {
+          "id": "prj_preview",
+          "name": "preview-bot",
+          "env": [
+            {
+              "key": "IGNORED",
+              "value": "x"
+            }
+          ],
+          "latestDeployments": [
+            {
+              "id": "dpl_p1",
+              "target": "preview",
+              "createdAt": 1764000007000
+            },
+            {
+              "id": "dpl_p2",
+              "target": null,
+              "readyAt": 1764000009123.9
+            }
+          ]
+        },
+        {
+          "id": "prj_shared",
+          "name": "shared-key-app",
+          "env": [
+            {
+              "key": "IGNORED",
+              "value": "x"
+            }
+          ],
+          "updatedAt": 1764000003000
+        },
+        {
+          "id": "prj_integ",
+          "name": "image-gen",
+          "env": [
+            {
+              "key": "IGNORED",
+              "value": "x"
+            }
+          ],
+          "updatedAt": 1764000003001
+        },
+        {
+          "id": "prj_tagged",
+          "name": "docs-search",
+          "env": [
+            {
+              "key": "IGNORED",
+              "value": "x"
+            }
+          ],
+          "updatedAt": 1764000003002
+        },
+        {
+          "name": "no id here",
+          "updatedAt": 1764000000000
+        }
+      ],
+      "pagination": {
+        "count": 6,
+        "next": 1764000000000,
+        "prev": null
+      }
+    }
+  },
+  "until=1764000000000": {
+    "body": {
+      "projects": [
+        {
+          "id": "prj_runs",
+          "name": "support-agent",
+          "env": [
+            {
+              "key": "IGNORED",
+              "value": "x"
+            }
+          ],
+          "updatedAt": 1764000004001
+        },
+        {
+          "id": "prj_gateway",
+          "name": "gateway-app",
+          "env": [
+            {
+              "key": "IGNORED",
+              "value": "x"
+            }
+          ],
+          "updatedAt": 1764000004002
+        },
+        {
+          "id": "prj_hosts",
+          "name": "bedrock-app",
+          "env": [
+            {
+              "key": "IGNORED",
+              "value": "x"
+            }
+          ],
+          "updatedAt": 1764000004003
+        },
+        {
+          "id": "prj_pkg",
+          "name": "cli-deploy",
+          "env": [
+            {
+              "key": "IGNORED",
+              "value": "x"
+            }
+          ],
+          "targets": {
+            "production": {
+              "id": "dpl_cli",
+              "readyAt": 1764000006000,
+              "createdAt": 1764000005500
+            }
+          }
+        },
+        {
+          "id": "prj_git",
+          "name": "git-site",
+          "env": [
+            {
+              "key": "IGNORED",
+              "value": "x"
+            }
+          ],
+          "targets": {
+            "production": {
+              "id": "dpl_git",
+              "readyAt": 1764000006001,
+              "meta": {
+                "githubCommitSha": "abc"
+              }
+            }
+          }
+        },
+        {
+          "id": "prj_chat",
+          "name": "chat-app renamed",
+          "env": [
+            {
+              "key": "IGNORED",
+              "value": "x"
+            }
+          ],
+          "updatedAt": 1764000099999
+        }
+      ],
+      "pagination": {
+        "count": 6,
+        "next": "MFRGGZDFMZTWQ2LK",
+        "prev": 1764000000000
+      }
+    }
+  },
+  "from=MFRGGZDFMZTWQ2LK": {
+    "body": {
+      "projects": [
+        {
+          "id": "prj_notree",
+          "name": "api-deploy",
+          "env": [
+            {
+              "key": "IGNORED",
+              "value": "x"
+            }
+          ],
+          "latestDeployments": [
+            {
+              "uid": "dpl_old",
+              "target": "production",
+              "createdAt": 1764000000100
+            },
+            {
+              "uid": "dpl_notree",
+              "target": "production",
+              "createdAt": 1764000000200
+            }
+          ]
+        },
+        {
+          "id": "prj_static",
+          "name": "static-cli",
+          "env": [
+            {
+              "key": "IGNORED",
+              "value": "x"
+            }
+          ],
+          "targets": {
+            "production": {
+              "id": "dpl_static",
+              "createdAt": 1764000000300
+            }
+          }
+        },
+        {
+          "id": "prj_plain",
+          "name": "marketing-site",
+          "env": [
+            {
+              "key": "IGNORED",
+              "value": "x"
+            }
+          ],
+          "updatedAt": 1764000000400
+        },
+        {
+          "id": "prj_denied",
+          "name": "locked",
+          "env": [
+            {
+              "key": "IGNORED",
+              "value": "x"
+            }
+          ],
+          "updatedAt": 1764000000500
+        },
+        {
+          "id": "prj_undated",
+          "name": "undated",
+          "env": [
+            {
+              "key": "IGNORED",
+              "value": "x"
+            }
+          ]
+        }
+      ],
+      "pagination": {
+        "count": 5,
+        "next": null,
+        "prev": "x"
+      }
+    }
+  }
+}

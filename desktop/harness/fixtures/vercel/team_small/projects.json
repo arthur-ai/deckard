@@ -1,0 +1,21 @@
+{
+  "": {
+    "body": [
+      {
+        "id": "prj_s1",
+        "name": "agent-one",
+        "updatedAt": 1764000000042
+      },
+      {
+        "id": "prj_s2",
+        "name": "quiet",
+        "updatedAt": 1764000000043
+      },
+      {
+        "id": "prj_s3",
+        "name": "other",
+        "updatedAt": 1764000000044
+      }
+    ]
+  }
+}

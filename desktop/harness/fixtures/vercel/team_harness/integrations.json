@@ -1,0 +1,52 @@
+{
+  "body": {
+    "configurations": [
+      {
+        "id": "icfg_1",
+        "slug": "OpenAI",
+        "integrationId": "oac_openai",
+        "projects": [
+          "prj_integ"
+        ]
+      },
+      {
+        "id": "icfg_2",
+        "slug": "acme-search",
+        "integrationId": "oac_acme",
+        "integration": {
+          "tagIds": [
+            "tag_agents",
+            "tag_search"
+          ]
+        },
+        "projects": [
+          "prj_tagged",
+          "prj_outside"
+        ]
+      },
+      {
+        "id": "icfg_3",
+        "slug": "neon",
+        "integrationId": "oac_neon",
+        "tagIds": [
+          "tag_storage"
+        ]
+      },
+      {
+        "id": "icfg_4",
+        "slug": "groq",
+        "integrationId": "oac_groq",
+        "disabledAt": 1764000000000
+      },
+      {
+        "id": "icfg_5",
+        "slug": "",
+        "integrationId": "oac_mystery",
+        "tagIds": [
+          "tag_ai"
+        ],
+        "deletedAt": 1764000000000
+      }
+    ]
+  }
+}

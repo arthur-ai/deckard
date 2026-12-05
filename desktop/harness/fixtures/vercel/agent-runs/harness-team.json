@@ -1,0 +1,22 @@
+{
+  "body": {
+    "projects": [
+      {
+        "projectName": "support-agent",
+        "runs": 12
+      },
+      {
+        "projectId": "prj_chat",
+        "runCount": 0
+      },
+      {
+        "projectName": "elsewhere",
+        "runs": 3
+      },
+      {
+        "project": "docs-search",
+        "totalRuns": 2.0
+      }
+    ]
+  }
+}

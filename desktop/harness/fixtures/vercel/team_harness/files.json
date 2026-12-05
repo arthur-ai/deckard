@@ -1,0 +1,45 @@
+{
+  "dpl_cli": {
+    "body": [
+      {
+        "name": "src",
+        "type": "directory",
+        "children": [
+          {
+            "name": "index.ts",
+            "type": "file",
+            "uid": "file_idx"
+          },
+          {
+            "name": "package.json",
+            "type": "file",
+            "uid": "file_pkg"
+          }
+        ]
+      },
+      {
+        "name": "package.json",
+        "type": "file",
+        "uid": "file_root"
+      }
+    ]
+  },
+  "dpl_notree": {
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "not_found",
+        "message": "File tree not found"
+      }
+    }
+  },
+  "dpl_static": {
+    "body": [
+      {
+        "name": "index.html",
+        "type": "file",
+        "uid": "file_html"
+      }
+    ]
+  }
+}

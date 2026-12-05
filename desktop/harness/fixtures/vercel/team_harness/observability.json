@@ -1,0 +1,68 @@
+{
+  "vercel.ai_gateway_request.count": {
+    "body": {
+      "summary": [
+        {
+          "project_name": "gateway-app",
+          "ai_model": "openai/gpt-5",
+          "auth_method": "oidc",
+          "vercel_ai_gateway_request_count_sum": 10
+        },
+        {
+          "project_name": "gateway-app",
+          "ai_model": "anthropic/claude-sonnet-4.5",
+          "auth_method": "api_key",
+          "vercel_ai_gateway_request_count_sum": 3
+        },
+        {
+          "project_name": "gateway-app",
+          "ai_model": "openai/gpt-5",
+          "auth_method": "oidc",
+          "vercel_ai_gateway_request_count_sum": 2
+        },
+        {
+          "project_name": "marketing-site",
+          "ai_model": "openai/gpt-5",
+          "auth_method": "oidc",
+          "vercel_ai_gateway_request_count_sum": 0
+        }
+      ]
+    }
+  },
+  "vercel.external_api_request.count+filter": {
+    "status": 400,
+    "body": {
+      "error": {
+        "code": "bad_request",
+        "message": "Invalid filter"
+      }
+    }
+  },
+  "vercel.external_api_request.count": {
+    "body": {
+      "summary": [],
+      "data": [
+        {
+          "project_name": "bedrock-app",
+          "request_hostname": "Bedrock-Runtime.us-east-1.amazonaws.com",
+          "vercel_external_api_request_count_sum": "7"
+        },
+        {
+          "project_name": "bedrock-app",
+          "request_hostname": "api.stripe.com",
+          "vercel_external_api_request_count_sum": 5
+        },
+        {
+          "project_name": "prj_static",
+          "request_hostname": "api.openai.com",
+          "vercel_external_api_request_count_sum": 1
+        },
+        {
+          "project_name": "nowhere",
+          "request_hostname": "api.openai.com",
+          "vercel_external_api_request_count_sum": 1
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "vercel.ai_gateway_request.count": {
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "forbidden",
+        "message": "No access"
+      }
+    }
+  }
+}

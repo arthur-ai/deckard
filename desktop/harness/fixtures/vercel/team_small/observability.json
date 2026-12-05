@@ -1,0 +1,11 @@
+{
+  "vercel.ai_gateway_request.count": {
+    "status": 402,
+    "body": {
+      "error": {
+        "code": "payment_required",
+        "message": "Observability Plus is required"
+      }
+    }
+  }
+}

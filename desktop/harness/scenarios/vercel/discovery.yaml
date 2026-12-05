@@ -1,0 +1,123 @@
+# The Vercel scenario: vercel_ai sources against the fake Vercel (../../fixtures/vercel/,
+# see src/fake_vercel.rs), run by both the engine image and deckard-headless. Every team,
+# project and token is made up.
+version: 1
+schedule:
+  interval: 6h
+  max_concurrent_scans: 1
+sources:
+  # Every signal: provider keys in project and shared variables, AI integrations (by slug
+  # and by tag; disabled and deleted ones ignored), Agent Runs, AI Gateway and LLM API
+  # traffic (the host filter refused, asked again without it), and a package.json read
+  # from a CLI deployment. Three pages (an `until` cursor, then a `from` token), a
+  # project without an id, a repeated project, projects without any signal, unreadable
+  # variables (403 skipped, 404 kept by another signal), a 503 and a 429 retried, and a
+  # flagged project with no time to date it by.
+  - name: vercel-everything
+    vendor: vercel_ai
+    fields:
+      - {key: team_id, value: team_harness}
+      - {key: access_token, value: vercel-token-main}
+      - {key: read_deployment_sources, value: "true"}
+    configs:
+      - name: projects
+        query: ""
+        query_language: none
+        lookback_window_seconds: 86400
+  # The same team limited by include_projects, by name and by id, one name not in it.
+  - name: vercel-some
+    vendor: vercel_ai
+    fields:
+      - {key: team_id, value: team_harness}
+      - {key: access_token, value: vercel-token-main}
+      - {key: include_projects, value: "chat-app, prj_gateway, ghost-project, chat-app"}
+    configs:
+      - name: projects
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # The other shapes: a bare project list, integrations refused, shared variables and
+  # one project's variables failing through every retry, no team slug (Agent Runs asked
+  # by team id, its `items` shape), no Observability Plus (402).
+  - name: vercel-small
+    vendor: vercel_ai
+    fields:
+      - {key: team_id, value: team_small}
+      - {key: access_token, value: vercel-token-small}
+      - {key: read_deployment_sources, value: "false"}
+    configs:
+      - name: projects
+        query: ""
+        query_language: none
+        lookback_window_seconds: 7200
+  # A record found, then a 401 on the next project: published, then the scan fails.
+  - name: vercel-flaky
+    vendor: vercel_ai
+    fields:
+      - {key: team_id, value: team_flaky}
+      - {key: access_token, value: vercel-token-flaky}
+    configs:
+      - name: projects
+        query: ""
+        query_language: none
+        lookback_window_seconds: 3600
+  # The token cannot see the team: 403 on the listing.
+  - name: vercel-denied-team
+    vendor: vercel_ai
+    fields:
+      - {key: team_id, value: team_denied}
+      - {key: access_token, value: vercel-token-main}
+    configs:
+      - name: projects
+        query: ""
+        query_language: none
+        lookback_window_seconds: 86400
+  # No such team: 404, the source's to fix.
+  - name: vercel-no-team
+    vendor: vercel_ai
+    fields:
+      - {key: team_id, value: team_missing}
+      - {key: access_token, value: vercel-token-main}
+    configs:
+      - name: projects
+        query: ""
+        query_language: none
+        lookback_window_seconds: 86400
+  # A bad token, which Vercel refuses 403 rather than 401, and a revoked one (401).
+  - name: vercel-bad-token
+    vendor: vercel_ai
+    fields:
+      - {key: team_id, value: team_harness}
+      - {key: access_token, value: vercel-bad-token}
+    configs:
+      - name: projects
+        query: ""
+        query_language: none
+        lookback_window_seconds: 86400
+  - name: vercel-revoked-token
+    vendor: vercel_ai
+    fields:
+      - {key: team_id, value: team_harness}
+      - {key: access_token, value: vercel-revoked-token}
+    configs:
+      - name: projects
+        query: ""
+        query_language: none
+        lookback_window_seconds: 86400
+  # Not configured: an unknown read_deployment_sources value.
+  - name: vercel-bad-field
+    vendor: vercel_ai
+    fields:
+      - {key: team_id, value: team_harness}
+      - {key: access_token, value: vercel-token-main}
+      - {key: read_deployment_sources, value: "yes"}
+    configs:
+      - name: projects
+        query: ""
+        query_language: none
+        lookback_window_seconds: 86400
+destination:
+  type: webhook
+  url: "${DECKARD_WEBHOOK_URL}"
+  allow_insecure_http: true
+emit_scan_outcomes: true

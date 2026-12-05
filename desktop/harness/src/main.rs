@@ -36,6 +36,7 @@
 
 mod fake_aws;
 mod fake_google;
+mod fake_vercel;
 mod normalize;
 mod proxy;
 mod serve;
@@ -118,6 +119,9 @@ async fn dispatch(
     body: Bytes,
 ) -> Response {
     let path_and_query = uri.path_and_query().map(|p| p.as_str().to_string()).unwrap_or_default();
+    if let Some((host, path)) = fake_vercel::vercel_request(&path_and_query, &headers) {
+        return fake_vercel::handle(state, method, host, path, headers, body).await;
+    }
     match fake_google::google_request(&path_and_query, &headers) {
         Some((host, path)) => fake_google::handle(state, method, host, path, headers, body).await,
         None => fake_aws::handle(axum::extract::State(state), method, uri, headers, body).await,
@@ -188,6 +192,7 @@ async fn main() -> Result<()> {
                 ("ARTHUR_ENGINE_GCP_VERTEX_ALLOW_ADC".into(), "true".into()),
             ],
         },
+        Scenario { name: "vercel", dir: root.join("scenarios/vercel"), mounts: Vec::new(), env: Vec::new() },
     ];
     scenarios.retain(|s| args.scenario.as_deref().is_none_or(|only| only == s.name));
     let mut _live_scan = None;
