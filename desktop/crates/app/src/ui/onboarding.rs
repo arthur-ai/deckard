@@ -25,22 +25,11 @@ fn hint(cx: &App) -> Div {
     div().text_sm().text_color(cx.theme().muted_foreground).child("Press Enter to continue.")
 }
 
-fn mark(cx: &App) -> Div {
+fn mark(_cx: &App) -> Div {
     h_flex()
         .gap_2()
         .items_center()
-        .child(
-            div()
-                .size(px(28.))
-                .rounded_md()
-                .bg(cx.theme().primary)
-                .text_color(cx.theme().primary_foreground)
-                .flex()
-                .items_center()
-                .justify_center()
-                .font_weight(FontWeight::BOLD)
-                .child("D"),
-        )
+        .child(super::theme::owl(px(30.)))
         .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child("Deckard"))
 }
 

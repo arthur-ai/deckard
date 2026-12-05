@@ -14,6 +14,7 @@ mod onboarding;
 mod destination;
 mod settings;
 mod sources;
+mod theme;
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -24,12 +25,16 @@ use deckard_core::schedule::{Notice, ScanKey, ScanState, ScanStatus, Scheduler};
 use deckard_core::secrets::SecretStore;
 use deckard_store::{LocalScanRecord, Overview, ScanNews, Store};
 use gpui_kit::component::{
-    button::{Button, ButtonVariants as _},
+    IndexPath,
+    button::Button,
+    input::{InputEvent, InputState},
+    tooltip::Tooltip,
     notification::Notification,
-    tab::{Tab, TabBar},
+    select::{SelectEvent, SelectState},
     table::{TableEvent, TableState},
     *,
 };
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use smol::channel::Receiver;
 
@@ -38,11 +43,17 @@ use crate::instance::Guard;
 use crate::notify::{self, Click};
 use crate::paths::{Paths, Settings};
 use crate::tray::Tray;
-use crate::{Cmd, pipeline};
+use crate::{Cmd, fmt, pipeline};
 
 use agents::AgentsTable;
 use destination::DestinationPanel;
 use sources::SourcesPanel;
+
+const EVERY_KIND: &str = "Every kind";
+const EVERY_SOURCE: &str = "Every source";
+
+/// Where the viewer's banner sends people.
+const CTA_URL: &str = "https://www.arthur.ai/book-demo?utm_source=deckard&utm_medium=product&utm_campaign=deckard-cta-banner";
 
 /// The Wayland app id and the desktop file's name.
 pub const APP_ID: &str = "ai.arthur.deckard";
@@ -329,6 +340,12 @@ pub struct DeckardView {
     pub(crate) scanning: Option<DateTime<Utc>>,
     /// Why the first run's scan failed, until it's tried again.
     pub(crate) scan_error: Option<String>,
+    /// The list's search box and its kind and source filters.
+    pub(crate) search: Entity<InputState>,
+    pub(crate) kind_filter: Entity<SelectState<Vec<String>>>,
+    pub(crate) source_filter: Entity<SelectState<Vec<String>>>,
+    /// What the two filters offer now: kinds, and sources as (id, label).
+    filter_choices: (Vec<String>, Vec<(String, String)>),
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -340,12 +357,37 @@ impl DeckardView {
         let table = cx.new(|cx| TableState::new(AgentsTable::default(), window, cx));
         let sources = cx.new(|cx| SourcesPanel::new(window, cx));
         let destination = cx.new(|cx| DestinationPanel::new(window, cx));
-        let subscriptions = vec![cx.subscribe_in(&table, window, |this, table, event: &TableEvent, _, cx| {
-            if let TableEvent::SelectRow(ix) = event {
-                this.selected = table.read(cx).delegate().key_at(*ix);
-                cx.notify();
-            }
-        })];
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search name, path, host, ID…"));
+        let kind_filter = cx.new(|cx| SelectState::new(vec![EVERY_KIND.to_string()], Some(IndexPath::new(0)), window, cx));
+        let source_filter = cx.new(|cx| SelectState::new(vec![EVERY_SOURCE.to_string()], Some(IndexPath::new(0)), window, cx));
+        let subscriptions = vec![
+            cx.subscribe_in(&table, window, |this, table, event: &TableEvent, _, cx| {
+                if let TableEvent::SelectRow(ix) = event {
+                    this.selected = table.read(cx).delegate().key_at(*ix);
+                    cx.notify();
+                }
+            }),
+            cx.subscribe_in(&search, window, |this, input, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    let query = input.read(cx).value().to_string();
+                    this.change_filter(|f| f.query = query, cx);
+                }
+            }),
+            cx.subscribe_in(&kind_filter, window, |this, _, event: &SelectEvent<Vec<String>>, _, cx| {
+                let SelectEvent::Confirm(value) = event;
+                let kind = value.clone().filter(|v| v != EVERY_KIND);
+                this.change_filter(|f| f.kind = kind, cx);
+            }),
+            cx.subscribe_in(&source_filter, window, |this, _, event: &SelectEvent<Vec<String>>, _, cx| {
+                let SelectEvent::Confirm(value) = event;
+                let id = value
+                    .as_ref()
+                    .and_then(|label| this.filter_choices.1.iter().find(|(_, l)| l == label))
+                    .map(|(id, _)| id.clone());
+                this.change_filter(|f| f.source = id, cx);
+            }),
+            theme::follow_appearance(window, cx),
+        ];
         let settings = paths.settings();
         let screen = if settings.onboarded { Screen::Main } else { Screen::Welcome };
         let focus = cx.focus_handle();
@@ -364,6 +406,10 @@ impl DeckardView {
             settings,
             scanning: None,
             scan_error: None,
+            search,
+            kind_filter,
+            source_filter,
+            filter_choices: (Vec::new(), Vec::new()),
             focus,
             _subscriptions: subscriptions,
         };
@@ -380,8 +426,8 @@ impl DeckardView {
         match store.overview(now) {
             Ok(mut o) => {
                 o.retain_sources(&configured_ids(cx));
-                if self.selected.as_ref().is_none_or(|k| !o.agents.iter().any(|a| &a.key() == k)) {
-                    self.selected = o.agents.iter().find(|a| a.is_current()).map(|a| a.key());
+                if self.selected.as_ref().is_some_and(|k| !o.agents.iter().any(|a| &a.key() == k)) {
+                    self.selected = None;
                 }
                 let rows = AgentsTable::rows(&o);
                 self.table.update(cx, |t, cx| {
@@ -503,6 +549,73 @@ impl DeckardView {
         self.on_statuses(cx);
     }
 
+    /// Change the list's search or filters, and show what they leave.
+    pub(crate) fn change_filter(&mut self, change: impl FnOnce(&mut agents::Filter), cx: &mut Context<Self>) {
+        self.table.update(cx, |t, cx| {
+            let mut f = t.delegate().filter.clone();
+            change(&mut f);
+            t.delegate_mut().set_filter(f);
+            t.clear_selection(cx);
+            t.refresh(cx);
+        });
+        cx.notify();
+    }
+
+    pub(crate) fn set_status_filter(&mut self, status: agents::StatusFilter, cx: &mut Context<Self>) {
+        self.change_filter(|f| f.status = status, cx);
+    }
+
+    /// Offer the kinds and sources the inventory has now, keeping what's chosen if it's
+    /// still there.
+    pub(crate) fn sync_filter_choices(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(o) = &self.overview else { return };
+        let mut kinds: Vec<String> = o.agents.iter().filter_map(|a| a.facts().kind).collect();
+        kinds.sort();
+        kinds.dedup();
+        let mut sources: Vec<(String, String)> =
+            o.agents.iter().map(|a| (a.source.id.clone(), a.source.name.clone().unwrap_or_else(|| a.source.id.clone()))).collect();
+        sources.sort_by(|a, b| a.1.cmp(&b.1).then(a.0.cmp(&b.0)));
+        sources.dedup();
+        if (&kinds, &sources) == (&self.filter_choices.0, &self.filter_choices.1) {
+            return;
+        }
+        let filter = self.table.read(cx).delegate().filter.clone();
+        let kind = filter.kind.filter(|k| kinds.contains(k));
+        let source = filter.source.filter(|s| sources.iter().any(|(id, _)| id == s));
+        let kind_items: Vec<String> = std::iter::once(EVERY_KIND.to_string()).chain(kinds.iter().cloned()).collect();
+        let kind_ix = kind.as_ref().and_then(|k| kinds.iter().position(|x| x == k)).map_or(0, |i| i + 1);
+        let source_items: Vec<String> = std::iter::once(EVERY_SOURCE.to_string()).chain(sources.iter().map(|(_, l)| l.clone())).collect();
+        let source_ix = source.as_ref().and_then(|s| sources.iter().position(|(id, _)| id == s)).map_or(0, |i| i + 1);
+        self.kind_filter.update(cx, |s, cx| {
+            s.set_items(kind_items, window, cx);
+            s.set_selected_index(Some(IndexPath::new(kind_ix)), window, cx);
+        });
+        self.source_filter.update(cx, |s, cx| {
+            s.set_items(source_items, window, cx);
+            s.set_selected_index(Some(IndexPath::new(source_ix)), window, cx);
+        });
+        self.filter_choices = (kinds, sources);
+        self.change_filter(|f| (f.kind, f.source) = (kind, source), cx);
+    }
+
+    /// Show one agent in the drawer.
+    pub(crate) fn open_agent(&mut self, key: (String, String), _window: &mut Window, cx: &mut Context<Self>) {
+        let ix = self.table.read(cx).delegate().index_of(&key);
+        self.selected = Some(key);
+        if let Some(ix) = ix {
+            self.table.update(cx, |t, cx| t.set_selected_row(ix, cx));
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn close_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.selected = None;
+        self.table.update(cx, |t, cx| t.clear_selection(cx));
+        let focus = self.table.read(cx).focus_handle(cx);
+        window.focus(&focus, cx);
+        cx.notify();
+    }
+
     /// Open what a clicked notification points at.
     pub(crate) fn show_click(&mut self, click: &Click, window: &mut Window, cx: &mut Context<Self>) {
         if self.screen != Screen::Main {
@@ -511,12 +624,7 @@ impl DeckardView {
         match click {
             Click::Agent { source_id, external_id } => {
                 self.set_tab(Page::Agents, window, cx);
-                let key = (source_id.clone(), external_id.clone());
-                let ix = self.table.read(cx).delegate().index_of(&key);
-                self.selected = Some(key);
-                if let Some(ix) = ix {
-                    self.table.update(cx, |t, cx| t.set_selected_row(ix, cx));
-                }
+                self.open_agent((source_id.clone(), external_id.clone()), window, cx);
             }
             Click::Source { source_id } => {
                 self.set_tab(Page::Sources, window, cx);
@@ -538,6 +646,12 @@ impl DeckardView {
 
     /// Ctrl+1/2/3 (Cmd on macOS) switch pages, whatever has focus.
     fn on_shortcut(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // Esc closes the agent's drawer, whatever has focus under it.
+        if event.keystroke.key == "escape" && self.screen == Screen::Main && self.tab == Page::Agents && self.selected.is_some() {
+            self.close_agent(window, cx);
+            cx.stop_propagation();
+            return;
+        }
         if self.screen == Screen::Main && event.keystroke.modifiers.secondary(cx) {
             let page = match event.keystroke.key.as_str() {
                 "1" => Some(Page::Agents),
@@ -572,93 +686,169 @@ impl DeckardView {
         }
     }
 
+    /// The viewer's call to action, above everything.
+    fn cta_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = theme::palette(cx);
+        h_flex()
+            .id("cta-bar")
+            .justify_center()
+            .flex_wrap()
+            .gap_1()
+            .px_6()
+            .py(px(9.))
+            .bg(p.accent_soft)
+            .border_b_1()
+            .border_color(cx.theme().primary.opacity(0.25))
+            .text_size(px(13.))
+            .child("Found agents you didn't expect? Arthur is how you govern them, with enforced policy and automated response.")
+            .child(
+                div()
+                    .id("cta-link")
+                    .text_color(cx.theme().primary)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .underline()
+                    .cursor_pointer()
+                    .child("Talk to the Arthur Team")
+                    .on_click(|_, _, cx| cx.open_url(CTA_URL)),
+            )
+    }
+
     fn header(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let scanning = self.scanning;
-        let agents = self.overview.as_ref().map_or(0, |o| o.agents.iter().filter(|a| a.is_current()).count());
-        let tab_ix = match self.tab {
-            Page::Agents => 0,
-            Page::Sources => 1,
-            Page::Settings => 2,
+        let now = Utc::now();
+        let status = match (scanning, &self.last_local) {
+            (Some(s), _) => format!("Scanning… {} s", (now - s).num_seconds().max(0)),
+            (None, Some(l)) if l.error.is_some() => format!("Last scan {} failed", fmt::ago(l.finished_at, now)),
+            (None, Some(l)) => format!("Last scan {}", fmt::ago(l.finished_at, now)),
+            (None, None) => "Not scanned yet".into(),
         };
+        let exact = self.last_local.as_ref().map(|l| {
+            let mut parts = vec![fmt::exact(l.finished_at)];
+            let d = (l.finished_at - l.started_at).to_std().unwrap_or_default();
+            parts.push(format!("took {}", fmt::duration(d)));
+            if let Some(n) = l.rows {
+                parts.push(format!("{n} items read"));
+            }
+            if l.error.is_none() {
+                parts.push(if l.blind_spots.is_empty() { "no blind spots".into() } else { format!("{} blind spots", l.blind_spots.len()) });
+            }
+            parts.join(" · ")
+        });
         v_flex()
-            .border_b_1()
-            .border_color(cx.theme().border)
             .child(
                 h_flex()
-                    .px_5()
-                    .pt_3()
-                    .pb_1()
+                    .px_6()
+                    .py(px(14.))
                     .gap_3()
                     .items_center()
+                    .bg(theme::palette(cx).surface)
+                    .border_b_1()
+                    .border_color(cx.theme().border)
+                    .child(theme::owl(px(31.)))
                     .child(
-                        div()
-                            .size(px(26.))
-                            .rounded_md()
-                            .bg(cx.theme().primary)
-                            .text_color(cx.theme().primary_foreground)
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .font_weight(FontWeight::BOLD)
-                            .child("D"),
+                        v_flex()
+                            .child(div().text_size(px(18.)).line_height(px(22.)).font_weight(FontWeight::BOLD).child("Deckard"))
+                            .child(
+                                div()
+                                    .text_size(px(12.5))
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child("AI agents found across your sources"),
+                            ),
                     )
-                    .child(div().text_xl().font_weight(FontWeight::SEMIBOLD).child("Deckard"))
-                    .child(div().text_sm().text_color(cx.theme().muted_foreground).child("AI agents on this computer and in your clouds"))
                     .child(div().flex_1())
-                    .children(scanning.map(|s| {
+                    .child(
                         div()
                             .id("scan-progress")
-                            .text_sm()
+                            .text_size(px(12.5))
                             .text_color(cx.theme().muted_foreground)
-                            .child(format!("Scanning… {} s", (Utc::now() - s).num_seconds().max(0)))
-                    }))
+                            .child(status)
+                            .when_some(exact, |d, t| d.tooltip(move |window, cx| Tooltip::new(t.clone()).build(window, cx))),
+                    )
                     .child(
                         Button::new("scan-now")
-                            .primary()
+                            .outline()
                             .label(if scanning.is_some() { "Scanning…" } else { "Scan now" })
                             .loading(scanning.is_some())
                             .disabled(scanning.is_some())
                             .on_click(cx.listener(|this, _, window, cx| this.scan_all(window, cx))),
                     ),
             )
-            .child(
-                TabBar::new("main-tabs")
-                    .underline()
-                    .px_3()
-                    .selected_index(tab_ix)
-                    .on_click(cx.listener(|this, ix: &usize, window, cx| {
-                        let tab = match ix {
-                            0 => Page::Agents,
-                            1 => Page::Sources,
-                            _ => Page::Settings,
-                        };
-                        this.set_tab(tab, window, cx);
-                    }))
-                    .child(Tab::new().label(format!("Agents ({agents})")))
-                    .child(Tab::new().label("Sources"))
-                    .child(Tab::new().label("Settings")),
-            )
             .children(cx.global::<AppState>().scheduler_error.clone().map(|e| {
+                let p = theme::palette(cx);
                 div()
                     .id("scheduler-error")
-                    .mx_5()
-                    .mb_2()
-                    .p_2()
-                    .rounded_md()
+                    .mx_6()
+                    .mt_4()
+                    .px(px(14.))
+                    .py_3()
+                    .rounded(px(10.))
+                    .bg(p.bad_soft)
+                    .text_color(p.bad)
                     .border_1()
-                    .border_color(cx.theme().danger)
+                    .border_color(p.bad.opacity(0.3))
                     .text_sm()
                     .child(format!("Deckard can't scan on a schedule: {e}"))
             }))
     }
 
+    /// Agents, Sources and Settings, as the viewer's underlined tabs.
+    fn tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let agents = self.overview.as_ref().map_or(0, |o| o.agents.iter().filter(|a| a.is_current()).count());
+        let sources = configured_ids(cx).len();
+        let tab = |id: &'static str, label: &'static str, count: Option<usize>, page: Page, cx: &mut Context<Self>| {
+            let on = self.tab == page;
+            h_flex()
+                .id(id)
+                .gap(px(5.))
+                .px_3()
+                .py_2()
+                .mb(px(-1.))
+                .border_b_2()
+                .border_color(if on { cx.theme().primary } else { transparent_black() })
+                .cursor_pointer()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(if on { cx.theme().foreground } else { cx.theme().muted_foreground })
+                .hover(|s| s.text_color(cx.theme().foreground))
+                .child(label)
+                .children(count.map(|n| {
+                    div().font_weight(FontWeight::NORMAL).text_color(cx.theme().muted_foreground).child(n.to_string())
+                }))
+                .on_click(cx.listener(move |this, _, window, cx| this.set_tab(page, window, cx)))
+        };
+        h_flex()
+            .id("main-tabs")
+            .gap_1()
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .child(tab("tab-agents", "Agents", Some(agents), Page::Agents, cx))
+            .child(tab("tab-sources", "Sources", Some(sources), Page::Sources, cx))
+            .child(tab("tab-settings", "Settings", None, Page::Settings, cx))
+    }
+
     fn main(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let body = match self.tab {
             Page::Agents => agents::view(self, window, cx).into_any_element(),
-            Page::Sources => div().flex_1().min_h_0().child(self.sources.clone()).into_any_element(),
+            Page::Sources => div().size_full().child(self.sources.clone()).into_any_element(),
             Page::Settings => settings::view(self, cx).into_any_element(),
         };
-        v_flex().size_full().child(self.header(cx)).child(v_flex().flex_1().min_h_0().child(body))
+        let stats = agents::stats(self, cx);
+        let attention = agents::attention(self, cx);
+        let column = v_flex()
+            .w_full()
+            .max_w(px(1280.))
+            .h_full()
+            .px_6()
+            .pt_5()
+            .gap_4()
+            .children(stats)
+            .children(attention)
+            .child(self.tabs(cx))
+            .child(div().flex_1().min_h_0().pb_4().child(body));
+        v_flex()
+            .size_full()
+            .child(self.cta_bar(cx))
+            .child(self.header(cx))
+            .child(h_flex().flex_1().min_h_0().justify_center().child(column))
     }
 }
 
@@ -682,10 +872,12 @@ impl Render for DeckardView {
             .track_focus(&self.focus)
             .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| this.on_shortcut(e, window, cx)))
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| this.on_key(e, window, cx)))
+            .relative()
             .size_full()
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
             .child(body)
+            .when(self.screen == Screen::Main && self.tab == Page::Agents, |d| d.children(agents::drawer(self, cx)))
     }
 }
 
@@ -837,6 +1029,7 @@ pub fn run(launch: Launch) {
         .with_quit_mode(QuitMode::Explicit)
         .run(move |cx| {
             gpui_kit::init(cx);
+            theme::install(cx);
             cx.set_app_identity(APP_ID, "Deckard");
             cx.on_window_closed(|cx, _| window_closed(cx)).detach();
             let click_tx = tx.clone();
@@ -899,6 +1092,7 @@ pub(crate) mod tests {
     ) -> (AnyWindowHandle, Entity<DeckardView>) {
         cx.update(|cx| {
             gpui_kit::init(cx);
+            theme::install(cx);
             cx.set_app_identity(APP_ID, "Deckard");
             cx.set_global(AppState::detached(paths, sources));
             let bounds = Bounds { origin: Point::default(), size: size(px(1240.), px(800.)) };
@@ -966,7 +1160,7 @@ pub(crate) mod tests {
             let v = view.read(cx);
             assert_eq!(v.screen, Screen::Main);
             assert_eq!(v.table.read(cx).delegate().names(), ["Claude Code", "Claude in Chrome"]);
-            assert_eq!(v.selected.as_ref().map(|k| k.1.ends_with(":claude-code")), Some(true), "the first agent is shown");
+            assert_eq!(v.selected, None, "no drawer until a row is picked");
         });
         let table = cx.update(|cx| view.read(cx).table.clone());
         cx.update_window(window, |_, window, cx| {
@@ -979,6 +1173,39 @@ pub(crate) mod tests {
             let k = view.read(cx).selected.clone().unwrap();
             assert!(k.1.ends_with(":claude-in-chrome"), "{k:?}");
         });
+    }
+
+    #[gpui_kit::test]
+    fn search_and_filters_narrow_the_list_and_escape_closes_the_drawer(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = onboarded(dir.path());
+        Store::open(&paths.database()).unwrap().publish(&fixture()).unwrap();
+        let (window, view) = open(paths, cx);
+        let names = |cx: &mut TestAppContext| cx.update(|cx| view.read(cx).table.read(cx).delegate().names());
+
+        cx.update(|cx| view.update(cx, |v, cx| v.change_filter(|f| f.query = "CHROME".into(), cx)));
+        assert_eq!(names(cx), ["Claude in Chrome"]);
+        cx.update(|cx| view.update(cx, |v, cx| v.change_filter(|f| f.query.clear(), cx)));
+        cx.update(|cx| view.update(cx, |v, cx| v.set_status_filter(agents::StatusFilter::Gone, cx)));
+        assert!(names(cx).is_empty(), "nothing in the fixture is gone");
+        cx.update(|cx| view.update(cx, |v, cx| v.set_status_filter(agents::StatusFilter::All, cx)));
+        cx.update(|cx| view.update(cx, |v, cx| v.change_filter(|f| f.kind = Some("Browser agent".into()), cx)));
+        assert_eq!(names(cx), ["Claude in Chrome"]);
+
+        let table = cx.update(|cx| view.read(cx).table.clone());
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            table.update(cx, |t, cx| t.set_selected_row(0, cx));
+            window.render_frame(cx);
+        })
+        .unwrap();
+        cx.update(|cx| assert!(view.read(cx).selected.as_ref().is_some_and(|k| k.1.ends_with(":claude-in-chrome"))));
+        cx.update_window(window, |_, window, cx| {
+            window.press("escape", cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+        cx.update(|cx| assert_eq!(view.read(cx).selected, None, "Esc closes the drawer"));
     }
 
     /// The fixture's scan, re-dated, with one agent the first scan didn't have.

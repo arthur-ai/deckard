@@ -28,7 +28,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::Value;
 
-use super::AppState;
+use super::{AppState, theme};
 use crate::engine::{self, Sources};
 use crate::{fmt, pipeline};
 
@@ -494,7 +494,8 @@ impl SourcesPanel {
             .id(SharedString::from(format!("source-{id}")))
             .p_4()
             .gap_2()
-            .rounded_lg()
+            .rounded(px(12.))
+            .bg(theme::palette(cx).surface)
             .border_1()
             .border_color(if highlighted { cx.theme().primary } else { cx.theme().border })
             .child(
@@ -547,7 +548,8 @@ impl SourcesPanel {
             .id("source-picker")
             .gap_2()
             .p_4()
-            .rounded_lg()
+            .rounded(px(12.))
+            .bg(theme::palette(cx).surface)
             .border_1()
             .border_color(cx.theme().border)
             .child(div().font_weight(FontWeight::SEMIBOLD).child("What should Deckard scan?"))
@@ -646,7 +648,8 @@ impl SourcesPanel {
             .id("source-form")
             .gap_4()
             .p_4()
-            .rounded_lg()
+            .rounded(px(12.))
+            .bg(theme::palette(cx).surface)
             .border_1()
             .border_color(cx.theme().border)
             .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child(title))
@@ -709,9 +712,9 @@ impl Render for SourcesPanel {
             .id("sources")
             .size_full()
             .overflow_y_scroll()
-            .p_6()
+            .pt_4()
+            .pb_6()
             .gap_3()
-            .max_w(px(900.))
             .child(
                 h_flex()
                     .items_center()
