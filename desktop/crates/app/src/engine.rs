@@ -33,22 +33,36 @@ impl FanOut {
 
 impl Sink for FanOut {
     fn publish(&mut self, events: &[Event]) -> Result<(), SinkError> {
+        self.send(events).map(|_| ())
+    }
+
+    /// The store first, always; then the destination, whose refusals and failure are
+    /// the scan's, as the engine's would be.
+    fn send(&mut self, events: &[Event]) -> Result<Vec<deckard_core::Refused>, SinkError> {
         let local = self.store.publish(events);
         let remote = match &mut self.remote {
-            Some(r) => r.publish(events),
-            None => Ok(()),
+            Some(r) => r.send(events),
+            None => Ok(Vec::new()),
         };
         local.and(remote)
     }
 }
 
 /// The destination named in the config, if it has one. The app's own config has none
-/// until the user adds one; an unreadable config is the scheduler's to report.
+/// until the user adds one; an unreadable config is the scheduler's to report, and a
+/// destination that cannot be built (a certificate that will not load) is logged and
+/// left out, so the local store still gets every scan.
 fn remote_destination(paths: &Paths, secrets: &dyn SecretStore) -> Option<Box<dyn Sink>> {
     let config =
         deckard_core::config::load_with(&paths.config(), &deckard_core::registry::sensitive_fields, Some(secrets)).ok()??;
     let destination = config.destination?;
-    Some(Box::new(deckard_core::webhook::Webhook::new(&destination)))
+    match deckard_core::sinks::build(&destination) {
+        Ok(sink) => Some(sink),
+        Err(e) => {
+            eprintln!("The {} destination cannot be used, so scans go to this machine's inventory only: {e}", destination.type_name());
+            None
+        }
+    }
 }
 
 /// Start scanning everything in the app's config.

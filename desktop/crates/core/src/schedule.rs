@@ -333,6 +333,9 @@ impl Scheduler {
             config.schedule.max_concurrent_scans,
             match &config.destination {
                 Some(Destination::Webhook { .. }) => ", sending to webhook",
+                Some(Destination::Elasticsearch { .. }) => ", sending to elasticsearch",
+                Some(Destination::SplunkHec { .. }) => ", sending to splunk_hec",
+                Some(Destination::Csv { .. }) => ", sending to csv",
                 None => "",
             }
         );

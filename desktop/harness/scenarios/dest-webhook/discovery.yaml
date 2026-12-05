@@ -1,0 +1,29 @@
+# A destination scenario: the engine image and deckard-headless send one local source's
+# events to a webhook served by the harness (src/fake_dest.rs), which records every request
+# for the diff and answers both sides alike: a 429 with Retry-After, then a 503,
+# then 200; batches of two.
+version: 1
+schedule:
+  interval: 6h
+  max_concurrent_scans: 1
+sources:
+  - name: local-workstation
+    vendor: local
+    fields:
+      - {key: inventory_dir, value: "${HARNESS_LOCAL}/workstation"}
+    configs:
+      - name: vendored-catalog
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+destination:
+  type: webhook
+  url: "${DECKARD_WEBHOOK_URL}/hook?route=harness"
+  allow_insecure_http: true
+  batch_size: 2
+  timeout_seconds: 10
+  headers:
+    Authorization: Bearer hook-harness-secret
+    X-Deckard-Harness: "yes"
+
+emit_scan_outcomes: true

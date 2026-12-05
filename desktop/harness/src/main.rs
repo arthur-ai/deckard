@@ -40,6 +40,8 @@ mod fake_google;
 mod fake_splunk;
 mod fake_jamf;
 mod fake_k8s;
+mod fake_dest;
+mod fake_vercel;
 mod normalize;
 mod proxy;
 mod serve;
@@ -123,6 +125,13 @@ async fn dispatch(
     body: Bytes,
 ) -> Response {
     let path_and_query = uri.path_and_query().map(|p| p.as_str().to_string()).unwrap_or_default();
+    if let Some((phase, kind, rest)) = fake_dest::dest_request(uri.path()) {
+        let query = uri.query().unwrap_or_default().to_string();
+        return fake_dest::handle(state, method, phase, kind, rest, query, headers, body).await;
+    }
+    if let Some((host, path)) = fake_vercel::vercel_request(&path_and_query, &headers) {
+        return fake_vercel::handle(state, method, host, path, headers, body).await;
+    }
     if let Some((host, path)) = fake_jamf::jamf_request(&path_and_query, &headers) {
         return fake_jamf::handle(state, method, host, path, headers, body).await;
     }
@@ -223,6 +232,7 @@ async fn main() -> Result<()> {
                 ("ARTHUR_ENGINE_GCP_CONTAINERS_ALLOW_ADC".into(), "true".into()),
             ],
         },
+        Scenario { name: "vercel", dir: root.join("scenarios/vercel"), mounts: Vec::new(), env: Vec::new() },
     ];
     // The network and SIEM scenarios: CloudWatch Logs and STS through the fake AWS,
     // Cloud Logging and Cloud Run through the fake Google, and Splunk and Elasticsearch
@@ -255,6 +265,15 @@ async fn main() -> Result<()> {
             ],
         },
     ]);
+    // Each destination type, on both sides, against the same receivers (`fake_dest`).
+    for name in ["dest-webhook", "dest-webhook-down", "dest-elasticsearch", "dest-splunk"] {
+        scenarios.push(Scenario {
+            name,
+            dir: root.join("scenarios").join(name),
+            mounts: vec![local.clone()],
+            env: vec![("HARNESS_LOCAL".into(), local.display().to_string())],
+        });
+    }
     scenarios.retain(|s| args.scenario.as_deref().is_none_or(|only| only == s.name));
     let mut _live_scan = None;
     if args.live {

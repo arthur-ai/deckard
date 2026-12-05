@@ -1,0 +1,12 @@
+{
+  "status": 500,
+  "body": {
+    "error": {
+      "code": "internal_server_error",
+      "message": "oops"
+    }
+  },
+  "headers": {
+    "Retry-After": "0"
+  }
+}

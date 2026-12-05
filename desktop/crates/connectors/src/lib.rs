@@ -29,6 +29,7 @@ pub mod siem;
 pub mod splunk;
 pub mod elastic_security;
 pub mod gcp_logging;
+pub mod vercel_ai;
 
 use std::sync::Arc;
 
@@ -51,6 +52,7 @@ pub fn sensitive_fields(vendor: &str) -> Option<&'static [&'static str]> {
         ec2::VENDOR => Some(ec2::SENSITIVE_FIELDS),
         jamf::VENDOR => Some(jamf::SENSITIVE_FIELDS),
         gce::VENDOR => Some(gce::SENSITIVE_FIELDS),
+        vercel_ai::VENDOR => Some(vercel_ai::SENSITIVE_FIELDS),
         _ => None,
     }
 }
@@ -78,6 +80,7 @@ pub fn run_scan_until(scan: &Scan, sink: &mut dyn Sink, emit_scan_outcomes: bool
         ec2::VENDOR => ec2::run_scan(scan, sink, emit_scan_outcomes, should_stop),
         jamf::VENDOR => jamf::run_scan(scan, sink, emit_scan_outcomes, should_stop),
         gce::VENDOR => gce::run_scan(scan, sink, emit_scan_outcomes, should_stop),
+        vercel_ai::VENDOR => vercel_ai::run_scan(scan, sink, emit_scan_outcomes, should_stop),
         other => {
             let publisher = deckard_core::scan::start(scan, sink);
             let error = ScanError::Configuration(format!("No discovery connector is registered for vendor '{other}'"));

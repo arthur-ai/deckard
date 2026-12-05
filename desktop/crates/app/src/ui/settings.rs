@@ -1,4 +1,5 @@
-//! Settings: running in the background, notifications, and where credentials are kept.
+//! Settings: running in the background, notifications, where scans go besides this
+//! computer (the Destination, in `destination.rs`), and where credentials are kept.
 
 use gpui_kit::component::{switch::Switch, *};
 use gpui_kit::*;
@@ -117,5 +118,6 @@ pub fn view(view: &DeckardView, cx: &mut Context<DeckardView>) -> impl IntoEleme
         .max_w(px(720.))
         .child(background)
         .child(notifications)
+        .child(group("Destination", cx).child(view.destination.clone()))
         .child(storage)
 }

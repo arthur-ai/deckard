@@ -1,0 +1,17 @@
+{
+  "dpl_cli/file_pkg": {
+    "manifest": {
+      "name": "cli-deploy",
+      "dependencies": {
+        "ai": "^5",
+        "next": "15"
+      },
+      "devDependencies": {
+        "@ai-sdk/openai": "^2"
+      },
+      "scripts": {
+        "build": "next build"
+      }
+    }
+  }
+}

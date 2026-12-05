@@ -11,6 +11,7 @@
 
 mod agents;
 mod onboarding;
+mod destination;
 mod settings;
 mod sources;
 
@@ -40,6 +41,7 @@ use crate::tray::Tray;
 use crate::{Cmd, pipeline};
 
 use agents::AgentsTable;
+use destination::DestinationPanel;
 use sources::SourcesPanel;
 
 /// The Wayland app id and the desktop file's name.
@@ -74,6 +76,10 @@ pub struct AppState {
     view: Option<WeakEntity<DeckardView>>,
     _tray: Option<Tray>,
     guard: Option<Guard>,
+    /// The scheduler is stopping, to start again with a changed destination.
+    restarting: bool,
+    /// How many times a scheduler has started, for tests.
+    pub starts: u32,
 }
 
 impl Global for AppState {}
@@ -97,6 +103,8 @@ impl AppState {
             view: None,
             _tray: None,
             guard: None,
+            restarting: false,
+            starts: 0,
         }
     }
 }
@@ -107,6 +115,9 @@ fn ensure_scheduler(cx: &mut App) -> Result<(), String> {
     if s.scheduler.is_some() {
         return Ok(());
     }
+    if s.restarting {
+        return Err("Deckard is restarting its scans for the changed destination; try again in a moment.".into());
+    }
     let Some(notices) = s.notices.clone() else {
         return Err("Deckard's scheduler isn't running.".into());
     };
@@ -115,6 +126,7 @@ fn ensure_scheduler(cx: &mut App) -> Result<(), String> {
     match started {
         Ok(scheduler) => {
             s.scheduler = Some(scheduler);
+            s.starts += 1;
             s.scheduler_error = None;
             Ok(())
         }
@@ -124,6 +136,29 @@ fn ensure_scheduler(cx: &mut App) -> Result<(), String> {
             Err(e)
         }
     }
+}
+
+/// Stop the scheduler and start it again, for what it reads only at start: the
+/// destination (and the schedule and `emit_scan_outcomes`), as the engine reads them only
+/// when it starts. Running scans are told to stop, off the UI thread; the new scheduler
+/// starts once they have. Nothing to do if none is running: the next start reads the file.
+pub fn restart_scheduler(cx: &mut App) {
+    let s = cx.global_mut::<AppState>();
+    let Some(old) = s.scheduler.take() else { return };
+    s.restarting = true;
+    let stopped = cx.background_spawn(async move { old.shutdown() });
+    cx.spawn(async move |cx| {
+        stopped.await;
+        let _ = cx.update(|cx| {
+            cx.global_mut::<AppState>().restarting = false;
+            if let Err(e) = ensure_scheduler(cx) {
+                eprintln!("[deckard] the scheduler did not restart: {e}");
+            }
+            refresh_statuses(cx);
+            with_view(cx, |v, _, cx| v.on_statuses(cx));
+        });
+    })
+    .detach();
 }
 
 /// The sources the config holds, by id, with this computer's always among them.
@@ -199,9 +234,17 @@ pub fn handle_notice(notice: Notice, cx: &mut App) {
                 v.on_statuses(cx);
             });
         }
-        Notice::NeedsRestart(what) => {
+        // The engine needs restarting for these; the app restarts its scheduler. A notice
+        // from a scheduler already replaced is passed over: the new one read the file.
+        Notice::NeedsRestart(_) => {
+            let changed = cx.global::<AppState>().scheduler.as_ref().map(Scheduler::restart_required).unwrap_or_default();
+            if changed.is_empty() {
+                return;
+            }
+            restart_scheduler(cx);
             with_view(cx, |v, window, cx| {
-                window.push_notification(Notification::warning(what).title("Takes effect when Deckard restarts"), cx);
+                let body = format!("Deckard restarted its scans to use the changed {}.", changed.join(", "));
+                window.push_notification(Notification::info(body).title("Config applied"), cx);
                 v.on_statuses(cx);
             });
         }
@@ -280,6 +323,7 @@ pub struct DeckardView {
     pub(crate) table: Entity<TableState<AgentsTable>>,
     pub(crate) selected: Option<(String, String)>,
     pub(crate) sources: Entity<SourcesPanel>,
+    pub(crate) destination: Entity<DestinationPanel>,
     pub(crate) settings: Settings,
     /// When the earliest scan still running started.
     pub(crate) scanning: Option<DateTime<Utc>>,
@@ -295,6 +339,7 @@ impl DeckardView {
         let store = Store::open(&paths.database()).map_err(|e| e.to_string());
         let table = cx.new(|cx| TableState::new(AgentsTable::default(), window, cx));
         let sources = cx.new(|cx| SourcesPanel::new(window, cx));
+        let destination = cx.new(|cx| DestinationPanel::new(window, cx));
         let subscriptions = vec![cx.subscribe_in(&table, window, |this, table, event: &TableEvent, _, cx| {
             if let TableEvent::SelectRow(ix) = event {
                 this.selected = table.read(cx).delegate().key_at(*ix);
@@ -315,6 +360,7 @@ impl DeckardView {
             table,
             selected: None,
             sources,
+            destination,
             settings,
             scanning: None,
             scan_error: None,
@@ -814,6 +860,8 @@ pub fn run(launch: Launch) {
                 view: None,
                 _tray: Some(Tray::show(tx.clone())),
                 guard: Some(guard),
+                restarting: false,
+                starts: 0,
             });
             if let Err(e) = crate::login::apply_for_user(settings.launch_at_login && settings.keep_in_background) {
                 eprintln!("[deckard] launch at login: {e}");
@@ -991,6 +1039,61 @@ pub(crate) mod tests {
             let v = view.read(cx);
             assert_eq!(v.tab, Page::Agents);
             assert_eq!(v.selected.as_ref().map(|k| k.1.as_str()), Some("this-machine:new-agent"));
+        });
+    }
+
+    #[gpui_kit::test]
+    fn saving_a_changed_destination_restarts_the_scheduler(cx: &mut TestAppContext) {
+        deckard_connectors::register();
+        let dir = tempfile::tempdir().unwrap();
+        let paths = onboarded(dir.path());
+        // No sources and no scan at start, so nothing is scanned here.
+        std::fs::write(paths.config(), "version: 1\nschedule:\n  interval: 6h\n  run_on_start: false\n").unwrap();
+        let (window, view) = open(paths.clone(), cx);
+        let (tx, _rx) = std::sync::mpsc::channel();
+        cx.update(|cx| {
+            cx.global_mut::<AppState>().notices = Some(tx);
+            ensure_scheduler(cx).unwrap();
+            assert_eq!(cx.global::<AppState>().starts, 1);
+        });
+
+        let panel = cx.update(|cx| view.read(cx).destination.clone());
+        cx.update_window(window, |_, window, cx| {
+            panel.update(cx, |p, cx| {
+                p.set_kind(deckard_core::destination_file::Kind::Webhook, window, cx);
+                let url = p.input("url").unwrap();
+                url.update(cx, |s, cx| s.set_value("https://hooks.test/deckard", window, cx));
+                p.save(window, cx);
+            });
+        })
+        .unwrap();
+        assert!(std::fs::read_to_string(paths.config()).unwrap().contains("type: webhook"));
+        for _ in 0..500 {
+            cx.run_until_parked();
+            if cx.update(|cx| cx.global::<AppState>().starts) == 2 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        cx.update(|cx| {
+            let s = cx.global::<AppState>();
+            assert_eq!(s.starts, 2, "the scheduler started again");
+            assert!(s.scheduler.is_some() && !s.restarting);
+        });
+
+        // The replaced scheduler's own notice of the change is passed over.
+        cx.update(|cx| handle_notice(Notice::NeedsRestart("destination".into()), cx));
+        cx.run_until_parked();
+        cx.update(|cx| assert_eq!(cx.global::<AppState>().starts, 2));
+
+        // Saving it unchanged restarts nothing.
+        cx.update_window(window, |_, window, cx| panel.update(cx, |p, cx| p.save(window, cx))).unwrap();
+        cx.run_until_parked();
+        cx.update(|cx| {
+            assert_eq!(cx.global::<AppState>().starts, 2);
+            if let Some(s) = cx.global_mut::<AppState>().scheduler.take() {
+                s.shutdown();
+            }
         });
     }
 

@@ -162,7 +162,7 @@ fn current_config() -> Option<PathBuf> {
 }
 
 /// One edit of the file at a time.
-fn file_lock() -> &'static Mutex<()> {
+pub(crate) fn file_lock() -> &'static Mutex<()> {
     static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
     LOCK.get_or_init(|| Mutex::new(()))
 }
@@ -583,7 +583,7 @@ fn check_draft(draft: &SourceDraft) -> Result<&'static [&'static str], SourceErr
 
 /// Write the file whole, through a temporary file beside it, so the scheduler never reads
 /// half of it.
-fn write(path: &Path, text: &str) -> Result<(), SourceError> {
+pub(crate) fn write(path: &Path, text: &str) -> Result<(), SourceError> {
     let tmp = path.with_extension(format!("yaml.{}.tmp", std::process::id()));
     let result = std::fs::write(&tmp, text).and_then(|()| {
         if let Ok(meta) = std::fs::metadata(path) {

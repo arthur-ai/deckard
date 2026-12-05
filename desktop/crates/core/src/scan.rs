@@ -121,6 +121,8 @@ struct Outcome {
     output_column_check: Option<Value>,
     device_coverage: Option<DeviceCoverage>,
     denied_scopes: Vec<Value>,
+    /// `failed_records`: events the destination refused one by one.
+    failed_records: Vec<Value>,
 }
 
 /// Where a connector hands its batches: `StandaloneRecordSink` plus the scan loop's
@@ -191,11 +193,29 @@ impl<'a> Publisher<'a> {
                 })
             })
             .collect();
-        self.sink.publish(&events).map_err(|e| ScanError::Delivery(e.0))?;
-        let servers = batch.iter().filter(|r| matches!(r, Record::McpServer(_))).count();
+        let refused = self.sink.send(&events).map_err(|e| ScanError::Delivery(e.0))?;
+        // `StandaloneRecordSink.publish`: a refused event is a failed record, by the
+        // external id of the record it carried.
+        let refused_at: std::collections::BTreeSet<usize> = refused.iter().map(|r| r.position).collect();
+        let servers = batch
+            .iter()
+            .enumerate()
+            .filter(|(i, r)| matches!(r, Record::McpServer(_)) && !refused_at.contains(i))
+            .count();
         self.outcome.batches_published += 1;
-        self.outcome.records_published += batch.len() - servers;
+        self.outcome.records_published += batch.len() - refused_at.len() - servers;
         self.outcome.mcp_servers_published += servers;
+        if !refused.is_empty() {
+            log::warn!(
+                "{} record(s) from source config '{}' could not be resolved to a task; see failed_records on the scan outcome",
+                refused.len(),
+                self.scan.config_name
+            );
+        }
+        for r in refused {
+            let external_id = batch.get(r.position).map(|b| b.body()["external_id"].clone()).unwrap_or(Value::Null);
+            self.outcome.failed_records.push(json!({"external_id": external_id, "reason": r.reason, "detail": r.detail}));
+        }
         Ok(())
     }
 
@@ -245,6 +265,7 @@ pub fn start<'a>(scan: &'a Scan, sink: &'a mut dyn Sink) -> Publisher<'a> {
             output_column_check: None,
             device_coverage: None,
             denied_scopes: Vec::new(),
+            failed_records: Vec::new(),
         },
         should_stop: None,
         cancelled: false,
@@ -287,8 +308,8 @@ pub fn finish(publisher: Publisher<'_>, result: Result<(), ScanError>, emit_scan
         "batches_published": outcome.batches_published,
         "records_published": outcome.records_published,
         "mcp_servers_published": outcome.mcp_servers_published,
-        "records_failed": 0,
-        "failed_records": [],
+        "records_failed": outcome.failed_records.len(),
+        "failed_records": outcome.failed_records,
         "error_count": usize::from(error.is_some()),
         "error": error,
         "error_code": error_code,
@@ -300,8 +321,19 @@ pub fn finish(publisher: Publisher<'_>, result: Result<(), ScanError>, emit_scan
     log::info!("{payload}");
     if emit_scan_outcomes {
         let event = outcome_event(scan, &payload);
-        if let Err(e) = sink.publish(&[event]) {
-            log::error!("could not send this scan's outcome: {e}");
+        match sink.send(&[event]) {
+            Err(e) => log::error!(
+                "Could not send this scan's outcome to the destination; the outcome logged above is the record of it: {e}"
+            ),
+            Ok(refused) => {
+                for r in refused {
+                    log::error!(
+                        "The destination refused this scan's outcome; the outcome logged above is the record of it: {}: {}",
+                        r.reason,
+                        r.detail
+                    );
+                }
+            }
         }
     }
     payload

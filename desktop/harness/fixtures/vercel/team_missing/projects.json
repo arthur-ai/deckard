@@ -1,0 +1,11 @@
+{
+  "": {
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "not_found",
+        "message": "The team was not found."
+      }
+    }
+  }
+}

@@ -4,11 +4,10 @@
 //!
 //!     deckard-headless --once --config discovery.yaml
 //!
-//! Connectors: `local`, `aws_bedrock` and `gcp_vertex`. Destination: a webhook. The
+//! Connectors: `local`, `aws_bedrock` and `gcp_vertex`. Destinations: webhook, elasticsearch, splunk_hec and csv. The
 //! harness diffs what this sends against the engine image.
 
 use anyhow::{Context, Result, bail};
-use deckard_core::webhook::Webhook;
 
 /// Log lines to stderr, `LEVEL target: message`. `DECKARD_LOG=debug` for more.
 struct Stderr;
@@ -51,9 +50,10 @@ fn main() -> Result<()> {
         log::info!("discovery is disabled in {path}");
         return Ok(());
     };
-    let mut sink = Webhook::new(&config.destination);
+    let mut sink = deckard_core::sinks::build(&config.destination)
+        .map_err(|e| anyhow::anyhow!("The {} destination cannot be used: {e}", config.destination.type_name()))?;
     for scan in &config.scans {
-        deckard_connectors::run_scan(scan, &mut sink, config.emit_scan_outcomes);
+        deckard_connectors::run_scan(scan, sink.as_mut(), config.emit_scan_outcomes);
     }
     Ok(())
 }

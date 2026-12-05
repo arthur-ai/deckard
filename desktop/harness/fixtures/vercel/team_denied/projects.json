@@ -1,0 +1,11 @@
+{
+  "": {
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "forbidden",
+        "message": "Not authorized: Trying to access resource under scope \"team_denied\"."
+      }
+    }
+  }
+}
