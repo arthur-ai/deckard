@@ -1,0 +1,213 @@
+{
+ "pages": [
+  {
+   "kind": "compute#instanceAggregatedList",
+   "items": {
+    "zones/us-central1-a": {
+     "instances": [
+      {
+       "kind": "compute#instance",
+       "id": "1001",
+       "name": "vm-a1",
+       "status": "RUNNING",
+       "zone": "https://www.googleapis.com/compute/v1/projects/harness-fleet-a/zones/us-central1-a",
+       "machineType": "https://www.googleapis.com/compute/v1/projects/harness-fleet-a/zones/us-central1-a/machineTypes/e2-small",
+       "metadata": {
+        "kind": "compute#metadata",
+        "fingerprint": "AAAAAAAAAAA=",
+        "items": [
+         {
+          "key": "enable-guest-attributes",
+          "value": "TRUE"
+         },
+         {
+          "key": "startup-script",
+          "value": "#!/bin/sh\necho never read\n"
+         }
+        ]
+       },
+       "labels": {
+        "env": "prod"
+       }
+      },
+      {
+       "kind": "compute#instance",
+       "id": "1002",
+       "name": "vm-a2",
+       "status": "RUNNING",
+       "zone": "https://www.googleapis.com/compute/v1/projects/harness-fleet-a/zones/us-central1-a",
+       "machineType": "https://www.googleapis.com/compute/v1/projects/harness-fleet-a/zones/us-central1-a/machineTypes/e2-small",
+       "metadata": {
+        "kind": "compute#metadata",
+        "fingerprint": "AAAAAAAAAAA=",
+        "items": [
+         {
+          "key": "enable-guest-attributes",
+          "value": "FALSE"
+         },
+         {
+          "key": "startup-script",
+          "value": "#!/bin/sh\necho never read\n"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "compute#instance",
+       "id": "1003",
+       "name": "vm-a3",
+       "status": "RUNNING",
+       "zone": "https://www.googleapis.com/compute/v1/projects/harness-fleet-a/zones/us-central1-a",
+       "machineType": "https://www.googleapis.com/compute/v1/projects/harness-fleet-a/zones/us-central1-a/machineTypes/e2-small",
+       "metadata": {
+        "kind": "compute#metadata",
+        "fingerprint": "AAAAAAAAAAA=",
+        "items": [
+         {
+          "key": "startup-script",
+          "value": "#!/bin/sh\necho never read\n"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "zones/europe-west4-b": {
+     "warning": {
+      "code": "NO_RESULTS_ON_PAGE",
+      "message": "There are no results for scope."
+     }
+    }
+   },
+   "unreachables": [
+    "zones/asia-east2-c"
+   ]
+  },
+  {
+   "kind": "compute#instanceAggregatedList",
+   "items": {
+    "zones/europe-west4-b": {
+     "instances": [
+      {
+       "kind": "compute#instance",
+       "id": "1004",
+       "name": "vm-a4",
+       "status": "TERMINATED",
+       "zone": "https://www.googleapis.com/compute/v1/projects/harness-fleet-a/zones/europe-west4-b",
+       "machineType": "https://www.googleapis.com/compute/v1/projects/harness-fleet-a/zones/europe-west4-b/machineTypes/e2-small",
+       "metadata": {
+        "kind": "compute#metadata",
+        "fingerprint": "AAAAAAAAAAA=",
+        "items": [
+         {
+          "key": "enable-guest-attributes",
+          "value": "true"
+         },
+         {
+          "key": "startup-script",
+          "value": "#!/bin/sh\necho never read\n"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "compute#instance",
+       "id": "1005",
+       "name": "vm-a5",
+       "status": "RUNNING",
+       "zone": "https://www.googleapis.com/compute/v1/projects/harness-fleet-a/zones/europe-west4-b",
+       "machineType": "https://www.googleapis.com/compute/v1/projects/harness-fleet-a/zones/europe-west4-b/machineTypes/e2-small",
+       "metadata": {
+        "kind": "compute#metadata",
+        "fingerprint": "AAAAAAAAAAA=",
+        "items": [
+         {
+          "key": "enable-guest-attributes",
+          "value": "TRUE"
+         },
+         {
+          "key": "enable-osconfig",
+          "value": "TRUE"
+         },
+         {
+          "key": "startup-script",
+          "value": "#!/bin/sh\necho never read\n"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "compute#instance",
+       "id": "1006",
+       "name": "vm-a6",
+       "status": "RUNNING",
+       "zone": "https://www.googleapis.com/compute/v1/projects/harness-fleet-a/zones/europe-west4-b",
+       "machineType": "https://www.googleapis.com/compute/v1/projects/harness-fleet-a/zones/europe-west4-b/machineTypes/e2-small",
+       "metadata": {
+        "kind": "compute#metadata",
+        "fingerprint": "AAAAAAAAAAA=",
+        "items": [
+         {
+          "key": "enable-guest-attributes",
+          "value": "TRUE"
+         },
+         {
+          "key": "startup-script",
+          "value": "#!/bin/sh\necho never read\n"
+         }
+        ]
+       },
+       "labels": {
+        "env": "sandbox"
+       }
+      },
+      {
+       "kind": "compute#instance",
+       "id": "1007",
+       "name": "vm-a7",
+       "status": "RUNNING",
+       "zone": "https://www.googleapis.com/compute/v1/projects/harness-fleet-a/zones/europe-west4-b",
+       "machineType": "https://www.googleapis.com/compute/v1/projects/harness-fleet-a/zones/europe-west4-b/machineTypes/e2-small",
+       "metadata": {
+        "kind": "compute#metadata",
+        "fingerprint": "AAAAAAAAAAA=",
+        "items": [
+         {
+          "key": "enable-guest-attributes",
+          "value": "TRUE"
+         },
+         {
+          "key": "startup-script",
+          "value": "#!/bin/sh\necho never read\n"
+         }
+        ]
+       }
+      },
+      {
+       "kind": "compute#instance",
+       "id": "1008",
+       "name": "vm-a8",
+       "status": "RUNNING",
+       "zone": "https://www.googleapis.com/compute/v1/projects/harness-fleet-a/zones/europe-west4-b",
+       "machineType": "https://www.googleapis.com/compute/v1/projects/harness-fleet-a/zones/europe-west4-b/machineTypes/e2-small",
+       "metadata": {
+        "kind": "compute#metadata",
+        "fingerprint": "AAAAAAAAAAA=",
+        "items": [
+         {
+          "key": "enable-guest-attributes",
+          "value": "TRUE"
+         },
+         {
+          "key": "startup-script",
+          "value": "#!/bin/sh\necho never read\n"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

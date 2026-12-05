@@ -189,6 +189,12 @@ async fn main() -> Result<()> {
             ],
         },
         Scenario { name: "ec2", dir: root.join("scenarios/ec2"), mounts: vec![], env: vec![] },
+        Scenario {
+            name: "gce",
+            dir: root.join("scenarios/gce"),
+            mounts: vec![keys.clone()],
+            env: vec![("HARNESS_KEYS".into(), keys.display().to_string())],
+        },
     ];
     scenarios.retain(|s| args.scenario.as_deref().is_none_or(|only| only == s.name));
     let mut _live_scan = None;

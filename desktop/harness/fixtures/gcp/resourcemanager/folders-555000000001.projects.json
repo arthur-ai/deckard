@@ -1,0 +1,24 @@
+{
+ "pages": [
+  {
+   "projects": [
+    {
+     "name": "projects/300000000003",
+     "projectId": "harness-org-denied",
+     "state": "ACTIVE",
+     "parent": "folders/555000000001"
+    }
+   ]
+  },
+  {
+   "projects": [
+    {
+     "name": "projects/300000000004",
+     "projectId": "harness-org-noapi",
+     "state": "ACTIVE",
+     "parent": "folders/555000000001"
+    }
+   ]
+  }
+ ]
+}

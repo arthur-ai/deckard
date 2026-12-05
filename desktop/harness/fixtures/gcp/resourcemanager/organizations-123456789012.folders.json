@@ -1,0 +1,14 @@
+{
+ "pages": [
+  {
+   "folders": [
+    {
+     "name": "folders/555000000001",
+     "displayName": "platform",
+     "state": "ACTIVE",
+     "parent": "organizations/123456789012"
+    }
+   ]
+  }
+ ]
+}

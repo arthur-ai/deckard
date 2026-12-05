@@ -1,0 +1,22 @@
+{
+ "pages": [
+  {
+   "kind": "compute#guestAttributes",
+   "queryPath": "arthur/",
+   "queryValue": {
+    "items": [
+     {
+      "namespace": "arthur",
+      "key": "inventory",
+      "value": "arthur1.H4sIAAAAAAAA/52R0W7DIAxF/8XPFJJITSV+ZdoDIV5iBXAEpO007d+nrluySenSjieD7HuO8NMbDBRa0JCsCSCALrUZxwQCjhhBQ3moD1W1r4sCBDi2oAEE4DlHAxp4AAEjRp8u7+9iNc9yyIYCxj9T1dFEFaegWrYDRpnYDo+S0mvK6Ns75TN55Cnr+kby7P0d3/U2SmLVOLaD6pgT6lJWsliAX7crqzcxYEq7z85d+QN9g0jedPhfWupNta91uXG2LV7IzRKqZ4/KUZjOTcSTkkvZULhazT7LLu+betjDOLKopGNr3Ar/939sjKzCnz8ANGlZ4BIDAAA="
+     },
+     {
+      "namespace": "arthur",
+      "key": "status",
+      "value": "ok last=2020-01-01T00:00:00Z rows=22 next=timer"
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+ "error": {
+  "status": 404,
+  "body": {
+   "error": {
+    "code": 404,
+    "message": "The resource 'arthur/' of type 'guest attribute namespace' was not found.",
+    "errors": [
+     {
+      "message": "The resource 'arthur/' of type 'guest attribute namespace' was not found.",
+      "domain": "global",
+      "reason": "notFound"
+     }
+    ],
+    "status": "NOT_FOUND"
+   }
+  }
+ }
+}

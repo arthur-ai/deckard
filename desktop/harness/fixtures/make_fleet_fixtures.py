@@ -259,7 +259,7 @@ def gce():
             vm("harness-fleet-a", za, "1001", "vm-a1", "RUNNING", {"env": "prod"}, guest="TRUE"),
             vm("harness-fleet-a", za, "1002", "vm-a2", "RUNNING", guest="FALSE"),
             vm("harness-fleet-a", za, "1003", "vm-a3", "RUNNING"),
-        ], europe_west4_b=[]), "nextPageToken": "x", "unreachables": ["zones/asia-east2-c"]},
+        ], europe_west4_b=[]), "unreachables": ["zones/asia-east2-c"]},
         zones(europe_west4_b=[
             vm("harness-fleet-a", zb, "1004", "vm-a4", "TERMINATED", guest="true"),
             vm("harness-fleet-a", zb, "1005", "vm-a5", "RUNNING", guest="TRUE", osconfig="TRUE"),
@@ -296,7 +296,8 @@ def gce():
     ))
     write(f"{rm}/folders-555000000001.folders.json", pages({}))
     write("gcp/harness-org-ok/compute.aggregatedInstances.json", pages(zones(us_east1_b=[
-        vm("harness-org-ok", "us-east1-b", "3001", "vm-org-1", "RUNNING", guest="TRUE")])))
+        vm("harness-org-ok", "us-east1-b", "3001", "vm-org-1", "RUNNING", {"env": "prod"}, guest="TRUE"),
+        vm("harness-org-ok", "us-east1-b", "3002", "vm-org-2", "RUNNING", {"env": "dev"}, guest="TRUE")])))
     write("gcp/harness-org-ok/compute.guestAttributes.us-east1-b.vm-org-1.json", guest(ok_linux))
     write("gcp/harness-org-denied/compute.aggregatedInstances.json", g_error(403, "forbidden", "Required 'compute.instances.list' permission for 'projects/harness-org-denied'"))
     write("gcp/harness-org-noapi/compute.aggregatedInstances.json", g_error(403, "accessNotConfigured", "Compute Engine API has not been used in project 300000000004 before or it is disabled."))

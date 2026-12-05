@@ -17,6 +17,7 @@ pub mod cloud {
     pub mod vm_inventory;
 }
 pub mod ec2;
+pub mod gce;
 pub mod local;
 
 use std::sync::Arc;
@@ -32,6 +33,7 @@ pub fn sensitive_fields(vendor: &str) -> Option<&'static [&'static str]> {
         gcp_vertex::VENDOR => Some(gcp_vertex::SENSITIVE_FIELDS),
         local::VENDOR => Some(local::SENSITIVE_FIELDS),
         ec2::VENDOR => Some(ec2::SENSITIVE_FIELDS),
+        gce::VENDOR => Some(gce::SENSITIVE_FIELDS),
         _ => None,
     }
 }
@@ -51,6 +53,7 @@ pub fn run_scan_until(scan: &Scan, sink: &mut dyn Sink, emit_scan_outcomes: bool
         gcp_vertex::VENDOR => gcp_vertex::run_scan(scan, sink, emit_scan_outcomes, should_stop),
         local::VENDOR => local::run_scan(scan, sink, emit_scan_outcomes),
         ec2::VENDOR => ec2::run_scan(scan, sink, emit_scan_outcomes, should_stop),
+        gce::VENDOR => gce::run_scan(scan, sink, emit_scan_outcomes, should_stop),
         other => {
             let publisher = deckard_core::scan::start(scan, sink);
             let error = ScanError::Configuration(format!("No discovery connector is registered for vendor '{other}'"));

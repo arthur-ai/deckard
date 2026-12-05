@@ -1,0 +1,19 @@
+{
+ "error": {
+  "status": 403,
+  "body": {
+   "error": {
+    "code": 403,
+    "message": "Required 'compute.instances.list' permission for 'projects/harness-org-denied'",
+    "errors": [
+     {
+      "message": "Required 'compute.instances.list' permission for 'projects/harness-org-denied'",
+      "domain": "global",
+      "reason": "forbidden"
+     }
+    ],
+    "status": "PERMISSION_DENIED"
+   }
+  }
+ }
+}
