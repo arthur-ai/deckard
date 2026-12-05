@@ -1,0 +1,146 @@
+[
+  {
+    "event_type": "arthur.discovery.agent",
+    "schema_version": 1,
+    "observed_at": "2026-12-05T06:40:12.226604+00:00",
+    "source": {
+      "id": "72919bbd-d63e-5fee-8d96-4395505538bd",
+      "name": "this-machine",
+      "vendor": "local",
+      "config_name": "inventory"
+    },
+    "agent": {
+      "external_id": "0f1e2d3c4b5a69788796a5b4c3d2e1f0:claude-code",
+      "name": "Claude Code",
+      "last_seen": "2026-12-05T06:17:14Z",
+      "runs_on": "endpoint",
+      "platform": "linux",
+      "creation_source": {
+        "vendor": "local",
+        "address": {
+          "instance": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+          "resource_kind": "file",
+          "resource_id": "/home/alex/.claude/"
+        },
+        "observations": {
+          "install_path": "~/.claude/",
+          "occurrences": [],
+          "host_name": "test-host",
+          "os_version": "Debian GNU/Linux 13 (trixie)",
+          "permissions": [],
+          "service_names": [],
+          "classification": "Coding agent"
+        },
+        "type": "ENDPOINT"
+      }
+    }
+  },
+  {
+    "event_type": "arthur.discovery.agent",
+    "schema_version": 1,
+    "observed_at": "2026-12-05T06:40:12.226604+00:00",
+    "source": {
+      "id": "72919bbd-d63e-5fee-8d96-4395505538bd",
+      "name": "this-machine",
+      "vendor": "local",
+      "config_name": "inventory"
+    },
+    "agent": {
+      "external_id": "0f1e2d3c4b5a69788796a5b4c3d2e1f0:claude-in-chrome",
+      "name": "Claude in Chrome",
+      "last_seen": "2026-12-05T06:17:14Z",
+      "runs_on": "endpoint",
+      "platform": "linux",
+      "creation_source": {
+        "vendor": "local",
+        "address": {
+          "instance": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+          "resource_kind": "ext",
+          "resource_id": "fcoeoabgfenejglbffodgkkbkcdhcgfn"
+        },
+        "observations": {
+          "install_path": "~/.config/chromium/Profile 1",
+          "occurrences": [],
+          "version": "1.0.110",
+          "host_name": "test-host",
+          "os_version": "Debian GNU/Linux 13 (trixie)",
+          "permissions": [
+            "sidePanel",
+            "storage",
+            "activeTab",
+            "scripting",
+            "debugger",
+            "tabGroups",
+            "tabs",
+            "alarms",
+            "notifications",
+            "webNavigation",
+            "declarativeNetRequestWithHostAccess",
+            "offscreen",
+            "nativeMessaging",
+            "unlimitedStorage",
+            "downloads",
+            "identity",
+            "favicon",
+            "<all_urls>"
+          ],
+          "service_names": [],
+          "classification": "Browser agent"
+        },
+        "type": "ENDPOINT"
+      }
+    }
+  },
+  {
+    "event_type": "arthur.discovery.scan_outcome",
+    "schema_version": 1,
+    "observed_at": "2026-12-05T06:40:12.229393+00:00",
+    "source": {
+      "id": "72919bbd-d63e-5fee-8d96-4395505538bd",
+      "name": "this-machine",
+      "vendor": "local",
+      "config_name": "inventory"
+    },
+    "outcome": {
+      "event": "discovery_scan_outcome",
+      "discovery_source_config_id": "c787bdac-725f-5029-b7cf-527bde86463e",
+      "discovery_source_config_name": "inventory",
+      "discovery_source_id": "72919bbd-d63e-5fee-8d96-4395505538bd",
+      "vendor": "local",
+      "job_id": "5117bbb7-daa1-47bc-9487-2f84e20fcb0b",
+      "scan_id": "5117bbb7-daa1-47bc-9487-2f84e20fcb0b",
+      "lookback_hours": 168,
+      "started_at": "2026-12-05T06:40:12.036788+00:00",
+      "finished_at": "2026-12-05T06:40:12.229393+00:00",
+      "batches_published": 1,
+      "records_published": 6,
+      "mcp_servers_published": 0,
+      "records_failed": 0,
+      "failed_records": [],
+      "error_count": 0,
+      "error": null,
+      "error_code": null,
+      "output_column_check": {
+        "outcome": "pass",
+        "missing_columns": [],
+        "unmapped_columns": [],
+        "checked_at": "2026-12-05T06:40:12.226553+00:00"
+      },
+      "device_coverage": {
+        "devices_read": 1,
+        "devices_in_scope": 1,
+        "devices_decoded": 1,
+        "devices_unreadable": 0,
+        "unreadable_by_reason": {},
+        "unreadable_devices": [],
+        "unreadable_devices_truncated": 0,
+        "devices_excluded": 0,
+        "excluded_by_group": {},
+        "devices_outside_included_groups": 0,
+        "included_by_group": {}
+      },
+      "denied_scopes": [],
+      "succeeded": true
+    }
+  }
+]

@@ -1,0 +1,15 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "harness"]
+# The M0 spikes stay as they are, each its own workspace.
+exclude = ["spikes"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[profile.release]
+strip = true
+lto = "thin"

@@ -1,0 +1,4 @@
+[
+ {"kind": "scan", "id": "apps", "ver": "1767225600", "extra": "ok"},
+ {"kind": "npm", "id": "@openai/codex"},
+]

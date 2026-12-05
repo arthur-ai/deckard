@@ -1,0 +1,82 @@
+[
+ {
+  "kind": "scan",
+  "id": "apps",
+  "ver": "1767225600",
+  "loc": "",
+  "extra": "ok",
+  "perms": ""
+ },
+ {
+  "kind": "scan",
+  "id": "containers",
+  "ver": "1767225600",
+  "loc": "",
+  "extra": "absent",
+  "perms": ""
+ },
+ {
+  "kind": "app",
+  "id": "com.todesktop.230313mzl4w4u92",
+  "ver": "1.4.0",
+  "loc": "/Applications/Cursor.app",
+  "extra": "",
+  "perms": ""
+ },
+ {
+  "kind": "proc",
+  "id": "com.todesktop.230313mzl4w4u92",
+  "ver": "1.4.0",
+  "loc": "/Applications/Cursor.app/Contents/MacOS/Cursor",
+  "extra": "",
+  "perms": ""
+ },
+ {
+  "kind": "brew",
+  "id": "codex",
+  "ver": "0.9.0",
+  "loc": "/opt/homebrew/Cellar/codex/0.9.0",
+  "extra": "",
+  "perms": ""
+ },
+ {
+  "kind": "daemon",
+  "id": "ai.openclaw.gateway",
+  "ver": "",
+  "loc": "/Users/dana/Library/LaunchAgents/ai.openclaw.gateway.plist",
+  "extra": "",
+  "perms": ""
+ },
+ {
+  "kind": "file",
+  "id": "/Users/Dana/.openclaw",
+  "ver": "",
+  "loc": "/Users/Dana/.openclaw",
+  "extra": "",
+  "perms": ""
+ },
+ {
+  "kind": "file",
+  "id": "/Users/Shared/.openclaw",
+  "ver": "",
+  "loc": "/Users/Shared/.openclaw",
+  "extra": "",
+  "perms": ""
+ },
+ {
+  "kind": "npm",
+  "id": "openclaw",
+  "ver": "2026.1.5",
+  "loc": "/opt/homebrew/lib/node_modules/openclaw",
+  "extra": "",
+  "perms": ""
+ },
+ {
+  "kind": "ext",
+  "id": "abcdefghijklmnopabcdefghijklmnop",
+  "ver": "1.0",
+  "loc": "/Users/dana/Library/Application Support/Google/Chrome/Default/Extensions/abcdefghijklmnopabcdefghijklmnop/1.0_0",
+  "extra": "chrome",
+  "perms": "tabs,<all_urls>"
+ }
+]

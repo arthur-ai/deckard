@@ -1,0 +1,274 @@
+//! One scan, start to finish, and the events it sends.
+//!
+//! Port of engine 2.1.1161's `standalone/scan.py` (`run_scan`),
+//! `job_executors/discovery_scan.py` (`run_source_scan`, `DiscoveryScanOutcome`,
+//! `failure_code`) and `standalone/sinks/common.py` and `record_sink.py`: the event
+//! contract. Records are built as JSON directly, in the shape arthur-common's pydantic
+//! models dump them (`mode="json", exclude_none=True`).
+//!
+//! A connector is handed a `Publisher`, publishes each batch as it goes, and returns how
+//! it ended; `Run::finish` turns that into the outcome event. A batch published before a
+//! failure stays published, as the engine's does.
+
+use chrono::{DateTime, Utc};
+use serde_json::{Value, json};
+
+use crate::{
+    AGENT_EVENT, Event, MCP_SERVER_EVENT, SCAN_OUTCOME_EVENT, Sink,
+    config::Scan,
+    coverage::DeviceCoverage,
+    time::isoformat_utc,
+};
+
+/// `EVENT_SCHEMA_VERSION`.
+pub const SCHEMA_VERSION: u32 = 1;
+
+/// What a connector yields: an agent, or an MCP server, which is not one.
+#[derive(Debug, Clone)]
+pub enum Record {
+    Agent(Value),
+    McpServer(Value),
+}
+
+impl Record {
+    pub fn body(&self) -> &Value {
+        match self {
+            Record::Agent(v) | Record::McpServer(v) => v,
+        }
+    }
+}
+
+/// Why a scan failed, by the Python exception type it stands for: the outcome's
+/// `error` is `"{type}: {message}"`.
+#[derive(Debug, Clone)]
+pub enum ScanError {
+    /// An error the vendor call raised, with the HTTP status `failure_code` reads (401
+    /// and 403 are told apart) and the vendor's own code. `kind` is the Python type name:
+    /// `BedrockError`, `LocalInventoryError`, `ValueError`.
+    Vendor {
+        kind: &'static str,
+        message: String,
+        status: Option<u16>,
+        code: Option<String>,
+    },
+    /// `DiscoveryConfigurationError`.
+    Configuration(String),
+    /// `SinkDeliveryError`, raised while publishing.
+    Delivery(String),
+}
+
+impl ScanError {
+    /// A vendor-side failure with no HTTP status: `provider_error`.
+    pub fn other(kind: &'static str, message: impl Into<String>) -> Self {
+        ScanError::Vendor { kind, message: message.into(), status: None, code: None }
+    }
+
+    pub fn type_name(&self) -> &'static str {
+        match self {
+            ScanError::Vendor { kind, .. } => kind,
+            ScanError::Configuration(_) => "DiscoveryConfigurationError",
+            ScanError::Delivery(_) => "SinkDeliveryError",
+        }
+    }
+
+    pub fn message(&self) -> &str {
+        match self {
+            ScanError::Vendor { message, .. } => message,
+            ScanError::Configuration(m) | ScanError::Delivery(m) => m,
+        }
+    }
+
+    /// `failure_code`, and `PUBLICATION_FAILED` for a failure while publishing.
+    pub fn code(&self) -> &'static str {
+        match self {
+            ScanError::Configuration(_) => "not_configured",
+            ScanError::Delivery(_) => "publication_failed",
+            ScanError::Vendor { status: Some(401), .. } => "authentication_failed",
+            ScanError::Vendor { status: Some(403), .. } => "permission_denied",
+            ScanError::Vendor { .. } => "provider_error",
+        }
+    }
+}
+
+impl std::fmt::Display for ScanError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.type_name(), self.message())
+    }
+}
+
+/// What the outcome accumulates while the scan runs.
+#[derive(Debug)]
+struct Outcome {
+    job_id: String,
+    started_at: DateTime<Utc>,
+    batches_published: usize,
+    records_published: usize,
+    mcp_servers_published: usize,
+    output_column_check: Option<Value>,
+    device_coverage: Option<DeviceCoverage>,
+    denied_scopes: Vec<Value>,
+}
+
+/// Where a connector hands its batches: `StandaloneRecordSink` plus the scan loop's
+/// per-batch bookkeeping on the outcome.
+pub struct Publisher<'a> {
+    scan: &'a Scan,
+    sink: &'a mut dyn Sink,
+    outcome: Outcome,
+}
+
+impl<'a> Publisher<'a> {
+    pub fn scan(&self) -> &Scan {
+        self.scan
+    }
+
+    /// Send one batch as one event per record. An empty batch is skipped, as the
+    /// engine's loop skips one.
+    pub fn publish(&mut self, batch: Vec<Record>) -> Result<(), ScanError> {
+        if batch.is_empty() {
+            return Ok(());
+        }
+        // `check_batch`: typed records pass by construction.
+        self.outcome.output_column_check = Some(json!({
+            "outcome": "pass",
+            "missing_columns": [],
+            "unmapped_columns": [],
+            "checked_at": isoformat_utc(Utc::now()),
+        }));
+        let observed_at = isoformat_utc(Utc::now());
+        let events: Vec<Event> = batch
+            .iter()
+            .map(|record| {
+                let (event_type, key) = match record {
+                    Record::Agent(_) => (AGENT_EVENT, "agent"),
+                    Record::McpServer(_) => (MCP_SERVER_EVENT, "mcp_server"),
+                };
+                json!({
+                    "event_type": event_type,
+                    "schema_version": SCHEMA_VERSION,
+                    "observed_at": observed_at,
+                    "source": source(self.scan),
+                    key: record.body(),
+                })
+            })
+            .collect();
+        self.sink.publish(&events).map_err(|e| ScanError::Delivery(e.0))?;
+        let servers = batch.iter().filter(|r| matches!(r, Record::McpServer(_))).count();
+        self.outcome.batches_published += 1;
+        self.outcome.records_published += batch.len() - servers;
+        self.outcome.mcp_servers_published += servers;
+        Ok(())
+    }
+
+    /// `ReportsDeviceCoverage`: the devices behind the records, set as the scan learns
+    /// them so a scan that fails part-way still reports what it read.
+    pub fn set_device_coverage(&mut self, coverage: DeviceCoverage) {
+        self.outcome.device_coverage = Some(coverage);
+    }
+
+    pub fn device_coverage_mut(&mut self) -> Option<&mut DeviceCoverage> {
+        self.outcome.device_coverage.as_mut()
+    }
+
+    /// `ReportsDeniedScopes`.
+    pub fn set_denied_scopes(&mut self, scopes: Vec<Value>) {
+        self.outcome.denied_scopes = scopes;
+    }
+}
+
+fn source(scan: &Scan) -> Value {
+    json!({
+        "id": scan.source_id,
+        "name": scan.source_name,
+        "vendor": scan.vendor,
+        "config_name": scan.config_name,
+    })
+}
+
+/// Start one scan of one (source, config). The connector publishes through the
+/// returned publisher; `finish` reports how it ended.
+pub fn start<'a>(scan: &'a Scan, sink: &'a mut dyn Sink) -> Publisher<'a> {
+    Publisher {
+        scan,
+        sink,
+        outcome: Outcome {
+            job_id: uuid::Uuid::new_v4().to_string(),
+            started_at: Utc::now(),
+            batches_published: 0,
+            records_published: 0,
+            mcp_servers_published: 0,
+            output_column_check: None,
+            device_coverage: None,
+            denied_scopes: Vec::new(),
+        },
+    }
+}
+
+/// Close out the scan: build the outcome payload, log it, and send it as the outcome
+/// event when `emit_scan_outcomes` is set. Never fails: a failure is the outcome's.
+pub fn finish(publisher: Publisher<'_>, result: Result<(), ScanError>, emit_scan_outcomes: bool) -> Value {
+    let Publisher { scan, sink, outcome } = publisher;
+    let (error, error_code) = match &result {
+        Ok(()) => (None, None),
+        Err(e) => {
+            let secrets: Vec<&str> = scan.credentials.values().map(String::as_str).collect();
+            let error = redact(&e.to_string(), &secrets);
+            log::error!(
+                "Discovery scan of source config '{}' failed after {} record(s): {}",
+                scan.config_name,
+                outcome.records_published,
+                redact(e.message(), &secrets)
+            );
+            (Some(error), Some(e.code()))
+        }
+    };
+    let finished_at = Utc::now();
+    let payload = json!({
+        "event": "discovery_scan_outcome",
+        "discovery_source_config_id": scan.config_id,
+        "discovery_source_config_name": scan.config_name,
+        "discovery_source_id": scan.source_id,
+        "vendor": scan.vendor,
+        "job_id": outcome.job_id,
+        "scan_id": outcome.job_id,
+        "lookback_hours": scan.lookback_hours,
+        "started_at": isoformat_utc(outcome.started_at),
+        "finished_at": isoformat_utc(finished_at),
+        "batches_published": outcome.batches_published,
+        "records_published": outcome.records_published,
+        "mcp_servers_published": outcome.mcp_servers_published,
+        "records_failed": 0,
+        "failed_records": [],
+        "error_count": usize::from(error.is_some()),
+        "error": error,
+        "error_code": error_code,
+        "output_column_check": outcome.output_column_check,
+        "device_coverage": outcome.device_coverage.as_ref().map(DeviceCoverage::to_json),
+        "denied_scopes": outcome.denied_scopes,
+        "succeeded": error.is_none(),
+    });
+    log::info!("{payload}");
+    if emit_scan_outcomes {
+        let event = json!({
+            "event_type": SCAN_OUTCOME_EVENT,
+            "schema_version": SCHEMA_VERSION,
+            "observed_at": isoformat_utc(finished_at),
+            "source": source(scan),
+            "outcome": payload,
+        });
+        if let Err(e) = sink.publish(&[event]) {
+            log::error!("could not send this scan's outcome: {e}");
+        }
+    }
+    payload
+}
+
+/// `redact_secrets`, exact matches only: the configured credentials, longest first,
+/// four characters or more. NOT PORTED: the regex backstop for run-time tokens, whose
+/// lookaheads Rust's `regex` crate cannot express.
+pub fn redact(text: &str, secrets: &[&str]) -> String {
+    let mut secrets: Vec<&str> = secrets.iter().copied().filter(|s| s.chars().count() >= 4).collect();
+    secrets.sort_by_key(|s| std::cmp::Reverse(s.len()));
+    secrets.dedup();
+    secrets.iter().fold(text.to_string(), |t, s| t.replace(s, "[redacted]"))
+}

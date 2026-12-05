@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Hardened runtime, not sandboxed: the scan reads other apps' files and runs the
+       bundled osqueryi. Full Disk Access stays a user grant (see the permissions step). -->
+</dict>
+</plist>

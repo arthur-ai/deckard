@@ -1,0 +1,5 @@
+#!/bin/sh
+# The AppImage's entry point: the bundle sits beside the binary, as in the .deb.
+HERE="$(dirname "$(readlink -f "$0")")"
+export DECKARD_RESOURCES="$HERE/usr/lib/deckard"
+exec "$HERE/usr/bin/deckard" "$@"

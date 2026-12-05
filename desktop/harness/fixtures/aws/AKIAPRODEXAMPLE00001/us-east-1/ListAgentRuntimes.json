@@ -1,0 +1,9 @@
+{"pages": [
+  {"agentRuntimes": [
+    {"agentRuntimeArn": "arn:aws:bedrock-agentcore:us-east-1:123456789012:runtime/triage_bot-AbC123", "agentRuntimeId": "triage_bot-AbC123", "agentRuntimeVersion": "3", "agentRuntimeName": "triage_bot", "description": "Ticket triage", "lastUpdatedAt": "2026-12-01T12:00:00Z", "status": "READY"},
+    {"agentRuntimeArn": "arn:aws:bedrock-agentcore:us-east-1:123456789012:runtime/nameless-XyZ789", "agentRuntimeId": "nameless-XyZ789", "agentRuntimeVersion": "1", "agentRuntimeName": "", "description": "", "lastUpdatedAt": "2026-12-02T01:02:03.5Z", "status": "READY"}
+  ]},
+  {"agentRuntimes": [
+    {"agentRuntimeArn": "", "agentRuntimeId": "broken-000", "agentRuntimeVersion": "1", "agentRuntimeName": "broken", "description": "", "lastUpdatedAt": "2026-12-02T00:00:00Z", "status": "READY"}
+  ]}
+]}

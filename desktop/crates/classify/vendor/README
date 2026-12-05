@@ -1,0 +1,7 @@
+ai-detection-spec, vendored exactly as Arthur Engine 2.1.1161 vendors it
+(ml-engine/src/ml_engine/discovery/_vendor at tag 2.1.1161). VERSION names the spec ref.
+
+catalog.json, vectors.json and evidence.schema.json are embedded in the build.
+classify.py is the reference matcher the Rust port in ../src follows; it is kept for
+comparison and for the upstream sync, and is never run. catalog.schema.json is kept so the
+set matches SHA256SUMS. A test checks every file against SHA256SUMS.

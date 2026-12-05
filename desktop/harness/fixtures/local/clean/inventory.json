@@ -1,0 +1,18 @@
+[
+ {
+  "kind": "scan",
+  "id": "apps",
+  "ver": "1767225600",
+  "loc": "",
+  "extra": "ok",
+  "perms": ""
+ },
+ {
+  "kind": "deb",
+  "id": "vim",
+  "ver": "9.1",
+  "loc": "",
+  "extra": "",
+  "perms": ""
+ }
+]

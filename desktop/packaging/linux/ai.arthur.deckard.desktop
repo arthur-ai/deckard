@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Deckard
+GenericName=AI agent inventory
+Comment=Find the AI agents on this computer
+Exec=deckard
+Icon=ai.arthur.deckard
+Terminal=false
+Categories=System;Security;Monitor;
+Keywords=AI;agents;inventory;security;
+StartupWMClass=ai.arthur.deckard

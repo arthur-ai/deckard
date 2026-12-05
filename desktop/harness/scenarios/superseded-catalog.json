@@ -1,0 +1,86 @@
+{
+ "format": "ai-detection-spec/0.2",
+ "platforms": [
+  "darwin",
+  "linux",
+  "windows"
+ ],
+ "platform_groups": {
+  "posix": [
+   "darwin",
+   "linux"
+  ]
+ },
+ "classifications": [
+  {
+   "name": "Coding agent",
+   "definition": "Operates on a codebase, usually with shell access."
+  }
+ ],
+ "routes": {
+  "npm": {
+   "kind": "npm",
+   "match": "exact",
+   "platform": "posix",
+   "bindings": {
+    "vector": {}
+   }
+  }
+ },
+ "agents": [
+  {
+   "id": "a",
+   "name": "A",
+   "classification": "Coding agent",
+   "platforms": [
+    "darwin",
+    "linux"
+   ],
+   "identifiers": [
+    {
+     "route": "npm",
+     "value": "tool",
+     "status": "current"
+    },
+    {
+     "route": "npm",
+     "value": "tool-old",
+     "status": "superseded",
+     "superseded": {
+      "last_version": "1.0.0",
+      "last_proved": "2026-01-01",
+      "by": "vector",
+      "run": "0"
+     }
+    }
+   ]
+  },
+  {
+   "id": "b",
+   "name": "B",
+   "classification": "Coding agent",
+   "platforms": [
+    "darwin",
+    "linux"
+   ],
+   "identifiers": [
+    {
+     "route": "npm",
+     "value": "agent",
+     "status": "current"
+    },
+    {
+     "route": "npm",
+     "value": "agent-old",
+     "status": "superseded",
+     "superseded": {
+      "last_version": "1.0.0",
+      "last_proved": "2026-01-01",
+      "by": "vector",
+      "run": "0"
+     }
+    }
+   ]
+  }
+ ]
+}

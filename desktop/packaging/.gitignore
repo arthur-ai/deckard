@@ -1,0 +1,6 @@
+# Release assets fetched by fetch-osquery.sh, and the osqueryi it extracts.
+download/
+resources/osquery/osqueryi
+# Built packages and anything a live run captured (screenshots can show a real machine's
+# agents: never commit them).
+out/

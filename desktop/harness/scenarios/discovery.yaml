@@ -1,0 +1,235 @@
+# The fixture scenario: one config, run by both the engine image and deckard-headless.
+# The harness sets DECKARD_WEBHOOK_URL to a different receiver path for each, so their
+# events stay apart, and HARNESS_LOCAL to ../fixtures/local, which it mounts into the
+# engine's container at the same path so that paths in messages read the same.
+#
+# aws_bedrock: the access keys are fake; the fake AWS server picks a fixture set by the
+# key that signed each request (see ../fixtures/aws/).
+# local: every folder is synthetic (see ../fixtures/local/).
+version: 1
+schedule:
+  interval: 6h
+  max_concurrent_scans: 1
+sources:
+  # Two regions, every part exercised: pagination, skipped records, people and refused
+  # calls in CloudTrail, gateways and their targets, and parts refused in us-west-2.
+  - name: bedrock-prod
+    vendor: aws_bedrock
+    fields:
+      - {key: regions, value: "us-east-1, us-west-2"}
+      - {key: access_key_id, value: AKIAPRODEXAMPLE00001}
+      - {key: secret_access_key, value: fake-secret-prod}
+    configs:
+      - name: agents-and-callers
+        query: ""
+        query_language: none
+        lookback_window_seconds: 21600
+  # Every part refused: must fail the scan rather than read as an account with no agents.
+  - name: bedrock-denied
+    vendor: aws_bedrock
+    fields:
+      - {key: regions, value: us-east-1}
+      - {key: access_key_id, value: AKIADENIEDEXAMPLE001}
+      - {key: secret_access_key, value: fake-secret-denied}
+    configs:
+      - name: agents-and-callers
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # STS refuses the key, and quotes it back: the scan fails as authentication_failed,
+  # with the key redacted from the outcome's error.
+  - name: bedrock-badkey
+    vendor: aws_bedrock
+    fields:
+      - {key: regions, value: us-east-1}
+      - {key: access_key_id, value: AKIABADKEYEXAMPLE001}
+      - {key: secret_access_key, value: fake-secret-badkey}
+    configs:
+      - name: inventory-only
+        query: ""
+        query_language: none
+        lookback_window_seconds: 3600
+
+  # Several agent kinds, several versions of one agent, containers, a gap, unmatched and
+  # undeclared rows, and a member the spec does not name.
+  - name: local-workstation
+    vendor: local
+    fields:
+      - {key: inventory_dir, value: "${HARNESS_LOCAL}/workstation"}
+    configs:
+      - name: vendored-catalog
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+
+  # A Mac whose machine.json needs trimming and lower-casing; inside a ten-year lookback.
+  - name: local-mac
+    vendor: local
+    fields:
+      - {key: inventory_dir, value: "${HARNESS_LOCAL}/mac"}
+    configs:
+      - name: ten-year-lookback
+        query: ""
+        query_language: none
+        lookback_window_seconds: 315360000
+
+  # The config's own catalog, with superseded identifiers.
+  - name: local-superseded
+    vendor: local
+    fields:
+      - {key: inventory_dir, value: "${HARNESS_LOCAL}/superseded"}
+    configs:
+      - name: own-catalog
+        query: {file: superseded-catalog.json}
+        query_language: none
+        lookback_window_seconds: 0
+
+  # Scanned in 2023: published with no lookback, refused with one.
+  - name: local-stale
+    vendor: local
+    fields:
+      - {key: inventory_dir, value: "${HARNESS_LOCAL}/stale"}
+    configs:
+      - name: no-lookback
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+      - name: one-hour-lookback
+        query: ""
+        query_language: none
+        lookback_window_seconds: 3600
+
+  # Scanned, nothing matched: a success with no records.
+  - name: local-clean
+    vendor: local
+    fields:
+      - {key: inventory_dir, value: "${HARNESS_LOCAL}/clean"}
+    configs:
+      - name: vendored-catalog
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+
+  # The same folder written with a doubled separator, a dot and a trailing slash.
+  - name: local-untidy-path
+    vendor: local
+    fields:
+      - {key: inventory_dir, value: "${HARNESS_LOCAL}//clean/./"}
+    configs:
+      - name: vendored-catalog
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+
+  # Failures, each with its own message and code.
+  - name: local-no-inventory
+    vendor: local
+    fields:
+      - {key: inventory_dir, value: "${HARNESS_LOCAL}/no-inventory"}
+    configs:
+      - name: vendored-catalog
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+
+  - name: local-malformed
+    vendor: local
+    fields:
+      - {key: inventory_dir, value: "${HARNESS_LOCAL}/malformed"}
+    configs:
+      - name: vendored-catalog
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+
+  - name: local-bad-row
+    vendor: local
+    fields:
+      - {key: inventory_dir, value: "${HARNESS_LOCAL}/bad-row"}
+    configs:
+      - name: vendored-catalog
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+
+  - name: local-undated
+    vendor: local
+    fields:
+      - {key: inventory_dir, value: "${HARNESS_LOCAL}/undated"}
+    configs:
+      - name: vendored-catalog
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+
+  - name: local-bad-platform
+    vendor: local
+    fields:
+      - {key: inventory_dir, value: "${HARNESS_LOCAL}/bad-platform"}
+    configs:
+      - name: vendored-catalog
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+
+  - name: local-empty
+    vendor: local
+    fields:
+      - {key: inventory_dir, value: "${HARNESS_LOCAL}/empty"}
+    configs:
+      - name: vendored-catalog
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+
+  - name: local-not-a-folder
+    vendor: local
+    fields:
+      - {key: inventory_dir, value: "${HARNESS_LOCAL}/does-not-exist"}
+    configs:
+      - name: vendored-catalog
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+
+  - name: local-relative
+    vendor: local
+    fields:
+      - {key: inventory_dir, value: "fixtures/local/workstation"}
+    configs:
+      - name: vendored-catalog
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+
+  - name: local-no-folder
+    vendor: local
+    fields: []
+    configs:
+      - name: vendored-catalog
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+
+  - name: local-bad-catalog
+    vendor: local
+    fields:
+      - {key: inventory_dir, value: "${HARNESS_LOCAL}/clean"}
+    configs:
+      - name: not-json
+        query: "{\"format\": \"ai-detection-spec/0.2\",}"
+        query_language: none
+        lookback_window_seconds: 0
+      - name: not-a-catalog
+        query: "{}"
+        query_language: none
+        lookback_window_seconds: 0
+      - name: wrong-format
+        query: "{\"format\": \"ai-detection-spec/9.9\"}"
+        query_language: none
+        lookback_window_seconds: 0
+destination:
+  type: webhook
+  url: "${DECKARD_WEBHOOK_URL}"
+  allow_insecure_http: true
+emit_scan_outcomes: true

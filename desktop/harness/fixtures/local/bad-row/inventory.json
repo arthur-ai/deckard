@@ -1,0 +1,15 @@
+[
+ {
+  "kind": "scan",
+  "id": "apps",
+  "ver": "1767225600",
+  "loc": "",
+  "extra": "ok",
+  "perms": ""
+ },
+ {
+  "kind": "npm",
+  "id": "@openai/codex",
+  "ver": 2
+ }
+]

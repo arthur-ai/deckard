@@ -1,0 +1,42 @@
+[
+ {
+  "kind": "scan",
+  "id": "apps",
+  "ver": "1767225600",
+  "loc": "",
+  "extra": "ok",
+  "perms": ""
+ },
+ {
+  "kind": "npm",
+  "id": "tool-old",
+  "ver": "1.0.0",
+  "loc": "C:\\Users\\erin\\AppData\\Roaming\\npm\\node_modules\\tool-old",
+  "extra": "",
+  "perms": ""
+ },
+ {
+  "kind": "npm",
+  "id": "agent",
+  "ver": "2.0.0",
+  "loc": "C:\\Users\\erin\\AppData\\Roaming\\npm\\node_modules\\agent",
+  "extra": "",
+  "perms": ""
+ },
+ {
+  "kind": "npm",
+  "id": "agent-old",
+  "ver": "1.0.0",
+  "loc": "C:\\Users\\Public\\npm\\node_modules\\agent-old",
+  "extra": "",
+  "perms": ""
+ },
+ {
+  "kind": "npm",
+  "id": "unrelated",
+  "ver": "1.0.0",
+  "loc": "",
+  "extra": "",
+  "perms": ""
+ }
+]
