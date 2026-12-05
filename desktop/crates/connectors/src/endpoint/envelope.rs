@@ -165,6 +165,99 @@ pub fn read_document(raw: &[u8]) -> Envelope {
     Envelope::Ok { rows, ignored }
 }
 
+/// The frame's version prefix: `arthur1.` then base64 of the gzipped document.
+pub const FRAME_PREFIX: &str = "arthur1.";
+/// What the collector writes in place of a payload too large for the carrier.
+pub const OVERSIZE_PREFIX: &str = "ERROR:oversize:";
+/// What the attribute script writes when the collector has never left a cache.
+pub const NO_CACHE: &str = "no-cache";
+
+/// What one device's attribute value turned out to be (`EnvelopeOutcome`, with `rows`
+/// and `detail` where the engine's `Envelope` carries them).
+#[derive(Debug, Clone)]
+pub enum Framed {
+    Ok { rows: Vec<Row>, ignored: Vec<String> },
+    NeverReported,
+    NoCache,
+    Oversize(String),
+    Malformed(String),
+}
+
+impl Framed {
+    /// The outcome's value, which is also the `UnreadableReason`.
+    pub fn outcome(&self) -> &'static str {
+        match self {
+            Framed::Ok { .. } => "ok",
+            Framed::NeverReported => "never-reported",
+            Framed::NoCache => "no-cache",
+            Framed::Oversize(_) => "oversize",
+            Framed::Malformed(_) => "malformed",
+        }
+    }
+
+    pub fn detail(&self) -> Option<&str> {
+        match self {
+            Framed::Oversize(d) | Framed::Malformed(d) => Some(d),
+            _ => None,
+        }
+    }
+}
+
+/// `read`: decode one device's inventory attribute value. None and blank are a device
+/// whose attribute has never been populated, which is not an error.
+pub fn read(value: Option<&str>) -> Framed {
+    use base64::Engine;
+    let Some(value) = value else { return Framed::NeverReported };
+    let text = py::strip(value);
+    if text.is_empty() {
+        return Framed::NeverReported;
+    }
+    if text == NO_CACHE {
+        return Framed::NoCache;
+    }
+    if let Some(detail) = text.strip_prefix(OVERSIZE_PREFIX) {
+        return Framed::Oversize(detail.to_string());
+    }
+    let Some(encoded) = text.strip_prefix(FRAME_PREFIX) else {
+        return Framed::Malformed(format!("value does not start with {}", py::repr(FRAME_PREFIX)));
+    };
+    if encoded.is_empty() {
+        return Framed::Malformed("framed value carries no payload".into());
+    }
+    // `b64decode(validate=True)`: the alphabet and the padding are checked, stray
+    // trailing bits are not.
+    let engine = base64::engine::GeneralPurpose::new(
+        &base64::alphabet::STANDARD,
+        base64::engine::GeneralPurposeConfig::new().with_decode_allow_trailing_bits(true),
+    );
+    let blob = match engine.decode(encoded) {
+        Ok(blob) => blob,
+        Err(e) => return Framed::Malformed(format!("base64 did not decode: {e}")),
+    };
+    let raw = match gunzip_bounded(&blob) {
+        Ok(raw) => raw,
+        Err(e) => return Framed::Malformed(format!("gzip did not decompress: {e}")),
+    };
+    match read_document(&raw) {
+        Envelope::Ok { rows, ignored } => Framed::Ok { rows, ignored },
+        Envelope::Malformed(detail) => Framed::Malformed(detail),
+    }
+}
+
+/// `_gunzip_bounded`: one gzip member, refusing anything past the bound.
+fn gunzip_bounded(blob: &[u8]) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let mut out = Vec::new();
+    flate2::read::GzDecoder::new(blob)
+        .take(MAX_DECOMPRESSED_BYTES as u64 + 1)
+        .read_to_end(&mut out)
+        .map_err(|e| e.to_string())?;
+    if out.len() > MAX_DECOMPRESSED_BYTES {
+        return Err(format!("payload expands past the {MAX_DECOMPRESSED_BYTES}-byte bound"));
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

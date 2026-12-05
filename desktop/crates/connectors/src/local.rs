@@ -302,7 +302,7 @@ fn read_machine(folder: &str) -> Result<Device, ScanError> {
             Some(p)
         }
     };
-    Ok(Device { device_key, name, os_version, platform, runs_on: "endpoint" })
+    Ok(Device { device_key, name, os_version, platform, runs_on: "endpoint", ..Default::default() })
 }
 
 #[cfg(test)]

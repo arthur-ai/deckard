@@ -14,7 +14,16 @@
 //! The server adds the page token itself (`page-1`, `page-2`, ...).
 //!
 //! EACH PROTOCOL ANSWERS IN ITS OWN SHAPE: REST-JSON errors in `x-amzn-ErrorType`, JSON
-//! 1.1 errors in `__type`, and STS in query-protocol XML. A request with no fixture is
+//! 1.1 errors in `__type`, and STS in query-protocol XML.
+//!
+//! FOR aws_ec2: EC2 (its own query protocol: a fixture page is written with the XML's
+//! element names, a list as an array, and is answered as XML with `<item>` members),
+//! SSM and Organizations (JSON 1.1). `ListInventoryEntries` adds the instance:
+//! `ListInventoryEntries.<instance id>.json`. STS `AssumeRole` reads
+//! `AssumeRole.<account>.json` under the calling key, whose page names the
+//! `AccessKeyId` the role's credentials get, so the member account's calls are answered
+//! from that key's fixtures. These calls are logged with their parameters (page tokens
+//! left out), so a request that differs is a difference. A request with no fixture is
 //! answered with a non-retryable `FixtureMissing` and recorded, and the harness fails on
 //! any: a missing fixture would otherwise read as a refused part in both
 //! implementations and pass.
@@ -63,6 +72,7 @@ enum Protocol {
     RestJson,
     Json11,
     Query,
+    Ec2Query,
 }
 
 struct Call {
@@ -74,6 +84,8 @@ struct Call {
     fixture: String,
     page: usize,
     protocol: Protocol,
+    /// The request's parameters, for the log, where the call is one that logs them.
+    detail: String,
 }
 
 pub async fn handle(
@@ -95,8 +107,13 @@ pub async fn handle(
         let mut recorded = state.recorded.lock().unwrap();
         let phase = recorded.phase.clone();
         recorded.calls.entry(phase).or_default().push(format!(
-            "{} {} {} {} page={}",
-            call.akid, call.service, call.region, call.fixture, call.page
+            "{} {} {} {} page={}{}",
+            call.akid,
+            call.service,
+            call.region,
+            call.fixture,
+            call.page,
+            if call.detail.is_empty() { String::new() } else { format!(" {}", call.detail) }
         ));
     }
     let Some(fixture) = load(&state, &call) else {
@@ -122,7 +139,9 @@ pub async fn handle(
     let more = call.page + 1 < pages.len();
     let token = more.then(|| format!("page-{}", call.page + 1));
     match call.protocol {
+        Protocol::Query if call.operation == "AssumeRole" => assume_role_response(page),
         Protocol::Query => sts_response(&call.operation, page),
+        Protocol::Ec2Query => ec2_response(&call.operation, page, token.as_deref()),
         Protocol::RestJson | Protocol::Json11 => {
             let mut body = page.clone();
             if let (Some(token), Some(map)) = (token, body.as_object_mut()) {
@@ -173,11 +192,42 @@ fn identify(method: &Method, uri: &Uri, headers: &HeaderMap, body: &[u8]) -> Res
             .and_then(|n| n.parse().ok())
             .unwrap_or(0)
     };
+    let mut detail = String::new();
     let (operation, fixture, page, protocol) = match *service {
         "sts" => {
             let form: HashMap<String, String> = form_urlencoded::parse(body).into_owned().collect();
             let action = form.get("Action").cloned().ok_or("STS request with no Action")?;
-            (action.clone(), action, 0, Protocol::Query)
+            if action == "AssumeRole" {
+                let arn = form.get("RoleArn").cloned().unwrap_or_default();
+                let account = arn.split(':').nth(4).unwrap_or_default().to_string();
+                detail = form_detail(body, &["Action", "Version"]);
+                (action.clone(), format!("{action}.{account}"), 0, Protocol::Query)
+            } else {
+                (action.clone(), action, 0, Protocol::Query)
+            }
+        }
+        "ec2" => {
+            let form: HashMap<String, String> = form_urlencoded::parse(body).into_owned().collect();
+            let action = form.get("Action").cloned().ok_or("EC2 request with no Action")?;
+            detail = form_detail(body, &["Action", "Version", "NextToken"]);
+            (action.clone(), action, page_of(form.get("NextToken").map(String::as_str)), Protocol::Ec2Query)
+        }
+        "ssm" | "organizations" => {
+            let target = headers.get("x-amz-target").and_then(|v| v.to_str().ok()).unwrap_or("");
+            let operation = target.rsplit('.').next().unwrap_or("").to_string();
+            if operation.is_empty() {
+                return Err(format!("{service} request with no X-Amz-Target"));
+            }
+            let mut params = json_body.clone();
+            if let Some(map) = params.as_object_mut() {
+                map.remove("NextToken");
+            }
+            detail = canonical(&params);
+            let fixture = match operation.as_str() {
+                "ListInventoryEntries" => format!("{operation}.{}", json_body["InstanceId"].as_str().unwrap_or_default()),
+                _ => operation.clone(),
+            };
+            (operation, fixture, page_of(json_body["NextToken"].as_str()), Protocol::Json11)
         }
         "bedrock" if method == Method::POST && path == "/agents/" => (
             "ListAgents".into(),
@@ -231,7 +281,112 @@ fn identify(method: &Method, uri: &Uri, headers: &HeaderMap, body: &[u8]) -> Res
         fixture,
         page,
         protocol,
+        detail,
     })
+}
+
+/// A query-protocol body's parameters, sorted, without `skip`.
+fn form_detail(body: &[u8], skip: &[&str]) -> String {
+    let mut pairs: Vec<(String, String)> =
+        form_urlencoded::parse(body).into_owned().filter(|(k, _)| !skip.contains(&k.as_str())).collect();
+    pairs.sort();
+    pairs.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("&")
+}
+
+/// A JSON value with every object's keys sorted, on one line.
+fn canonical(value: &Value) -> String {
+    fn sorted(v: &Value) -> Value {
+        match v {
+            Value::Object(map) => {
+                let mut keys: Vec<&String> = map.keys().collect();
+                keys.sort();
+                Value::Object(keys.into_iter().map(|k| (k.clone(), sorted(&map[k]))).collect())
+            }
+            Value::Array(items) => Value::Array(items.iter().map(sorted).collect()),
+            other => other.clone(),
+        }
+    }
+    sorted(value).to_string()
+}
+
+/// EC2's query-protocol XML for one fixture page: an array's members are `<item>`s.
+fn ec2_response(operation: &str, page: &Value, token: Option<&str>) -> Response {
+    fn element(name: &str, value: &Value, out: &mut String) {
+        out.push_str(&format!("<{name}>"));
+        match value {
+            Value::Array(items) => {
+                for item in items {
+                    element("item", item, out);
+                }
+            }
+            Value::Object(map) => {
+                for (k, v) in map {
+                    element(k, v, out);
+                }
+            }
+            Value::String(s) => out.push_str(&xml(s)),
+            Value::Null => {}
+            other => out.push_str(&other.to_string()),
+        }
+        out.push_str(&format!("</{name}>"));
+    }
+    let mut fields = String::new();
+    for (k, v) in page.as_object().into_iter().flatten() {
+        element(k, v, &mut fields);
+    }
+    if let Some(token) = token {
+        fields.push_str(&format!("<nextToken>{token}</nextToken>"));
+    }
+    (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "text/xml;charset=UTF-8")],
+        format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<{operation}Response \
+             xmlns=\"http://ec2.amazonaws.com/doc/2016-11-15/\"><requestId>00000000-0000-0000-0000-000000000000\
+             </requestId>{fields}</{operation}Response>"
+        ),
+    )
+        .into_response()
+}
+
+/// STS `AssumeRole`: credentials under the fixture's access key, good for a day.
+fn assume_role_response(page: &Value) -> Response {
+    let akid = page["AccessKeyId"].as_str().unwrap_or_default();
+    (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "text/xml")],
+        format!(
+            "<AssumeRoleResponse xmlns=\"https://sts.amazonaws.com/doc/2011-06-15/\"><AssumeRoleResult>\
+             <AssumedRoleUser><AssumedRoleId>AROAHARNESS:arthur-ai-discovery</AssumedRoleId>\
+             <Arn>arn:aws:sts::000000000000:assumed-role/harness/arthur-ai-discovery</Arn></AssumedRoleUser>\
+             <Credentials><AccessKeyId>{}</AccessKeyId><SecretAccessKey>fake-assumed-secret</SecretAccessKey>\
+             <SessionToken>fake-session-token</SessionToken><Expiration>{}</Expiration></Credentials>\
+             </AssumeRoleResult><ResponseMetadata><RequestId>00000000-0000-0000-0000-000000000000</RequestId>\
+             </ResponseMetadata></AssumeRoleResponse>",
+            xml(akid),
+            (std::time::SystemTime::now() + std::time::Duration::from_secs(86400))
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| iso8601(d.as_secs()))
+                .unwrap_or_default()
+        ),
+    )
+        .into_response()
+}
+
+/// Seconds since the epoch as `YYYY-MM-DDTHH:MM:SSZ`.
+fn iso8601(secs: u64) -> String {
+    let (days, rem) = (secs / 86400, secs % 86400);
+    // Howard Hinnant's civil_from_days.
+    let z = days as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", rem / 3600, rem % 3600 / 60, rem % 60)
 }
 
 fn load(state: &State, call: &Call) -> Option<Value> {
@@ -275,6 +430,18 @@ fn error(protocol: &Protocol, status: u16, code: &str, message: &str) -> Respons
             status,
             [(header::CONTENT_TYPE, "application/x-amz-json-1.1")],
             json!({"__type": code, "message": message}).to_string(),
+        )
+            .into_response(),
+        Protocol::Ec2Query => (
+            status,
+            [(header::CONTENT_TYPE, "text/xml;charset=UTF-8")],
+            format!(
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Response><Errors><Error><Code>{}</Code>\
+                 <Message>{}</Message></Error></Errors><RequestID>00000000-0000-0000-0000-000000000000</RequestID>\
+                 </Response>",
+                xml(code),
+                xml(message)
+            ),
         )
             .into_response(),
         Protocol::Query => (
