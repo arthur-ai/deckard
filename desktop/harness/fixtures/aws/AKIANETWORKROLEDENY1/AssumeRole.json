@@ -1,0 +1,7 @@
+{
+ "error": {
+  "status": 403,
+  "code": "AccessDenied",
+  "message": "User: arn:aws:iam::111122223333:user/scanner is not authorized to perform: sts:AssumeRole on resource: arn:aws:iam::111122223333:role/flow-reader"
+ }
+}

@@ -115,9 +115,13 @@ fn settings_from(
             log_groups.len()
         )));
     }
-    let name = Regex::new(r"^[\w#./-]{1,512}$").unwrap();
-    let arn = Regex::new(r"^arn:aws[a-z-]*:logs:[a-z0-9-]+:\d{12}:log-group:[\w#./-]{1,512}$").unwrap();
-    if let Some(bad) = log_groups.iter().position(|g| !(name.is_match(g) || arn.is_match(g))) {
+    // `{1,512}` as a length check: Rust's regex compiles a Unicode `\w` 512 times over.
+    let name = Regex::new(r"^[\w#./-]+$").unwrap();
+    let arn = Regex::new(r"^arn:aws[a-z-]*:logs:[a-z0-9-]+:\d{12}:log-group:([\w#./-]+)$").unwrap();
+    let valid = |g: &str| {
+        (name.is_match(g) && g.chars().count() <= 512) || arn.captures(g).is_some_and(|c| c[1].chars().count() <= 512)
+    };
+    if let Some(bad) = log_groups.iter().position(|g| !valid(g)) {
         return Err(config(format!(
             "CloudWatch Logs {LOG_GROUP_NAMES_FIELD} entry {} is neither a log group name nor a log group ARN (without the trailing :*).",
             bad + 1

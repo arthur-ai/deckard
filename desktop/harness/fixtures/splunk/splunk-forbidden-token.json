@@ -1,0 +1,41 @@
+{
+ "create": {
+  "status": 201,
+  "body": {
+   "sid": "forbidden_1"
+  }
+ },
+ "statuses": [
+  {
+   "status": 200,
+   "body": {
+    "entry": [
+     {
+      "name": "forbidden_1",
+      "content": {
+       "dispatchState": "DONE",
+       "isDone": true,
+       "isFailed": false,
+       "isFinalized": false,
+       "resultCount": 1,
+       "sid": "forbidden_1"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "results": [
+  {
+   "status": 403,
+   "body": {
+    "messages": [
+     {
+      "type": "ERROR",
+      "text": "You do not have permission."
+     }
+    ]
+   }
+  }
+ ]
+}

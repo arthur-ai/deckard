@@ -1,0 +1,69 @@
+{
+ "pages": [
+  {
+   "events": [
+    {
+     "timestamp": 1764496800000,
+     "message": "2 111122223333 eni-0aaa1111 10.0.1.15 10.20.0.5 49152 443 6 10 840 1764496800 1764496860 ACCEPT OK",
+     "ingestionTime": 1764496800050,
+     "eventId": "e0",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496801000,
+     "message": "2 111122223333 eni-0aaa1111 10.0.1.15 10.20.3.9 49152 443 6 10 840 1764497400 1764497460 REJECT OK",
+     "ingestionTime": 1764496801050,
+     "eventId": "e1",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496802000,
+     "message": "2 111122223333 eni-0bbb2222 10.0.2.20 203.0.113.10 49152 443 6 10 840 1764496830 1764496890 ACCEPT OK",
+     "ingestionTime": 1764496802050,
+     "eventId": "e2",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496803000,
+     "message": "2 111122223333 eni-0bbb2222 10.0.2.20 198.51.100.1 49152 443 6 10 840 1764496830 1764496890 ACCEPT OK",
+     "ingestionTime": 1764496803050,
+     "eventId": "e3",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496804000,
+     "message": "2 111122223333 eni-0ccc3333 - - - - - - - 1764496800 1764496860 - NODATA",
+     "ingestionTime": 1764496804050,
+     "eventId": "e4",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496805000,
+     "message": "2 111122223333 eni-0ccc3333 fd00::1 2001:db8::5 49152 443 6 10 840 1764496890 1764496950 ACCEPT OK",
+     "ingestionTime": 1764496805050,
+     "eventId": "e5",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    }
+   ]
+  },
+  {
+   "events": [
+    {
+     "timestamp": 1764496806000,
+     "message": "2 111122223333 - 10.0.5.5 10.20.0.5 49152 443 6 10 840 1764496800 1764496860 ACCEPT OK",
+     "ingestionTime": 1764496806050,
+     "eventId": "e6",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496807000,
+     "message": "2 111122223333 eni-0aaa1111 10.0.1.15 10.20.0.6 49152 443 6 10 840 1764498000 1764498060 ACCEPT OK",
+     "ingestionTime": 1764496807050,
+     "eventId": "e7",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    }
+   ],
+   "nextToken": "page-1"
+  }
+ ]
+}

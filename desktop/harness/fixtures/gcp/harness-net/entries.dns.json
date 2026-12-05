@@ -1,0 +1,252 @@
+{
+ "pages": [
+  {
+   "entries": [
+    {
+     "insertId": "x",
+     "jsonPayload": {
+      "queryName": "api.openai.com.",
+      "queryType": "A",
+      "responseCode": "NOERROR",
+      "rdata": "api.openai.com.\t300\tIN\tA\t162.159.140.245\napi.openai.com.\t300\tIN\tA\t172.66.0.243\n",
+      "sourceIP": "10.128.0.5",
+      "authAnswer": false,
+      "vmInstanceId": 1234567890123456789,
+      "vmInstanceIdString": "1234567890123456789",
+      "vmProjectId": "harness-net",
+      "vmZoneName": "us-central1-a",
+      "vmInstanceName": "98765.agent-vm-1",
+      "sourceNetwork": "default"
+     },
+     "logName": "projects/harness-net/logs/dns.googleapis.com%2Fdns_queries",
+     "resource": {
+      "type": "dns_query"
+     },
+     "severity": "INFO",
+     "timestamp": "2025-11-30T10:00:00.123456789Z"
+    },
+    {
+     "insertId": "x",
+     "jsonPayload": {
+      "queryName": "api.anthropic.com.",
+      "queryType": "A",
+      "responseCode": "NOERROR",
+      "rdata": "api.anthropic.com.\t300\tIN\tA\t160.79.104.10\napi.anthropic.com.\t300\tIN\tAAAA\t2607:6bc0::10\n",
+      "sourceIP": "10.128.0.5",
+      "authAnswer": false,
+      "vmInstanceId": 1234567890123456789,
+      "vmInstanceIdString": "1234567890123456789",
+      "vmProjectId": "harness-net",
+      "vmZoneName": "us-central1-a",
+      "vmInstanceName": "98765.agent-vm-1",
+      "sourceNetwork": "default"
+     },
+     "logName": "projects/harness-net/logs/dns.googleapis.com%2Fdns_queries",
+     "resource": {
+      "type": "dns_query"
+     },
+     "severity": "INFO",
+     "timestamp": "2025-11-30T11:00:00Z"
+    },
+    {
+     "insertId": "x",
+     "jsonPayload": {
+      "queryName": "api.openai.com.",
+      "queryType": "A",
+      "responseCode": "NOERROR",
+      "rdata": "api.openai.com.\t300\tIN\tA\t162.159.140.245\n",
+      "sourceIP": "10.128.0.5",
+      "authAnswer": false,
+      "vmInstanceId": 1234567890123456789,
+      "vmInstanceIdString": "1234567890123456789",
+      "vmProjectId": "harness-net",
+      "vmZoneName": "us-central1-a",
+      "vmInstanceName": "98765.agent-vm-1",
+      "sourceNetwork": "default"
+     },
+     "logName": "projects/harness-net/logs/dns.googleapis.com%2Fdns_queries",
+     "resource": {
+      "type": "dns_query"
+     },
+     "severity": "INFO",
+     "timestamp": "2025-11-30T09:00:00Z"
+    },
+    {
+     "insertId": "x",
+     "jsonPayload": {
+      "queryName": "us-central1-aiplatform.googleapis.com.",
+      "queryType": "A",
+      "responseCode": "NOERROR",
+      "rdata": "us-central1-aiplatform.googleapis.com.\t300\tIN\tA\t142.250.1.95\n",
+      "sourceIP": "10.128.0.5",
+      "authAnswer": false,
+      "vmInstanceId": 2234567890123456789,
+      "vmInstanceIdString": "2234567890123456789",
+      "vmProjectId": "harness-app",
+      "vmZoneName": "europe-west1-b",
+      "sourceNetwork": "prod-vpc"
+     },
+     "logName": "projects/harness-net/logs/dns.googleapis.com%2Fdns_queries",
+     "resource": {
+      "type": "dns_query"
+     },
+     "severity": "INFO",
+     "timestamp": "2025-11-30T12:00:00+01:00"
+    },
+    {
+     "insertId": "x",
+     "jsonPayload": {
+      "queryName": "example.com.",
+      "queryType": "A",
+      "responseCode": "NOERROR",
+      "rdata": "example.com.\t300\tIN\tA\t93.184.215.14\n",
+      "sourceIP": "10.128.0.5",
+      "authAnswer": false,
+      "vmInstanceId": 2234567890123456789,
+      "vmInstanceIdString": "2234567890123456789",
+      "vmProjectId": "harness-app",
+      "vmZoneName": "europe-west1-b",
+      "sourceNetwork": "default"
+     },
+     "logName": "projects/harness-net/logs/dns.googleapis.com%2Fdns_queries",
+     "resource": {
+      "type": "dns_query"
+     },
+     "severity": "INFO",
+     "timestamp": "2025-11-30T10:00:00.123456789Z"
+    },
+    {
+     "insertId": "x",
+     "jsonPayload": {
+      "queryName": "api.openai.com.",
+      "queryType": "A",
+      "responseCode": "NOERROR",
+      "rdata": "api.openai.com.\t300\tIN\tA\t162.159.140.245\n",
+      "sourceIP": "10.128.0.5",
+      "authAnswer": false,
+      "vmInstanceId": 2234567890123456789,
+      "vmInstanceIdString": "2234567890123456789",
+      "vmProjectId": "harness-app",
+      "vmZoneName": "europe-west1-b",
+      "sourceNetwork": "default"
+     },
+     "logName": "projects/harness-net/logs/dns.googleapis.com%2Fdns_queries",
+     "resource": {
+      "type": "dns_query"
+     },
+     "severity": "INFO"
+    }
+   ]
+  },
+  {
+   "entries": [
+    {
+     "insertId": "x",
+     "jsonPayload": {
+      "queryName": "api.anthropic.com.",
+      "queryType": "A",
+      "responseCode": "NOERROR",
+      "rdata": "api.anthropic.com.\t300\tIN\tA\t160.79.104.10\n",
+      "sourceIP": "10.128.0.5",
+      "authAnswer": false
+     },
+     "logName": "projects/harness-net/logs/dns.googleapis.com%2Fdns_queries",
+     "resource": {
+      "type": "dns_query"
+     },
+     "severity": "INFO",
+     "timestamp": "2025-11-30T10:30:00Z"
+    },
+    {
+     "insertId": "x",
+     "jsonPayload": {
+      "queryName": "api.mistral.ai.",
+      "queryType": "A",
+      "responseCode": "NOERROR",
+      "rdata": "api.mistral.ai.\t300\tIN\tA\t104.18.0.1\napi.mistral.ai.\t300\tIN\tCNAME\tmistral.cdn.example.\n",
+      "sourceIP": "10.128.0.5",
+      "authAnswer": false
+     },
+     "logName": "projects/harness-net/logs/dns.googleapis.com%2Fdns_queries",
+     "resource": {
+      "type": "dns_query"
+     },
+     "severity": "INFO",
+     "timestamp": "2025-11-30T10:31:00Z"
+    },
+    {
+     "insertId": "x",
+     "jsonPayload": {
+      "queryName": "shared.cdn.example.",
+      "queryType": "A",
+      "responseCode": "NOERROR",
+      "rdata": "shared.cdn.example.\t300\tIN\tA\t104.18.0.1\n",
+      "sourceIP": "10.128.0.5",
+      "authAnswer": false
+     },
+     "logName": "projects/harness-net/logs/dns.googleapis.com%2Fdns_queries",
+     "resource": {
+      "type": "dns_query"
+     },
+     "severity": "INFO",
+     "timestamp": "2025-11-30T10:32:00Z"
+    },
+    {
+     "insertId": "x",
+     "jsonPayload": {
+      "queryName": "api.groq.com.",
+      "queryType": "A",
+      "responseCode": "NOERROR",
+      "rdata": "api.groq.com.\t300\tIN\tA\t104.18.0.2\n",
+      "sourceIP": "10.128.0.5",
+      "authAnswer": false
+     },
+     "logName": "projects/harness-net/logs/dns.googleapis.com%2Fdns_queries",
+     "resource": {
+      "type": "dns_query"
+     },
+     "severity": "INFO",
+     "timestamp": "2025-11-30T10:33:00Z"
+    },
+    {
+     "insertId": "x",
+     "jsonPayload": {
+      "queryName": "api.together.xyz.",
+      "queryType": "A",
+      "responseCode": "NOERROR",
+      "rdata": "api.together.xyz.\t300\tIN\tA\t104.18.0.2\n",
+      "sourceIP": "10.128.0.5",
+      "authAnswer": false
+     },
+     "logName": "projects/harness-net/logs/dns.googleapis.com%2Fdns_queries",
+     "resource": {
+      "type": "dns_query"
+     },
+     "severity": "INFO",
+     "timestamp": "2025-11-30T10:34:00Z"
+    },
+    {
+     "insertId": "x",
+     "jsonPayload": {
+      "queryName": "llm.gateway.corp.internal.",
+      "queryType": "A",
+      "responseCode": "NOERROR",
+      "rdata": "llm.gateway.corp.internal.\t300\tIN\tA\t10.30.0.7\n",
+      "sourceIP": "10.128.0.5",
+      "authAnswer": false
+     },
+     "logName": "projects/harness-net/logs/dns.googleapis.com%2Fdns_queries",
+     "resource": {
+      "type": "dns_query"
+     },
+     "severity": "INFO",
+     "timestamp": "2025-11-30T10:35:00Z"
+    },
+    {
+     "insertId": "y",
+     "timestamp": "2025-11-30T10:36:00Z"
+    }
+   ]
+  }
+ ]
+}

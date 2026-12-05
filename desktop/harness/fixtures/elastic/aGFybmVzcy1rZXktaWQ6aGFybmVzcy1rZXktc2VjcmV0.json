@@ -1,0 +1,30 @@
+{
+ "queries": {
+  "FROM logs-* | LIMIT 1 | EVAL external_id = \"p\", name = \"p\", last_seen = \"2025-11-30T00:00:00Z\"": {
+   "status": 200,
+   "body": {
+    "columns": [
+     {
+      "name": "external_id",
+      "type": "keyword"
+     },
+     {
+      "name": "name",
+      "type": "keyword"
+     },
+     {
+      "name": "last_seen",
+      "type": "keyword"
+     }
+    ],
+    "values": [
+     [
+      "p",
+      "p",
+      "2025-11-30T00:00:00Z"
+     ]
+    ]
+   }
+  }
+ }
+}

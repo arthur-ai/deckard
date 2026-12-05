@@ -1,0 +1,33 @@
+{
+ "create": {
+  "status": 201,
+  "body": {
+   "sid": "failed_1"
+  }
+ },
+ "statuses": [
+  {
+   "status": 200,
+   "body": {
+    "entry": [
+     {
+      "name": "failed_1",
+      "content": {
+       "dispatchState": "FAILED",
+       "isDone": false,
+       "isFailed": true,
+       "isFinalized": false,
+       "resultCount": 0,
+       "sid": "failed_1",
+       "messages": {
+        "error": [
+         "Error in 'lookup' command: lookup table 'agents' not found."
+        ]
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

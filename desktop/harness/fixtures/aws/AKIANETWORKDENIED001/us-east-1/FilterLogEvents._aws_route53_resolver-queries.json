@@ -1,0 +1,7 @@
+{
+ "error": {
+  "status": 400,
+  "code": "AccessDeniedException",
+  "message": "User: arn:aws:iam::111122223333:user/scanner is not authorized to perform: logs:FilterLogEvents"
+ }
+}

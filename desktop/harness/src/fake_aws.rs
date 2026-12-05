@@ -63,6 +63,8 @@ enum Protocol {
     RestJson,
     Json11,
     Query,
+    /// CloudWatch Logs: JSON 1.1, its page token spelled `nextToken`.
+    LogsJson,
 }
 
 struct Call {
@@ -74,6 +76,8 @@ struct Call {
     fixture: String,
     page: usize,
     protocol: Protocol,
+    /// What else the call line shows: CloudWatch Logs' window, an AssumeRole's role.
+    detail: String,
 }
 
 pub async fn handle(
@@ -95,8 +99,8 @@ pub async fn handle(
         let mut recorded = state.recorded.lock().unwrap();
         let phase = recorded.phase.clone();
         recorded.calls.entry(phase).or_default().push(format!(
-            "{} {} {} {} page={}",
-            call.akid, call.service, call.region, call.fixture, call.page
+            "{} {} {} {} page={}{}",
+            call.akid, call.service, call.region, call.fixture, call.page, call.detail
         ));
     }
     let Some(fixture) = load(&state, &call) else {
@@ -123,7 +127,7 @@ pub async fn handle(
     let token = more.then(|| format!("page-{}", call.page + 1));
     match call.protocol {
         Protocol::Query => sts_response(&call.operation, page),
-        Protocol::RestJson | Protocol::Json11 => {
+        Protocol::RestJson | Protocol::Json11 | Protocol::LogsJson => {
             let mut body = page.clone();
             if let (Some(token), Some(map)) = (token, body.as_object_mut()) {
                 let key = if matches!(call.protocol, Protocol::Json11) {
@@ -133,7 +137,7 @@ pub async fn handle(
                 };
                 map.insert(key.into(), Value::String(token));
             }
-            let content_type = if matches!(call.protocol, Protocol::Json11) {
+            let content_type = if matches!(call.protocol, Protocol::Json11 | Protocol::LogsJson) {
                 "application/x-amz-json-1.1"
             } else {
                 "application/json"
@@ -173,11 +177,42 @@ fn identify(method: &Method, uri: &Uri, headers: &HeaderMap, body: &[u8]) -> Res
             .and_then(|n| n.parse().ok())
             .unwrap_or(0)
     };
+    let mut detail = String::new();
     let (operation, fixture, page, protocol) = match *service {
         "sts" => {
             let form: HashMap<String, String> = form_urlencoded::parse(body).into_owned().collect();
             let action = form.get("Action").cloned().ok_or("STS request with no Action")?;
+            if action == "AssumeRole" {
+                let mut params: Vec<String> = form
+                    .iter()
+                    .filter(|(k, _)| !matches!(k.as_str(), "Action" | "Version"))
+                    .map(|(k, v)| format!("{k}={v}"))
+                    .collect();
+                params.sort();
+                detail = format!(" {}", params.join(" "));
+            }
             (action.clone(), action, 0, Protocol::Query)
+        }
+        "logs" => {
+            let target = headers.get("x-amz-target").and_then(|v| v.to_str().ok()).unwrap_or("");
+            let operation = target.rsplit('.').next().unwrap_or("").to_string();
+            let group = json_body["logGroupIdentifier"].as_str().unwrap_or("-");
+            // The window's ends are the scan's clock: its length is compared.
+            let (start, end) = (json_body["startTime"].as_i64(), json_body["endTime"].as_i64());
+            let window = match (start, end) {
+                (Some(0), Some(_)) => "all".to_string(),
+                (Some(s), Some(e)) => format!("{}h", (e - s) as f64 / 3_600_000.0),
+                _ => "-".to_string(),
+            };
+            let mut keys: Vec<&String> = json_body.as_object().map(|m| m.keys().collect()).unwrap_or_default();
+            keys.sort();
+            detail = format!(" group={group} window={window} limit={} keys={keys:?}", json_body["limit"]);
+            (
+                operation.clone(),
+                format!("{operation}.{}", group.replace(['/', ':'], "_")),
+                page_of(json_body["nextToken"].as_str()),
+                Protocol::LogsJson,
+            )
         }
         "bedrock" if method == Method::POST && path == "/agents/" => (
             "ListAgents".into(),
@@ -231,6 +266,7 @@ fn identify(method: &Method, uri: &Uri, headers: &HeaderMap, body: &[u8]) -> Res
         fixture,
         page,
         protocol,
+        detail,
     })
 }
 
@@ -271,7 +307,7 @@ fn error(protocol: &Protocol, status: u16, code: &str, message: &str) -> Respons
                 .insert("x-amzn-ErrorType", HeaderValue::from_str(code).unwrap());
             response
         }
-        Protocol::Json11 => (
+        Protocol::Json11 | Protocol::LogsJson => (
             status,
             [(header::CONTENT_TYPE, "application/x-amz-json-1.1")],
             json!({"__type": code, "message": message}).to_string(),
@@ -297,7 +333,7 @@ fn sts_response(operation: &str, page: &Value) -> Response {
         .as_object()
         .map(|m| {
             m.iter()
-                .map(|(k, v)| format!("<{k}>{}</{k}>", xml(v.as_str().unwrap_or_default())))
+                .map(|(k, v)| format!("<{k}>{}</{k}>", xml_value(v)))
                 .collect()
         })
         .unwrap_or_default();
@@ -312,6 +348,14 @@ fn sts_response(operation: &str, page: &Value) -> Response {
         ),
     )
         .into_response()
+}
+
+/// A field's XML: an object's members nested, as AssumeRole's `Credentials`.
+fn xml_value(v: &Value) -> String {
+    match v {
+        Value::Object(m) => m.iter().map(|(k, v)| format!("<{k}>{}</{k}>", xml_value(v))).collect(),
+        other => xml(other.as_str().unwrap_or_default()),
+    }
 }
 
 fn xml(text: &str) -> String {

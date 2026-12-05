@@ -1,0 +1,14 @@
+{
+ "queries": {
+  "FROM logs-*": {
+   "status": 401,
+   "body": {
+    "error": {
+     "type": "security_exception",
+     "reason": "unable to authenticate with provided credentials and anonymous access is not allowed for this request"
+    },
+    "status": 401
+   }
+  }
+ }
+}

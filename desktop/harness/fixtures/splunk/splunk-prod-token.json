@@ -1,0 +1,185 @@
+{
+ "create": {
+  "status": 201,
+  "body": {
+   "sid": "1764496800.42"
+  }
+ },
+ "statuses": [
+  {
+   "status": 200,
+   "body": {
+    "entry": [
+     {
+      "name": "1764496800.42",
+      "content": {
+       "dispatchState": "QUEUED",
+       "isDone": false,
+       "isFailed": false,
+       "isFinalized": false,
+       "resultCount": 0,
+       "sid": "1764496800.42"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "status": 200,
+   "body": {
+    "entry": [
+     {
+      "name": "1764496800.42",
+      "content": {
+       "dispatchState": "RUNNING",
+       "isDone": "0",
+       "isFailed": false,
+       "isFinalized": false,
+       "resultCount": 0,
+       "sid": "1764496800.42"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "status": 200,
+   "body": {
+    "entry": [
+     {
+      "name": "1764496800.42",
+      "content": {
+       "dispatchState": "DONE",
+       "isDone": "1",
+       "isFailed": false,
+       "isFinalized": "1",
+       "resultCount": 6,
+       "sid": "1764496800.42",
+       "messages": [
+        {
+         "type": "WARN",
+         "text": "Search was finalized."
+        },
+        {
+         "type": "INFO",
+         "text": "ok"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "results": [
+  {
+   "fields": [
+    {
+     "name": "external_id"
+    },
+    {
+     "name": "name"
+    },
+    {
+     "name": "last_seen"
+    },
+    {
+     "name": "llm_models"
+    },
+    {
+     "name": "tools"
+    },
+    {
+     "name": "runs_on"
+    },
+    {
+     "name": "platform"
+    }
+   ],
+   "results": [
+    {
+     "external_id": "host-a:python",
+     "name": "python on host-a",
+     "last_seen": "2025-11-30T10:00:00.000+00:00",
+     "llm_models": [
+      "gpt-4o",
+      "gpt-4o-mini"
+     ],
+     "tools": "web_search",
+     "runs_on": "aws",
+     "platform": "linux"
+    },
+    {
+     "external_id": "host-b:node",
+     "name": "node on host-b",
+     "last_seen": "1764496800",
+     "llm_models": "claude-sonnet-4",
+     "runs_on": "endpoint",
+     "platform": "darwin"
+    }
+   ]
+  },
+  {
+   "fields": [
+    {
+     "name": "external_id"
+    },
+    {
+     "name": "name"
+    },
+    {
+     "name": "last_seen"
+    },
+    {
+     "name": "llm_models"
+    },
+    {
+     "name": "tools"
+    },
+    {
+     "name": "runs_on"
+    },
+    {
+     "name": "platform"
+    }
+   ],
+   "results": [
+    {
+     "external_id": "host-c:java",
+     "name": "java on host-c",
+     "last_seen": "2025-11-30 12:00:00",
+     "llm_models": [
+      "gemini-2.0-flash"
+     ],
+     "runs_on": "AWS"
+    },
+    {
+     "external_id": "host-d:go",
+     "name": "go on host-d",
+     "last_seen": "2025-11-30T12:00:00.123+05:30",
+     "tools": [
+      "shell",
+      "fetch"
+     ],
+     "runs_on": "unknown"
+    },
+    {
+     "external_id": " ",
+     "name": "blank id",
+     "last_seen": "2025-11-30T12:00:00Z"
+    },
+    {
+     "external_id": "host-e:rust",
+     "name": "rust on host-e",
+     "last_seen": "not a time"
+    }
+   ]
+  }
+ ],
+ "delete": {
+  "status": 200,
+  "body": {
+   "messages": []
+  }
+ }
+}

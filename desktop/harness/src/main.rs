@@ -3,7 +3,7 @@
 //! sent to its destination.
 //!
 //!     deckard-harness [--image REF] [--only engine|port] [--port-bin PATH] [--live]
-//!                     [--scenario fixtures|gcp]
+//!                     [--scenario fixtures|gcp|aws-network|gcp-network|siem]
 //!     deckard-harness serve --scenario NAME [--state N] [--port 4599]
 //!
 //! SERVE MODE runs the fakes alone on a fixed port, for the app or a person to scan
@@ -35,10 +35,13 @@
 //! fixture.
 
 mod fake_aws;
+mod fake_elastic;
 mod fake_google;
+mod fake_splunk;
 mod normalize;
 mod proxy;
 mod serve;
+mod siem_tls;
 
 use std::{
     path::{Path, PathBuf},
@@ -189,6 +192,37 @@ async fn main() -> Result<()> {
             ],
         },
     ];
+    // The network and SIEM scenarios: CloudWatch Logs and STS through the fake AWS,
+    // Cloud Logging and Cloud Run through the fake Google, and Splunk and Elasticsearch
+    // over HTTPS with a CA of their own (see `siem_tls`).
+    let siem_dir = root.join("out/siem-tls");
+    let (named, noname) = siem_tls::make(&siem_dir)?;
+    let mut siem_ports = Vec::new();
+    for config in [named, noname] {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        siem_ports.push(listener.local_addr()?.port());
+        let app = siem_tls::router(state.clone());
+        tokio::spawn(async move { siem_tls::serve(listener, config, app).await });
+    }
+    scenarios.extend([
+        Scenario { name: "aws-network", dir: root.join("scenarios/aws-network"), mounts: Vec::new(), env: Vec::new() },
+        Scenario {
+            name: "gcp-network",
+            dir: root.join("scenarios/gcp-network"),
+            mounts: vec![keys.clone()],
+            env: vec![("HARNESS_KEYS".into(), keys.display().to_string())],
+        },
+        Scenario {
+            name: "siem",
+            dir: root.join("scenarios/siem"),
+            mounts: vec![siem_dir.clone()],
+            env: vec![
+                ("HARNESS_SIEM".into(), siem_dir.display().to_string()),
+                ("HARNESS_SIEM_PORT".into(), siem_ports[0].to_string()),
+                ("HARNESS_SIEM_NONAME_PORT".into(), siem_ports[1].to_string()),
+            ],
+        },
+    ]);
     scenarios.retain(|s| args.scenario.as_deref().is_none_or(|only| only == s.name));
     let mut _live_scan = None;
     if args.live {
@@ -440,6 +474,9 @@ fn port_run(bin: &Path, scenario: &Scenario, config: &Path, base: &str, phase: &
     let mut command = Command::new(bin);
     // Nothing of this machine's own Google or AWS login reaches the port.
     for var in ["GOOGLE_APPLICATION_CREDENTIALS", "CLOUDSDK_CONFIG", "ARTHUR_ENGINE_GCP_VERTEX_ALLOW_ADC", "ARTHUR_ENGINE_AWS_BEDROCK_ALLOW_DEFAULT_CREDENTIALS"] {
+        command.env_remove(var);
+    }
+    for var in ["ARTHUR_ENGINE_GCP_NETWORK_ALLOW_ADC", "ARTHUR_ENGINE_AWS_NETWORK_ALLOW_DEFAULT_CREDENTIALS"] {
         command.env_remove(var);
     }
     let output = command

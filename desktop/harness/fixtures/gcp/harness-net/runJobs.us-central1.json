@@ -1,0 +1,21 @@
+{
+ "pages": [
+  {
+   "jobs": [
+    {
+     "name": "projects/harness-net/locations/us-central1/jobs/nightly"
+    }
+   ]
+  },
+  {
+   "jobs": [
+    {
+     "name": "projects/harness-net/locations/us-central1/jobs/nightly-embed"
+    },
+    {
+     "name": "projects/harness-net/locations/us-central1/jobs/nightly-embed-backfill"
+    }
+   ]
+  }
+ ]
+}

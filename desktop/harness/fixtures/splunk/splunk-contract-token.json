@@ -1,0 +1,46 @@
+{
+ "create": {
+  "status": 201,
+  "body": {
+   "sid": "contract_1"
+  }
+ },
+ "statuses": [
+  {
+   "status": 200,
+   "body": {
+    "entry": [
+     {
+      "name": "contract_1",
+      "content": {
+       "dispatchState": "DONE",
+       "isDone": true,
+       "isFailed": false,
+       "isFinalized": false,
+       "resultCount": 1,
+       "sid": "contract_1"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "results": [
+  {
+   "fields": [
+    "external_id",
+    "last_seen",
+    "user",
+    "count"
+   ],
+   "results": [
+    {
+     "external_id": "x",
+     "last_seen": "2025-11-30T00:00:00Z",
+     "user": "u",
+     "count": "3"
+    }
+   ]
+  }
+ ]
+}

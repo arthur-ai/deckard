@@ -1,0 +1,13 @@
+{
+ "create": {
+  "status": 400,
+  "body": {
+   "messages": [
+    {
+     "type": "FATAL",
+     "text": "Unknown search command 'stat'."
+    }
+   ]
+  }
+ }
+}

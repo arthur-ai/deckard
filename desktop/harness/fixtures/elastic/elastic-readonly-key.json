@@ -1,0 +1,14 @@
+{
+ "queries": {
+  "FROM logs-*": {
+   "status": 403,
+   "body": {
+    "error": {
+     "type": "security_exception",
+     "reason": "action [indices:data/read/esql] is unauthorized"
+    },
+    "status": 403
+   }
+  }
+ }
+}

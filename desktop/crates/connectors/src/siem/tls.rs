@@ -342,7 +342,7 @@ fn split_host_port(authority: &str) -> (String, u16) {
 fn python_ssl_error(e: &TlsError, host: &str) -> String {
     let verify = |reason: &str| {
         format!(
-            "SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: {reason} (_ssl.c:1032)')"
+            "SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: {reason} (_ssl.c:1035)')"
         )
     };
     match e {
