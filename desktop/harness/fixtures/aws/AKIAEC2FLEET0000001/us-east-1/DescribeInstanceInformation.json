@@ -1,0 +1,67 @@
+{
+ "pages": [
+  {
+   "InstanceInformationList": [
+    {
+     "InstanceId": "i-0a000000000000001",
+     "PingStatus": "Online",
+     "ResourceType": "EC2Instance"
+    },
+    {
+     "InstanceId": "i-0a000000000000002",
+     "PingStatus": "Online",
+     "ResourceType": "EC2Instance"
+    },
+    {
+     "InstanceId": "i-0a000000000000005",
+     "PingStatus": "Online",
+     "ResourceType": "EC2Instance"
+    },
+    {
+     "InstanceId": "i-0a000000000000006",
+     "PingStatus": "Online",
+     "ResourceType": "EC2Instance"
+    }
+   ]
+  },
+  {
+   "InstanceInformationList": [
+    {
+     "InstanceId": "i-0a000000000000007",
+     "PingStatus": "Online",
+     "ResourceType": "EC2Instance"
+    },
+    {
+     "InstanceId": "i-0a000000000000008",
+     "PingStatus": "Online",
+     "ResourceType": "EC2Instance"
+    },
+    {
+     "InstanceId": "i-0a000000000000009",
+     "PingStatus": "Online",
+     "ResourceType": "EC2Instance"
+    },
+    {
+     "InstanceId": "i-0a000000000000010",
+     "PingStatus": "Online",
+     "ResourceType": "EC2Instance"
+    },
+    {
+     "InstanceId": "i-0a000000000000011",
+     "PingStatus": "Online",
+     "ResourceType": "EC2Instance"
+    },
+    {
+     "InstanceId": "i-0a000000000000012",
+     "PingStatus": "Online",
+     "ResourceType": "EC2Instance"
+    },
+    {
+     "InstanceId": "i-0a000000000000013",
+     "PingStatus": "Online",
+     "ResourceType": "EC2Instance"
+    }
+   ]
+  }
+ ]
+}

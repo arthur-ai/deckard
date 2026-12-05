@@ -15,6 +15,8 @@ pub struct Response {
     pub status: u16,
     pub reason: String,
     pub body: String,
+    /// The `Retry-After` header, where the answer carries one.
+    pub retry_after: Option<String>,
 }
 
 pub struct Http {
@@ -49,9 +51,10 @@ impl Http {
     fn read(response: Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Result<Response, String> {
         let mut response = response.map_err(|e| e.to_string())?;
         let status = response.status();
+        let retry_after = response.headers().get("retry-after").and_then(|v| v.to_str().ok()).map(String::from);
         let mut body = String::new();
         response.body_mut().as_reader().read_to_string(&mut body).map_err(|e| e.to_string())?;
-        Ok(Response { status: status.as_u16(), reason: status.canonical_reason().unwrap_or_default().to_string(), body })
+        Ok(Response { status: status.as_u16(), reason: status.canonical_reason().unwrap_or_default().to_string(), body, retry_after })
     }
 
     pub fn get(&self, url: &str, headers: &[(&str, &str)]) -> Result<Response, String> {

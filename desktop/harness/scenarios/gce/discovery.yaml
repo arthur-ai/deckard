@@ -1,0 +1,76 @@
+# The Compute Engine scenario: gcp_compute_engine sources against the fake Google
+# (../../fixtures/gcp/harness-fleet-*, harness-org-* and resourcemanager/, written by
+# ../../fixtures/make_fleet_fixtures.py), run by both the engine image and
+# deckard-headless, with the service account keys the harness makes for each run (see
+# ../gcp/discovery.yaml).
+version: 1
+schedule:
+  interval: 6h
+  max_concurrent_scans: 1
+sources:
+  # Two named projects, one listing paged across two zones with an unreachable zone:
+  # VMs decoded, guest attributes off on the VM, OS Config off on the project with
+  # nothing written, stopped, nothing written with OS Config on, excluded by label, a
+  # refused read, and a VM reporting before the lookback.
+  - name: gce-fleet
+    vendor: gcp_compute_engine
+    fields:
+      - {key: project_ids, value: "harness-fleet-a, harness-fleet-b"}
+      - {key: exclude_labels, value: "env=sandbox, team=nobody"}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/scanner.json"}}
+    configs:
+      - name: guest-attributes
+        query: ""
+        query_language: none
+        lookback_window_seconds: 94608000
+  # An organization: projects under it and under a folder (paged), one being deleted,
+  # one refusing the listing (a denied scope), one without the Compute Engine API.
+  - name: gce-org
+    vendor: gcp_compute_engine
+    fields:
+      - {key: organization_id, value: "123456789012"}
+      - {key: include_labels, value: "env=prod"}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/scanner.json"}}
+    configs:
+      - name: guest-attributes
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # A key Google refuses: authentication_failed.
+  - name: gce-badkey
+    vendor: gcp_compute_engine
+    fields:
+      - {key: project_ids, value: harness-fleet-a}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/revoked.json"}}
+    configs:
+      - name: guest-attributes
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # A named project that refuses: the scan fails as permission_denied.
+  - name: gce-denied
+    vendor: gcp_compute_engine
+    fields:
+      - {key: project_ids, value: harness-org-denied}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/scanner.json"}}
+    configs:
+      - name: guest-attributes
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # Settings refused before any call.
+  - name: gce-bad-settings
+    vendor: gcp_compute_engine
+    fields:
+      - {key: project_ids, value: "harness-fleet-a, My Project"}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/scanner.json"}}
+    configs:
+      - name: guest-attributes
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+destination:
+  type: webhook
+  url: "${DECKARD_WEBHOOK_URL}"
+  allow_insecure_http: true
+emit_scan_outcomes: true

@@ -128,6 +128,9 @@ pub async fn handle(state: State, method: Method, host: String, path_and_query: 
         let project = request["resourceNames"][0].as_str().unwrap_or_default().trim_start_matches("projects/").to_string();
         return answer(&state, &format!("{project}/entries.json"), &token, "nextPageToken");
     }
+    if (host == "compute.googleapis.com" || host == "cloudresourcemanager.googleapis.com") && method == Method::GET {
+        return compute(&state, &host, path, &query, identity.as_deref());
+    }
     // Anything else (the metadata server, a credential's region lookup): not Google here.
     {
         let mut recorded = state.recorded.lock().unwrap();
@@ -135,6 +138,41 @@ pub async fn handle(state: State, method: Method, host: String, path_and_query: 
         recorded.other.entry(phase).or_default().push(format!("{method} {host}{path}"));
     }
     (StatusCode::NOT_FOUND, "not served by the fake Google").into_response()
+}
+
+/// Compute Engine and Resource Manager, for gcp_compute_engine. Fixtures, under
+/// `fixtures/gcp/`: `<project>/compute.aggregatedInstances.json` (paged),
+/// `<project>/compute.project.json`, `<project>/compute.guestAttributes.<zone>.<vm>.json`,
+/// and `resourcemanager/<parent, '/' as '-'>.<projects|folders>.json` (paged). Each call
+/// is logged with its query, sorted, page token apart.
+fn compute(state: &State, host: &str, path: &str, query: &HashMap<String, String>, identity: Option<&str>) -> Response {
+    let token = query.get("pageToken").cloned().unwrap_or_default();
+    let mut params: Vec<String> =
+        query.iter().filter(|(k, _)| *k != "pageToken").map(|(k, v)| format!("{k}={v}")).collect();
+    params.sort();
+    record(
+        state,
+        format!("gcp {} GET {host}{path} {} pageToken={token}", identity.unwrap_or("-"), params.join("&")),
+    );
+    if identity.is_none() {
+        return unauthenticated();
+    }
+    let segments: Vec<&str> = path.trim_start_matches('/').split('/').collect();
+    let file = match (host, segments.as_slice()) {
+        ("cloudresourcemanager.googleapis.com", ["v3", kind @ ("projects" | "folders")]) => {
+            let parent = query.get("parent").cloned().unwrap_or_default().replace('/', "-");
+            format!("resourcemanager/{parent}.{kind}.json")
+        }
+        ("compute.googleapis.com", ["compute", "v1", "projects", project, "aggregated", "instances"]) => {
+            format!("{project}/compute.aggregatedInstances.json")
+        }
+        ("compute.googleapis.com", ["compute", "v1", "projects", project]) => format!("{project}/compute.project.json"),
+        ("compute.googleapis.com", ["compute", "v1", "projects", project, "zones", zone, "instances", vm, "getGuestAttributes"]) => {
+            format!("{project}/compute.guestAttributes.{zone}.{vm}.json")
+        }
+        _ => return miss(state, format!("{host}{path}: not a call the fake Google serves")),
+    };
+    answer(state, &file, &token, "nextPageToken")
 }
 
 fn unauthenticated() -> Response {

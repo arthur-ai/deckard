@@ -1,0 +1,41 @@
+{
+ "pages": [
+  {
+   "TypeName": "Custom:ArthurAIDiscovery",
+   "InstanceId": "i-0a000000000000005",
+   "SchemaVersion": "1.0",
+   "CaptureTime": "2026-11-30T10:05:00Z",
+   "Entries": [
+    {
+     "Key": "inventory",
+     "Part": "1",
+     "Parts": "2",
+     "Sha256": "d6c0220277e4ea38e3c76eec4910d39cfc395ace972118903c97cbb5c3cddca7",
+     "Value": "arthur1.H4sIAAAAAAAA/52R0W7DIAxF/8XPFJJITSV+ZdoDIV5iBXAEpO007d+nrluySenSjieD7HuO8NMbDBRa0JCsCSCALrUZxwQCjhhBQ3moD1W1r4sCBDi2oAEE4DlHAxp4AAEjRp8u7+9iNc9yyIYCxj9T1dFEFaegWrYD"
+    }
+   ]
+  },
+  {
+   "TypeName": "Custom:ArthurAIDiscovery",
+   "InstanceId": "i-0a000000000000005",
+   "SchemaVersion": "1.0",
+   "CaptureTime": "2026-11-30T10:05:00Z",
+   "Entries": [
+    {
+     "Key": "inventory",
+     "Part": "2",
+     "Parts": "2",
+     "Sha256": "d6c0220277e4ea38e3c76eec4910d39cfc395ace972118903c97cbb5c3cddca7",
+     "Value": "RpnYDo+S0mvK6Ns75TN55Cnr+kby7P0d3/U2SmLVOLaD6pgT6lJWsliAX7crqzcxYEq7z85d+QN9g0jedPhfWupNta91uXG2LV7IzRKqZ4/KUZjOTcSTkkvZULhazT7LLu+betjDOLKopGNr3Ar/939sjKzCnz8ANGlZ4BIDAAA="
+    },
+    {
+     "Key": "status",
+     "Part": "1",
+     "Parts": "1",
+     "Sha256": "1aafc00688cde3e05cebc9ebce61ba332fe3534870f679cea78ca46cbcb68b63",
+     "Value": "ok last=2026-11-30T10:00:00Z rows=22 next=timer failed=1 osquery=absent"
+    }
+   ]
+  }
+ ]
+}

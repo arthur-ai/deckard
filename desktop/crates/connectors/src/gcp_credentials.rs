@@ -226,9 +226,14 @@ impl Credentials {
     /// `credentials.refresh(request)`. A refusal is a `RefreshError` carrying 401 when
     /// it is not retryable (`mark_refused_credential`).
     pub fn token(&self, http: &Http) -> Result<Token, ScanError> {
+        self.token_with_scopes(http, &[CLOUD_PLATFORM_SCOPE])
+    }
+
+    /// `token`, for a credential made with `scopes` rather than cloud-platform.
+    pub fn token_with_scopes(&self, http: &Http, scopes: &[&str]) -> Result<Token, ScanError> {
         match self {
             Credentials::ServiceAccount(sa) => {
-                let assertion = sa.assertion().map_err(|e| ScanError::other("RefreshError", e))?;
+                let assertion = sa.assertion(&scopes.join(" ")).map_err(|e| ScanError::other("RefreshError", e))?;
                 let body = form(&[("grant_type", JWT_GRANT), ("assertion", &assertion)]);
                 token_request(http, &sa.token_uri, &body).map(|t| Token { access_token: t, quota_project: None })
             }
@@ -245,7 +250,7 @@ impl Credentials {
             Credentials::Metadata => {
                 let url = format!(
                     "{METADATA_HOST}/computeMetadata/v1/instance/service-accounts/default/token?scopes={}",
-                    google_http::encode(CLOUD_PLATFORM_SCOPE)
+                    google_http::encode(&scopes.join(","))
                 );
                 let response = http
                     .get(&url, &[("Metadata-Flavor", "Google")])
@@ -265,7 +270,7 @@ impl Credentials {
 
 impl ServiceAccount {
     /// The signed JWT google-auth exchanges for a token.
-    fn assertion(&self) -> Result<String, String> {
+    fn assertion(&self, scope: &str) -> Result<String, String> {
         let now = chrono::Utc::now().timestamp();
         let mut header = json!({"typ": "JWT", "alg": "RS256"});
         if let Some(kid) = &self.private_key_id {
@@ -276,7 +281,7 @@ impl ServiceAccount {
             "exp": now + 3600,
             "iss": self.client_email,
             "aud": self.token_uri,
-            "scope": CLOUD_PLATFORM_SCOPE,
+            "scope": scope,
         });
         let signing_input = format!(
             "{}.{}",

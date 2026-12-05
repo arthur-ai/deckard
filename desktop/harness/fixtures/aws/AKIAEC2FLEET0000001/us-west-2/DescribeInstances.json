@@ -1,0 +1,29 @@
+{
+ "pages": [
+  {
+   "reservationSet": [
+    {
+     "reservationId": "r-011111111",
+     "ownerId": "111111111111",
+     "instancesSet": [
+      {
+       "instanceId": "i-0b000000000000001",
+       "imageId": "ami-00000000000000000",
+       "instanceState": {
+        "code": 16,
+        "name": "running"
+       },
+       "instanceType": "t3.small",
+       "tagSet": [
+        {
+         "key": "Name",
+         "value": "west-unmanaged"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

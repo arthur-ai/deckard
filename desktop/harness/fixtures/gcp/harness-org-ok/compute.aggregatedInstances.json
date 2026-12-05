@@ -1,0 +1,63 @@
+{
+ "pages": [
+  {
+   "kind": "compute#instanceAggregatedList",
+   "items": {
+    "zones/us-east1-b": {
+     "instances": [
+      {
+       "kind": "compute#instance",
+       "id": "3001",
+       "name": "vm-org-1",
+       "status": "RUNNING",
+       "zone": "https://www.googleapis.com/compute/v1/projects/harness-org-ok/zones/us-east1-b",
+       "machineType": "https://www.googleapis.com/compute/v1/projects/harness-org-ok/zones/us-east1-b/machineTypes/e2-small",
+       "metadata": {
+        "kind": "compute#metadata",
+        "fingerprint": "AAAAAAAAAAA=",
+        "items": [
+         {
+          "key": "enable-guest-attributes",
+          "value": "TRUE"
+         },
+         {
+          "key": "startup-script",
+          "value": "#!/bin/sh\necho never read\n"
+         }
+        ]
+       },
+       "labels": {
+        "env": "prod"
+       }
+      },
+      {
+       "kind": "compute#instance",
+       "id": "3002",
+       "name": "vm-org-2",
+       "status": "RUNNING",
+       "zone": "https://www.googleapis.com/compute/v1/projects/harness-org-ok/zones/us-east1-b",
+       "machineType": "https://www.googleapis.com/compute/v1/projects/harness-org-ok/zones/us-east1-b/machineTypes/e2-small",
+       "metadata": {
+        "kind": "compute#metadata",
+        "fingerprint": "AAAAAAAAAAA=",
+        "items": [
+         {
+          "key": "enable-guest-attributes",
+          "value": "TRUE"
+         },
+         {
+          "key": "startup-script",
+          "value": "#!/bin/sh\necho never read\n"
+         }
+        ]
+       },
+       "labels": {
+        "env": "dev"
+       }
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

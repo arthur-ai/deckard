@@ -1,0 +1,26 @@
+{
+ "pages": [
+  {
+   "TypeName": "Custom:ArthurAIDiscovery",
+   "InstanceId": "i-0c000000000000001",
+   "SchemaVersion": "1.0",
+   "CaptureTime": "2026-11-30T10:05:00Z",
+   "Entries": [
+    {
+     "Key": "inventory",
+     "Part": "1",
+     "Parts": "1",
+     "Sha256": "fbf1b2515f84df681ec95b9e7b42ee0013fa59698f62c14d85a3945b513f80f6",
+     "Value": "arthur1.H4sIAAAAAAAA/6VW0Y6bMBD8FeRnsCF3l+R46n9UVbWYvWDFeC3bcKmq/nuVEEi4kBBanjCsZ8az3rW//2Z7ZUqWMy/BsJip4ztY61nMWnQsZ9lmvVmt3tZpymKmSbKcsZjhIThgOaM9i5lFV/vj9z/xJJ4kE0AZdA9RRQtOuMaIkuQeHfck90uZ/C8fsC6fFB9UjdSEfH0H2TqSPbKoqEYBWkkUXJMELXwFDoXU0JQoWnRekfFixTP+cuLrJFzG52UuB+r1Pi2zoOIJ7Ox1LPI0vha5AGZG4ofSOOlkhzjomHZpCFrMclrBY45xyAyDsXVP8A1MqBxZJRNQZ2cSSVdER3dW71eZb7wTWhXCUIk/ayobjV48wplR0/pjHB7CULg9FL+n5zbJZ487LIGHgKZL7iRY8jDln+T23oLEOAroamVAR3F8z0CyaI5LphIPg8iUv/NsWqKxdbLTVICecPEL2L/ux+vd3rQiEGkvQJXoEllBEDM79YnpM8pUDbtBmoVG76AJlULXweRtyrcpT+No4p+GgD4MEs+hg1Jfweptnaczz7zGoZ/3OneVdFyRKDTJvdgRecwzvuKXLtiPOiUVOIPeJ6fIJFvoylK287qzmWdeRYnFcKQ1zpMbEb6MC/3cMfu4Hhrqcv16F9/vA9kxB798/brzLjRgrVYSwqlwb+YtLgatTHMoHH4KfnktlOnMvlcDs7P+ryhv+cdpnpnyfG5bVQ8Uo2Z08bsLmYKMmaGAx0RHNdYFuihUGHmLMioJfWQoRAZqvNMUNX6ExMLVDYa/8Lkj5GrS3FWB3HBYbDfb7W0qs9WGpzzlWX7+P4P4icqVPaShkEBSotTgsExOITcM9zB//AWZVzpsjQoAAA=="
+    },
+    {
+     "Key": "status",
+     "Part": "1",
+     "Parts": "1",
+     "Sha256": "90777ea5d79d4727f93eb7a71ee720e3db8975c3af8f7c430e692664f56114c6",
+     "Value": "ok last=2026-11-30T10:00:00Z rows=22 next=timer"
+    }
+   ]
+  }
+ ]
+}

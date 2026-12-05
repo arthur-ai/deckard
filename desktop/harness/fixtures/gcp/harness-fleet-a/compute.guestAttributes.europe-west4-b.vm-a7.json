@@ -1,0 +1,19 @@
+{
+ "error": {
+  "status": 400,
+  "body": {
+   "error": {
+    "code": 400,
+    "message": "Invalid value for field 'queryPath'.",
+    "errors": [
+     {
+      "message": "Invalid value for field 'queryPath'.",
+      "domain": "global",
+      "reason": "badRequest"
+     }
+    ],
+    "status": "INVALID_ARGUMENT"
+   }
+  }
+ }
+}

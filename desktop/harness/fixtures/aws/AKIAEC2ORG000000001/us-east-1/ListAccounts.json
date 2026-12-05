@@ -1,0 +1,48 @@
+{
+ "pages": [
+  {
+   "Accounts": [
+    {
+     "Id": "222222222222",
+     "Arn": "arn:aws:organizations::111111111111:account/o-harness/222222222222",
+     "Name": "member-a",
+     "Email": "member-a@example.com",
+     "Status": "ACTIVE",
+     "JoinedMethod": "CREATED",
+     "JoinedTimestamp": 1700000000
+    },
+    {
+     "Id": "333333333333",
+     "Arn": "arn:aws:organizations::111111111111:account/o-harness/333333333333",
+     "Name": "member-b",
+     "Email": "member-b@example.com",
+     "Status": "ACTIVE",
+     "JoinedMethod": "INVITED",
+     "JoinedTimestamp": 1700000000
+    }
+   ]
+  },
+  {
+   "Accounts": [
+    {
+     "Id": "444444444444",
+     "Arn": "arn:aws:organizations::111111111111:account/o-harness/444444444444",
+     "Name": "member-c",
+     "Email": "member-c@example.com",
+     "Status": "SUSPENDED",
+     "JoinedMethod": "CREATED",
+     "JoinedTimestamp": 1700000000
+    },
+    {
+     "Id": "555555555555",
+     "Arn": "arn:aws:organizations::111111111111:account/o-harness/555555555555",
+     "Name": "member-d",
+     "Email": "member-d@example.com",
+     "Status": "ACTIVE",
+     "JoinedMethod": "CREATED",
+     "JoinedTimestamp": 1700000000
+    }
+   ]
+  }
+ ]
+}

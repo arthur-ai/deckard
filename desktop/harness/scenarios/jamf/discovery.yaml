@@ -1,0 +1,80 @@
+# The Jamf scenario: jamf_pro sources against the fake Jamf Pro (../../fixtures/jamf/,
+# written by ../../fixtures/make_fleet_fixtures.py), run by both the engine image and
+# deckard-headless. The engine reaches https://<tenant>.jamfcloud.com through the
+# harness's TLS-intercepting proxy; deckard-headless through its test endpoint.
+version: 1
+schedule:
+  interval: 6h
+  max_concurrent_scans: 1
+sources:
+  # No lookback: the whole roster by id, 105 Macs over two pages. Macs decoded, never
+  # reported, no cache, two disagreeing attributes, oversize, one dated by Jamf's
+  # report date, one Jamf calls Windows.
+  - name: jamf-all
+    vendor: jamf_pro
+    fields:
+      - {key: base_url, value: "https://fleet.jamfcloud.com/"}
+      - {key: client_id, value: harness-client}
+      - {key: client_secret, value: harness-secret}
+    configs:
+      - name: extension-attribute
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # A lookback: keyset by report date, which leaves out a Mac that last reported in
+  # 2001; scoped to a group, a kiosk group excluded.
+  - name: jamf-window
+    vendor: jamf_pro
+    fields:
+      - {key: base_url, value: "https://fleet.jamfcloud.com"}
+      - {key: include_groups, value: "Engineering Macs"}
+      - {key: exclude_groups, value: "Kiosks"}
+      - {key: client_id, value: harness-client}
+      - {key: client_secret, value: harness-secret}
+    configs:
+      - name: extension-attribute
+        query: ""
+        query_language: none
+        lookback_window_seconds: 315360000
+  # The API client's role cannot read groups: permission_denied.
+  - name: jamf-denied
+    vendor: jamf_pro
+    fields:
+      - {key: base_url, value: "https://denied.jamfcloud.com"}
+      - {key: include_groups, value: "Engineering Macs"}
+      - {key: client_id, value: harness-client}
+      - {key: client_secret, value: harness-secret}
+    configs:
+      - name: extension-attribute
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # A secret Jamf refuses: authentication_failed.
+  - name: jamf-badkey
+    vendor: jamf_pro
+    fields:
+      - {key: base_url, value: "https://fleet.jamfcloud.com"}
+      - {key: client_id, value: harness-client}
+      - {key: client_secret, value: not-the-secret}
+    configs:
+      - name: extension-attribute
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # Plain HTTP refused before any call.
+  - name: jamf-http
+    vendor: jamf_pro
+    fields:
+      - {key: base_url, value: "http://fleet.jamfcloud.com"}
+      - {key: client_id, value: harness-client}
+      - {key: client_secret, value: harness-secret}
+    configs:
+      - name: extension-attribute
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+destination:
+  type: webhook
+  url: "${DECKARD_WEBHOOK_URL}"
+  allow_insecure_http: true
+emit_scan_outcomes: true

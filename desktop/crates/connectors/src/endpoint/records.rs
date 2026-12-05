@@ -9,35 +9,71 @@
 //! NOT PRODUCED: the engine's `CorroboratingRecord`s, one per catalog identifier a
 //! finding matched. The standalone sink drops them unsent, so no event carries them.
 
+use std::collections::BTreeSet;
+
 use chrono::{DateTime, Utc};
 use deckard_classify::{Finding, Matcher, Occurrence, Row};
 use deckard_core::{coverage::UnreadableDevice, py, time::from_unix_seconds};
 use serde_json::{Map, Value, json};
 
+use super::envelope::{FRAME_PREFIX, Framed, NO_CACHE, OVERSIZE_PREFIX, read};
+
 /// `MAX_OCCURRENCES`.
 pub const MAX_OCCURRENCES: usize = 100;
 
-/// One machine, as `ManagedDevice` describes it: only what a folder can say.
-#[derive(Debug, Clone)]
+/// One machine, as `ManagedDevice` describes it.
+#[derive(Debug, Clone, Default)]
 pub struct Device {
     pub device_key: String,
+    /// When the MDM last received inventory from this device, as it wrote it.
+    pub last_reported: Option<String>,
     pub name: Option<String>,
+    /// The MDM's department or building: `host_group`.
+    pub group: Option<String>,
     pub os_version: Option<String>,
     /// darwin, linux or windows.
     pub platform: Option<String>,
-    /// `RunsOn` value: `endpoint` for the machine in front of someone.
+    pub assigned_user: Option<String>,
+    /// The MDM groups (or a VM's `key=value` tags and labels) by their own ids.
+    pub group_ids: BTreeSet<String>,
+    /// Custom attributes by display name, in the order the carrier gave them.
+    pub attributes: Vec<(String, Option<String>)>,
+    /// `RunsOn` value: `endpoint` for the machine in front of someone, `aws`, `gcp`.
     pub runs_on: &'static str,
+    /// Where in the carrier the device lives (`<project>/<zone>`), when its id alone
+    /// does not say.
+    pub address_scope: Option<String>,
 }
 
 impl Device {
+    pub fn attribute(&self, name: &str) -> Option<&str> {
+        self.attributes.iter().find(|(k, _)| k == name).and_then(|(_, v)| v.as_deref())
+    }
+
     /// This device as the run lists it when its payload could not be read.
     pub fn unreadable(&self, reason: &str) -> UnreadableDevice {
         UnreadableDevice {
             device_key: self.device_key.clone(),
             name: self.name.clone(),
-            location: None,
+            location: self.address_scope.clone(),
             reason: reason.to_string(),
-            last_reported: None,
+            last_reported: self.last_reported.clone(),
+        }
+    }
+}
+
+/// The record type a machine's inventory feeds: an MDM's endpoint, or a cloud's VM.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SourceType {
+    Endpoint,
+    Cloud,
+}
+
+impl SourceType {
+    fn literal(self) -> &'static str {
+        match self {
+            SourceType::Endpoint => "ENDPOINT",
+            SourceType::Cloud => "CLOUD",
         }
     }
 }
@@ -48,6 +84,9 @@ pub mod reason {
     pub const MALFORMED: &str = "malformed";
     pub const NO_DEVICE_ID: &str = "no-device-id";
     pub const NO_SCAN_TIME: &str = "no-scan-time";
+    pub const NO_CACHE: &str = "no-cache";
+    pub const OVERSIZE: &str = "oversize";
+    pub const CONFLICTING_ATTRIBUTES: &str = "conflicting-attributes";
     /// `vm_inventory.NOT_REPORTED_IN_WINDOW`.
     pub const NOT_REPORTED_IN_WINDOW: &str = "not-reported-in-window";
 }
@@ -184,11 +223,18 @@ fn identity(field: &str, value: &str) -> Result<(), ValidationError> {
 }
 
 /// `_source_for`: what this source saw, as an `EndpointAgentCreationSource` dumps.
-fn source_for(finding: &Finding, device: &Device, vendor: &str, external_id: &str) -> Result<Value, ValidationError> {
+fn source_for(
+    finding: &Finding,
+    device: &Device,
+    vendor: &str,
+    external_id: &str,
+    source_type: SourceType,
+) -> Result<Value, ValidationError> {
     identity("instance", &device.device_key)?;
     identity("resource_id", &finding.primary_id)?;
     let mut address = Map::new();
     address.insert("instance".into(), json!(device.device_key));
+    put(&mut address, "scope", device.address_scope.as_deref());
     address.insert("resource_kind".into(), json!(finding.primary_kind));
     address.insert("resource_id".into(), json!(finding.primary_id));
 
@@ -199,7 +245,9 @@ fn source_for(finding: &Finding, device: &Device, vendor: &str, external_id: &st
     observations.insert("occurrences".into(), Value::Array(occurrences));
     put(&mut observations, "version", finding.version.as_deref());
     put(&mut observations, "host_name", device.name.as_deref());
+    put(&mut observations, "host_group", device.group.as_deref());
     put(&mut observations, "os_version", device.os_version.as_deref());
+    put(&mut observations, "assigned_user", device.assigned_user.as_deref());
     observations.insert("permissions".into(), json!(finding.permissions));
     observations.insert("service_names".into(), json!([]));
     put(&mut observations, "classification", Some(finding.classification.as_str()).filter(|c| !c.is_empty()));
@@ -208,7 +256,7 @@ fn source_for(finding: &Finding, device: &Device, vendor: &str, external_id: &st
         "vendor": vendor,
         "address": address,
         "observations": observations,
-        "type": "ENDPOINT",
+        "type": source_type.literal(),
     }))
 }
 
@@ -220,6 +268,83 @@ pub fn records_from_rows(
     matcher: &Matcher,
     vendor: &str,
     ignored: &[String],
+) -> Result<DeviceRead, ValidationError> {
+    records_from_rows_as(device, rows, matcher, vendor, ignored, SourceType::Endpoint)
+}
+
+/// `_inventory_value`: the attribute carrying the payload and its value, or why no
+/// single value can be trusted.
+fn inventory_value(device: &Device) -> Result<(Option<&str>, Option<String>), String> {
+    let mut candidates: Vec<(&str, String)> = Vec::new();
+    let mut stale_cache = false;
+    for (name, raw) in &device.attributes {
+        let text = py::strip(raw.as_deref().unwrap_or_default());
+        if text.starts_with(FRAME_PREFIX) || text.starts_with(OVERSIZE_PREFIX) {
+            candidates.push((name, text.to_string()));
+        } else if text == NO_CACHE {
+            stale_cache = true;
+        }
+    }
+    let distinct: BTreeSet<&str> = candidates.iter().map(|(_, t)| t.as_str()).collect();
+    if distinct.len() > 1 {
+        let mut names: Vec<&str> = candidates.iter().map(|(n, _)| *n).collect();
+        names.sort();
+        return Err(format!(
+            "{} attributes disagree about this device's payload ({}); nothing on the wire says which is current",
+            distinct.len(),
+            names.join(", ")
+        ));
+    }
+    if let Some((name, text)) = candidates.into_iter().next() {
+        return Ok((Some(name), Some(text)));
+    }
+    Ok((None, stale_cache.then(|| NO_CACHE.to_string())))
+}
+
+/// `records_for`: one device's records from whichever attribute carries its payload.
+pub fn records_for(
+    device: &Device,
+    matcher: &Matcher,
+    vendor: &str,
+    source_type: SourceType,
+) -> Result<DeviceRead, ValidationError> {
+    let (carrier, value) = match inventory_value(device) {
+        Ok(found) => found,
+        Err(conflict) => {
+            log::warn!("{}: no usable payload ({conflict})", device.device_key);
+            return Ok(DeviceRead { unreadable: Some(reason::CONFLICTING_ATTRIBUTES), ..Default::default() });
+        }
+    };
+    let (rows, ignored) = match read(value.as_deref()) {
+        Framed::Ok { rows, ignored } => (rows, ignored),
+        other => {
+            log::warn!(
+                "{}: no usable payload from {} ({}{})",
+                device.device_key,
+                carrier.map_or("any attribute".to_string(), |c| format!("attribute {}", py::repr(c))),
+                other.outcome(),
+                other.detail().map(|d| format!(": {d}")).unwrap_or_default()
+            );
+            return Ok(DeviceRead { unreadable: Some(other.outcome()), ..Default::default() });
+        }
+    };
+    records_from_rows_as(device, &rows, matcher, vendor, &ignored, source_type)
+}
+
+/// `_last_seen`'s fallback: the MDM's report date, as `datetime.fromisoformat` reads it.
+fn reported_at(raw: &str) -> Option<DateTime<Utc>> {
+    let raw = raw.replace('Z', "+00:00");
+    DateTime::parse_from_rfc3339(&raw).ok().map(|t| t.with_timezone(&Utc))
+}
+
+/// `records_from_rows` with the record type the vendor's source class says.
+pub fn records_from_rows_as(
+    device: &Device,
+    rows: &[Row],
+    matcher: &Matcher,
+    vendor: &str,
+    ignored: &[String],
+    source_type: SourceType,
 ) -> Result<DeviceRead, ValidationError> {
     if !ignored.is_empty() {
         log::warn!(
@@ -252,9 +377,12 @@ pub fn records_from_rows(
         );
     }
 
-    // `_last_seen`: the scan's own timestamp. A folder has no MDM report date to fall
-    // back on.
-    let Some(last_seen) = result.scanned_at().and_then(from_unix_seconds) else {
+    // `_last_seen`: the scan's own timestamp, else the MDM's report date.
+    let last_seen = result
+        .scanned_at()
+        .and_then(from_unix_seconds)
+        .or_else(|| device.last_reported.as_deref().filter(|r| !r.is_empty()).and_then(reported_at));
+    let Some(last_seen) = last_seen else {
         log::warn!(
             "{}: payload carries no scan timestamp and the MDM reported no date; skipped, because last_seen \
              is required and inventing one would date the record to the poll",
@@ -272,7 +400,7 @@ pub fn records_from_rows(
         record.insert("last_seen".into(), json!(deckard_core::time::pydantic_datetime(last_seen.fixed_offset())));
         record.insert("runs_on".into(), json!(device.runs_on));
         put(&mut record, "platform", device.platform.as_deref());
-        record.insert("creation_source".into(), source_for(finding, device, vendor, &external_id)?);
+        record.insert("creation_source".into(), source_for(finding, device, vendor, &external_id, source_type)?);
         records.push(Value::Object(record));
     }
     Ok(DeviceRead { records, unreadable: None, last_seen: Some(last_seen) })

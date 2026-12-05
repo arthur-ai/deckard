@@ -10,7 +10,15 @@ pub mod endpoint {
     //! What every endpoint source shares: the payload, and turning it into records.
     pub mod envelope;
     pub mod records;
+    pub mod scope;
 }
+pub mod cloud {
+    //! What every cloud whose VMs carry the collector's payload shares.
+    pub mod vm_inventory;
+}
+pub mod ec2;
+pub mod jamf;
+pub mod gce;
 pub mod local;
 pub mod cloudwatch_logs;
 pub mod network;
@@ -35,6 +43,9 @@ pub fn sensitive_fields(vendor: &str) -> Option<&'static [&'static str]> {
         gcp_logging::VENDOR => Some(gcp_logging::SENSITIVE_FIELDS),
         splunk::VENDOR => Some(splunk::SENSITIVE_FIELDS),
         elastic_security::VENDOR => Some(elastic_security::SENSITIVE_FIELDS),
+        ec2::VENDOR => Some(ec2::SENSITIVE_FIELDS),
+        jamf::VENDOR => Some(jamf::SENSITIVE_FIELDS),
+        gce::VENDOR => Some(gce::SENSITIVE_FIELDS),
         _ => None,
     }
 }
@@ -57,6 +68,9 @@ pub fn run_scan_until(scan: &Scan, sink: &mut dyn Sink, emit_scan_outcomes: bool
         gcp_logging::VENDOR => gcp_logging::run_scan(scan, sink, emit_scan_outcomes, should_stop),
         splunk::VENDOR => splunk::run_scan(scan, sink, emit_scan_outcomes, should_stop),
         elastic_security::VENDOR => elastic_security::run_scan(scan, sink, emit_scan_outcomes, should_stop),
+        ec2::VENDOR => ec2::run_scan(scan, sink, emit_scan_outcomes, should_stop),
+        jamf::VENDOR => jamf::run_scan(scan, sink, emit_scan_outcomes, should_stop),
+        gce::VENDOR => gce::run_scan(scan, sink, emit_scan_outcomes, should_stop),
         other => {
             let publisher = deckard_core::scan::start(scan, sink);
             let error = ScanError::Configuration(format!("No discovery connector is registered for vendor '{other}'"));

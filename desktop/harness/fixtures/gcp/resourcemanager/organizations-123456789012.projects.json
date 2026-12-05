@@ -1,0 +1,20 @@
+{
+ "pages": [
+  {
+   "projects": [
+    {
+     "name": "projects/300000000001",
+     "projectId": "harness-org-ok",
+     "state": "ACTIVE",
+     "parent": "organizations/123456789012"
+    },
+    {
+     "name": "projects/300000000002",
+     "projectId": "harness-org-gone",
+     "state": "DELETE_REQUESTED",
+     "parent": "organizations/123456789012"
+    }
+   ]
+  }
+ ]
+}

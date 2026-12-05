@@ -38,6 +38,7 @@ mod fake_aws;
 mod fake_elastic;
 mod fake_google;
 mod fake_splunk;
+mod fake_jamf;
 mod normalize;
 mod proxy;
 mod serve;
@@ -121,6 +122,9 @@ async fn dispatch(
     body: Bytes,
 ) -> Response {
     let path_and_query = uri.path_and_query().map(|p| p.as_str().to_string()).unwrap_or_default();
+    if let Some((host, path)) = fake_jamf::jamf_request(&path_and_query, &headers) {
+        return fake_jamf::handle(state, method, host, path, headers, body).await;
+    }
     match fake_google::google_request(&path_and_query, &headers) {
         Some((host, path)) => fake_google::handle(state, method, host, path, headers, body).await,
         None => fake_aws::handle(axum::extract::State(state), method, uri, headers, body).await,
@@ -191,6 +195,14 @@ async fn main() -> Result<()> {
                 ("ARTHUR_ENGINE_GCP_VERTEX_ALLOW_ADC".into(), "true".into()),
             ],
         },
+        Scenario { name: "ec2", dir: root.join("scenarios/ec2"), mounts: vec![], env: vec![] },
+        Scenario {
+            name: "gce",
+            dir: root.join("scenarios/gce"),
+            mounts: vec![keys.clone()],
+            env: vec![("HARNESS_KEYS".into(), keys.display().to_string())],
+        },
+        Scenario { name: "jamf", dir: root.join("scenarios/jamf"), mounts: vec![], env: vec![] },
     ];
     // The network and SIEM scenarios: CloudWatch Logs and STS through the fake AWS,
     // Cloud Logging and Cloud Run through the fake Google, and Splunk and Elasticsearch

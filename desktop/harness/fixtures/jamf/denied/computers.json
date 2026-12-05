@@ -1,0 +1,52 @@
+{
+ "computers": [
+  {
+   "id": "1",
+   "udid": "00000000-0000-4000-8000-000000000001",
+   "general": {
+    "name": "mac-dana",
+    "managementId": "a0000000-0000-4000-8000-000000000001",
+    "reportDate": "2026-11-30T10:00:00.123Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS01",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": "dana",
+    "department": "Engineering",
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [
+    {
+     "definitionId": "7",
+     "name": "Arthur AI Discovery",
+     "values": [
+      "arthur1.H4sIAAAAAAAA/7WTwY7TMBCGXwXNObLTtNvVVghp1UVcFnGoOCFUTexpY2p7LNuhXdC+O2rZNhHbknLgFsfj7/utGX/5CRvjNcwgKfRQgNl/YwgJCvhOEWYwup3eVtXNtCyhAMsKZgAF0C5HhBnwBgoIFF3a/38uzvIU+4zGU7yWinUiny+QMYQO7ERmTWmTOYhqXI5HY/fDTraT9q7qXGIiOo28D8EahdmwT3LexsRR/GYe9RfEIbL6H2Y5Z5/J5yQ/ovq0eNkZzlNH2nZ5NO1O3lLc9b0csmzY0f6AnJO1GOXhgDwWDpg0kuNuPIzgQF5Z3Io1Ztri08ncST8niklq9CgfTR0xPslHbL1q7teHu56hiGBNysNxVsbSMcyL52HvOQEvxnlV9u+mRYOR9BWuM4UDNh/cUfaKXpXVVIzEzYWuWlNLz5qWjnVrKcnrrbTLp87WStNq3ZhvG+s8hz/XvcEu/9rp3qS/WbQhcMzyA/Pakpw3kR3JB1pha7N8v8vk0+FFDNnlSJTL/rSqA6p3rYx1Kt6itcs22vQOnr/+ArR1YCnhBAAA"
+     ]
+    }
+   ],
+   "groupMemberships": [
+    {
+     "groupId": "1",
+     "groupName": "x",
+     "smartGroup": true
+    },
+    {
+     "groupId": "3",
+     "groupName": "x",
+     "smartGroup": true
+    }
+   ]
+  }
+ ]
+}

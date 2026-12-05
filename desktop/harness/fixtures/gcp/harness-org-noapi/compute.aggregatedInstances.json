@@ -1,0 +1,19 @@
+{
+ "error": {
+  "status": 403,
+  "body": {
+   "error": {
+    "code": 403,
+    "message": "Compute Engine API has not been used in project 300000000004 before or it is disabled.",
+    "errors": [
+     {
+      "message": "Compute Engine API has not been used in project 300000000004 before or it is disabled.",
+      "domain": "global",
+      "reason": "accessNotConfigured"
+     }
+    ],
+    "status": "PERMISSION_DENIED"
+   }
+  }
+ }
+}

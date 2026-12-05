@@ -1,0 +1,24 @@
+{
+ "pages": [
+  {
+   "kind": "compute#project",
+   "name": "p",
+   "commonInstanceMetadata": {
+    "items": [
+     {
+      "key": "enable-guest-attributes",
+      "value": "TRUE"
+     },
+     {
+      "key": "enable-osconfig",
+      "value": "FALSE"
+     },
+     {
+      "key": "ssh-keys",
+      "value": "never read"
+     }
+    ]
+   }
+  }
+ ]
+}

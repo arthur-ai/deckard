@@ -1,0 +1,3190 @@
+{
+ "computers": [
+  {
+   "id": "1",
+   "udid": "00000000-0000-4000-8000-000000000001",
+   "general": {
+    "name": "mac-dana",
+    "managementId": "a0000000-0000-4000-8000-000000000001",
+    "reportDate": "2026-11-30T10:00:00.123Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS01",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": "dana",
+    "department": "Engineering",
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [
+    {
+     "definitionId": "7",
+     "name": "Arthur AI Discovery",
+     "values": [
+      "arthur1.H4sIAAAAAAAA/7WTwY7TMBCGXwXNObLTtNvVVghp1UVcFnGoOCFUTexpY2p7LNuhXdC+O2rZNhHbknLgFsfj7/utGX/5CRvjNcwgKfRQgNl/YwgJCvhOEWYwup3eVtXNtCyhAMsKZgAF0C5HhBnwBgoIFF3a/38uzvIU+4zGU7yWinUiny+QMYQO7ERmTWmTOYhqXI5HY/fDTraT9q7qXGIiOo28D8EahdmwT3LexsRR/GYe9RfEIbL6H2Y5Z5/J5yQ/ovq0eNkZzlNH2nZ5NO1O3lLc9b0csmzY0f6AnJO1GOXhgDwWDpg0kuNuPIzgQF5Z3Io1Ztri08ncST8niklq9CgfTR0xPslHbL1q7teHu56hiGBNysNxVsbSMcyL52HvOQEvxnlV9u+mRYOR9BWuM4UDNh/cUfaKXpXVVIzEzYWuWlNLz5qWjnVrKcnrrbTLp87WStNq3ZhvG+s8hz/XvcEu/9rp3qS/WbQhcMzyA/Pakpw3kR3JB1pha7N8v8vk0+FFDNnlSJTL/rSqA6p3rYx1Kt6itcs22vQOnr/+ArR1YCnhBAAA"
+     ]
+    }
+   ],
+   "groupMemberships": [
+    {
+     "groupId": "1",
+     "groupName": "x",
+     "smartGroup": true
+    },
+    {
+     "groupId": "3",
+     "groupName": "x",
+     "smartGroup": true
+    }
+   ]
+  },
+  {
+   "id": "2",
+   "udid": "00000000-0000-4000-8000-000000000002",
+   "general": {
+    "name": "mac-never",
+    "managementId": "a0000000-0000-4000-8000-000000000002",
+    "reportDate": "2026-11-29T08:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS02",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [
+    {
+     "definitionId": "7",
+     "name": "Arthur AI Discovery",
+     "values": []
+    }
+   ],
+   "groupMemberships": [
+    {
+     "groupId": "1",
+     "groupName": "x",
+     "smartGroup": true
+    }
+   ]
+  },
+  {
+   "id": "3",
+   "udid": "00000000-0000-4000-8000-000000000003",
+   "general": {
+    "name": "mac-no-cache",
+    "managementId": "a0000000-0000-4000-8000-000000000003",
+    "reportDate": "2026-11-29T09:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS03",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [
+    {
+     "definitionId": "7",
+     "name": "Arthur AI Discovery",
+     "values": [
+      "no-cache"
+     ]
+    }
+   ],
+   "groupMemberships": [
+    {
+     "groupId": "1",
+     "groupName": "x",
+     "smartGroup": true
+    }
+   ]
+  },
+  {
+   "id": "4",
+   "udid": "00000000-0000-4000-8000-000000000004",
+   "general": {
+    "name": "mac-two-eas",
+    "managementId": "a0000000-0000-4000-8000-000000000004",
+    "reportDate": "2026-11-29T10:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS04",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [
+    {
+     "definitionId": "7",
+     "name": "Arthur AI Discovery",
+     "values": [
+      "arthur1.H4sIAAAAAAAA/7WTwY7TMBCGXwXNObLTtNvVVghp1UVcFnGoOCFUTexpY2p7LNuhXdC+O2rZNhHbknLgFsfj7/utGX/5CRvjNcwgKfRQgNl/YwgJCvhOEWYwup3eVtXNtCyhAMsKZgAF0C5HhBnwBgoIFF3a/38uzvIU+4zGU7yWinUiny+QMYQO7ERmTWmTOYhqXI5HY/fDTraT9q7qXGIiOo28D8EahdmwT3LexsRR/GYe9RfEIbL6H2Y5Z5/J5yQ/ovq0eNkZzlNH2nZ5NO1O3lLc9b0csmzY0f6AnJO1GOXhgDwWDpg0kuNuPIzgQF5Z3Io1Ztri08ncST8niklq9CgfTR0xPslHbL1q7teHu56hiGBNysNxVsbSMcyL52HvOQEvxnlV9u+mRYOR9BWuM4UDNh/cUfaKXpXVVIzEzYWuWlNLz5qWjnVrKcnrrbTLp87WStNq3ZhvG+s8hz/XvcEu/9rp3qS/WbQhcMzyA/Pakpw3kR3JB1pha7N8v8vk0+FFDNnlSJTL/rSqA6p3rYx1Kt6itcs22vQOnr/+ArR1YCnhBAAA"
+     ]
+    },
+    {
+     "definitionId": "8",
+     "name": "Arthur AI Discovery (old)",
+     "values": [
+      "arthur1.H4sIAAAAAAAA/7WTTWsbMRCG/0qZ86JZf7QQUwrBKb2k9GB6KsXMSmOvYkkjJG3ttOS/F7vxZmmSbnrIbQbNvM87zOjbL9jZYGABFCNUYI+hFq+KGM67IlFNZ/VsMvM/3Xw/7y6mUMEPTrCAiZqrGipwomEBeBmjs5qKlZBx2aUsSf3R5ENJBAuACiInn4/hXdWDYxL9GmRcSigcSsbPpL+s7l/G/TSJ9w9+DB96bq0uhlyJBVvxfGzAJTtHCU8NeC4cIRliL+HMIqskctCO9mpLhfd025MfoF8zp4yGAuG1bRKlW7ymLuj2cnua9QkVFZ3NZdzOxjo+m7nnXB05veCzdh6V/T9p1VJi8wLWE4UjtBD9GfZIfVpP36mJevvMVp1tMIjhtRfTOc74ciofSr/ZRhvebFt7s3M+SPw7Hxx2/c9NDy79zaqLUVLBTyJbx7hsk3jGK95Q5wp+PBQO+fQjxug4UfV6eK36JDUYq1CTq/fk3LpLLn+Au++/AUC96W83BAAA"
+     ]
+    }
+   ],
+   "groupMemberships": [
+    {
+     "groupId": "1",
+     "groupName": "x",
+     "smartGroup": true
+    }
+   ]
+  },
+  {
+   "id": "5",
+   "udid": "00000000-0000-4000-8000-000000000005",
+   "general": {
+    "name": "mac-oversize",
+    "managementId": "a0000000-0000-4000-8000-000000000005",
+    "reportDate": "2026-11-29T11:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS05",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [
+    {
+     "definitionId": "7",
+     "name": "Arthur AI Discovery",
+     "values": [
+      "ERROR:oversize:300000"
+     ]
+    }
+   ],
+   "groupMemberships": [
+    {
+     "groupId": "1",
+     "groupName": "x",
+     "smartGroup": true
+    }
+   ]
+  },
+  {
+   "id": "6",
+   "udid": "00000000-0000-4000-8000-000000000006",
+   "general": {
+    "name": "mac-undated",
+    "managementId": "a0000000-0000-4000-8000-000000000006",
+    "reportDate": "2026-11-28T07:30:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS06",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": "lee",
+    "department": "Design",
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [
+    {
+     "definitionId": "7",
+     "name": "Arthur AI Discovery",
+     "values": [
+      "arthur1.H4sIAAAAAAAA/7WTTWsbMRCG/0qZ86JZf7QQUwrBKb2k9GB6KsXMSmOvYkkjJG3ttOS/F7vxZmmSbnrIbQbNvM87zOjbL9jZYGABFCNUYI+hFq+KGM67IlFNZ/VsMvM/3Xw/7y6mUMEPTrCAiZqrGipwomEBeBmjs5qKlZBx2aUsSf3R5ENJBAuACiInn4/hXdWDYxL9GmRcSigcSsbPpL+s7l/G/TSJ9w9+DB96bq0uhlyJBVvxfGzAJTtHCU8NeC4cIRliL+HMIqskctCO9mpLhfd025MfoF8zp4yGAuG1bRKlW7ymLuj2cnua9QkVFZ3NZdzOxjo+m7nnXB05veCzdh6V/T9p1VJi8wLWE4UjtBD9GfZIfVpP36mJevvMVp1tMIjhtRfTOc74ciofSr/ZRhvebFt7s3M+SPw7Hxx2/c9NDy79zaqLUVLBTyJbx7hsk3jGK95Q5wp+PBQO+fQjxug4UfV6eK36JDUYq1CTq/fk3LpLLn+Au++/AUC96W83BAAA"
+     ]
+    }
+   ],
+   "groupMemberships": [
+    {
+     "groupId": "1",
+     "groupName": "x",
+     "smartGroup": true
+    }
+   ]
+  },
+  {
+   "id": "7",
+   "udid": "00000000-0000-4000-8000-000000000007",
+   "general": {
+    "name": "kiosk-01",
+    "managementId": "a0000000-0000-4000-8000-000000000007",
+    "reportDate": "2026-11-29T12:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS07",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [
+    {
+     "definitionId": "7",
+     "name": "Arthur AI Discovery",
+     "values": [
+      "arthur1.H4sIAAAAAAAA/7WTwY7TMBCGXwXNObLTtNvVVghp1UVcFnGoOCFUTexpY2p7LNuhXdC+O2rZNhHbknLgFsfj7/utGX/5CRvjNcwgKfRQgNl/YwgJCvhOEWYwup3eVtXNtCyhAMsKZgAF0C5HhBnwBgoIFF3a/38uzvIU+4zGU7yWinUiny+QMYQO7ERmTWmTOYhqXI5HY/fDTraT9q7qXGIiOo28D8EahdmwT3LexsRR/GYe9RfEIbL6H2Y5Z5/J5yQ/ovq0eNkZzlNH2nZ5NO1O3lLc9b0csmzY0f6AnJO1GOXhgDwWDpg0kuNuPIzgQF5Z3Io1Ztri08ncST8niklq9CgfTR0xPslHbL1q7teHu56hiGBNysNxVsbSMcyL52HvOQEvxnlV9u+mRYOR9BWuM4UDNh/cUfaKXpXVVIzEzYWuWlNLz5qWjnVrKcnrrbTLp87WStNq3ZhvG+s8hz/XvcEu/9rp3qS/WbQhcMzyA/Pakpw3kR3JB1pha7N8v8vk0+FFDNnlSJTL/rSqA6p3rYx1Kt6itcs22vQOnr/+ArR1YCnhBAAA"
+     ]
+    }
+   ],
+   "groupMemberships": [
+    {
+     "groupId": "1",
+     "groupName": "x",
+     "smartGroup": true
+    },
+    {
+     "groupId": "2",
+     "groupName": "x",
+     "smartGroup": true
+    }
+   ]
+  },
+  {
+   "id": "8",
+   "udid": "00000000-0000-4000-8000-000000000008",
+   "general": {
+    "name": "win-in-jamf",
+    "managementId": "a0000000-0000-4000-8000-000000000008",
+    "reportDate": "2026-11-29T13:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS08",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "Windows",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [
+    {
+     "definitionId": "7",
+     "name": "Arthur AI Discovery",
+     "values": [
+      "arthur1.H4sIAAAAAAAA/6VW0Y6bMBD8FeRnsCF3l+R46n9UVbWYvWDFeC3bcKmq/nuVEEi4kBBanjCsZ8az3rW//2Z7ZUqWMy/BsJip4ztY61nMWnQsZ9lmvVmt3tZpymKmSbKcsZjhIThgOaM9i5lFV/vj9z/xJJ4kE0AZdA9RRQtOuMaIkuQeHfck90uZ/C8fsC6fFB9UjdSEfH0H2TqSPbKoqEYBWkkUXJMELXwFDoXU0JQoWnRekfFixTP+cuLrJFzG52UuB+r1Pi2zoOIJ7Ox1LPI0vha5AGZG4ofSOOlkhzjomHZpCFrMclrBY45xyAyDsXVP8A1MqBxZJRNQZ2cSSVdER3dW71eZb7wTWhXCUIk/ayobjV48wplR0/pjHB7CULg9FL+n5zbJZ487LIGHgKZL7iRY8jDln+T23oLEOAroamVAR3F8z0CyaI5LphIPg8iUv/NsWqKxdbLTVICecPEL2L/ux+vd3rQiEGkvQJXoEllBEDM79YnpM8pUDbtBmoVG76AJlULXweRtyrcpT+No4p+GgD4MEs+hg1Jfweptnaczz7zGoZ/3OneVdFyRKDTJvdgRecwzvuKXLtiPOiUVOIPeJ6fIJFvoylK287qzmWdeRYnFcKQ1zpMbEb6MC/3cMfu4Hhrqcv16F9/vA9kxB798/brzLjRgrVYSwqlwb+YtLgatTHMoHH4KfnktlOnMvlcDs7P+ryhv+cdpnpnyfG5bVQ8Uo2Z08bsLmYKMmaGAx0RHNdYFuihUGHmLMioJfWQoRAZqvNMUNX6ExMLVDYa/8Lkj5GrS3FWB3HBYbDfb7W0qs9WGpzzlWX7+P4P4icqVPaShkEBSotTgsExOITcM9zB//AWZVzpsjQoAAA=="
+     ]
+    }
+   ],
+   "groupMemberships": [
+    {
+     "groupId": "1",
+     "groupName": "x",
+     "smartGroup": true
+    }
+   ]
+  },
+  {
+   "id": "9",
+   "udid": "00000000-0000-4000-8000-000000000009",
+   "general": {
+    "name": "mac-long-gone",
+    "managementId": "a0000000-0000-4000-8000-000000000009",
+    "reportDate": "2001-01-01T00:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS09",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [
+    {
+     "definitionId": "7",
+     "name": "Arthur AI Discovery",
+     "values": [
+      "arthur1.H4sIAAAAAAAA/7WTwY7TMBCGXwXNObLTtNvVVghp1UVcFnGoOCFUTexpY2p7LNuhXdC+O2rZNhHbknLgFsfj7/utGX/5CRvjNcwgKfRQgNl/YwgJCvhOEWYwup3eVtXNtCyhAMsKZgAF0C5HhBnwBgoIFF3a/38uzvIU+4zGU7yWinUiny+QMYQO7ERmTWmTOYhqXI5HY/fDTraT9q7qXGIiOo28D8EahdmwT3LexsRR/GYe9RfEIbL6H2Y5Z5/J5yQ/ovq0eNkZzlNH2nZ5NO1O3lLc9b0csmzY0f6AnJO1GOXhgDwWDpg0kuNuPIzgQF5Z3Io1Ztri08ncST8niklq9CgfTR0xPslHbL1q7teHu56hiGBNysNxVsbSMcyL52HvOQEvxnlV9u+mRYOR9BWuM4UDNh/cUfaKXpXVVIzEzYWuWlNLz5qWjnVrKcnrrbTLp87WStNq3ZhvG+s8hz/XvcEu/9rp3qS/WbQhcMzyA/Pakpw3kR3JB1pha7N8v8vk0+FFDNnlSJTL/rSqA6p3rYx1Kt6itcs22vQOnr/+ArR1YCnhBAAA"
+     ]
+    }
+   ],
+   "groupMemberships": [
+    {
+     "groupId": "1",
+     "groupName": "x",
+     "smartGroup": true
+    }
+   ]
+  },
+  {
+   "id": "10",
+   "udid": "00000000-0000-4000-8000-000000000010",
+   "general": {
+    "name": "mac-010",
+    "managementId": "a0000000-0000-4000-8000-000000000010",
+    "reportDate": "2026-11-11T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS10",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "11",
+   "udid": "00000000-0000-4000-8000-000000000011",
+   "general": {
+    "name": "mac-011",
+    "managementId": "a0000000-0000-4000-8000-000000000011",
+    "reportDate": "2026-11-12T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS11",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "12",
+   "udid": "00000000-0000-4000-8000-000000000012",
+   "general": {
+    "name": "mac-012",
+    "managementId": "a0000000-0000-4000-8000-000000000012",
+    "reportDate": "2026-11-13T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS12",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "13",
+   "udid": "00000000-0000-4000-8000-000000000013",
+   "general": {
+    "name": "mac-013",
+    "managementId": "a0000000-0000-4000-8000-000000000013",
+    "reportDate": "2026-11-14T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS13",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "14",
+   "udid": "00000000-0000-4000-8000-000000000014",
+   "general": {
+    "name": "mac-014",
+    "managementId": "a0000000-0000-4000-8000-000000000014",
+    "reportDate": "2026-11-15T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS14",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "15",
+   "udid": "00000000-0000-4000-8000-000000000015",
+   "general": {
+    "name": "mac-015",
+    "managementId": "a0000000-0000-4000-8000-000000000015",
+    "reportDate": "2026-11-16T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS15",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "16",
+   "udid": "00000000-0000-4000-8000-000000000016",
+   "general": {
+    "name": "mac-016",
+    "managementId": "a0000000-0000-4000-8000-000000000016",
+    "reportDate": "2026-11-17T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS16",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "17",
+   "udid": "00000000-0000-4000-8000-000000000017",
+   "general": {
+    "name": "mac-017",
+    "managementId": "a0000000-0000-4000-8000-000000000017",
+    "reportDate": "2026-11-18T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS17",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "18",
+   "udid": "00000000-0000-4000-8000-000000000018",
+   "general": {
+    "name": "mac-018",
+    "managementId": "a0000000-0000-4000-8000-000000000018",
+    "reportDate": "2026-11-19T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS18",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "19",
+   "udid": "00000000-0000-4000-8000-000000000019",
+   "general": {
+    "name": "mac-019",
+    "managementId": "a0000000-0000-4000-8000-000000000019",
+    "reportDate": "2026-11-20T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS19",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "20",
+   "udid": "00000000-0000-4000-8000-000000000020",
+   "general": {
+    "name": "mac-020",
+    "managementId": "a0000000-0000-4000-8000-000000000020",
+    "reportDate": "2026-11-21T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS20",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "21",
+   "udid": "00000000-0000-4000-8000-000000000021",
+   "general": {
+    "name": "mac-021",
+    "managementId": "a0000000-0000-4000-8000-000000000021",
+    "reportDate": "2026-11-22T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS21",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "22",
+   "udid": "00000000-0000-4000-8000-000000000022",
+   "general": {
+    "name": "mac-022",
+    "managementId": "a0000000-0000-4000-8000-000000000022",
+    "reportDate": "2026-11-23T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS22",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "23",
+   "udid": "00000000-0000-4000-8000-000000000023",
+   "general": {
+    "name": "mac-023",
+    "managementId": "a0000000-0000-4000-8000-000000000023",
+    "reportDate": "2026-11-24T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS23",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "24",
+   "udid": "00000000-0000-4000-8000-000000000024",
+   "general": {
+    "name": "mac-024",
+    "managementId": "a0000000-0000-4000-8000-000000000024",
+    "reportDate": "2026-11-25T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS24",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "25",
+   "udid": "00000000-0000-4000-8000-000000000025",
+   "general": {
+    "name": "mac-025",
+    "managementId": "a0000000-0000-4000-8000-000000000025",
+    "reportDate": "2026-11-26T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS25",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "26",
+   "udid": "00000000-0000-4000-8000-000000000026",
+   "general": {
+    "name": "mac-026",
+    "managementId": "a0000000-0000-4000-8000-000000000026",
+    "reportDate": "2026-11-27T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS26",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "27",
+   "udid": "00000000-0000-4000-8000-000000000027",
+   "general": {
+    "name": "mac-027",
+    "managementId": "a0000000-0000-4000-8000-000000000027",
+    "reportDate": "2026-11-01T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS27",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "28",
+   "udid": "00000000-0000-4000-8000-000000000028",
+   "general": {
+    "name": "mac-028",
+    "managementId": "a0000000-0000-4000-8000-000000000028",
+    "reportDate": "2026-11-02T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS28",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "29",
+   "udid": "00000000-0000-4000-8000-000000000029",
+   "general": {
+    "name": "mac-029",
+    "managementId": "a0000000-0000-4000-8000-000000000029",
+    "reportDate": "2026-11-03T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS29",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "30",
+   "udid": "00000000-0000-4000-8000-000000000030",
+   "general": {
+    "name": "mac-030",
+    "managementId": "a0000000-0000-4000-8000-000000000030",
+    "reportDate": "2026-11-04T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS30",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "31",
+   "udid": "00000000-0000-4000-8000-000000000031",
+   "general": {
+    "name": "mac-031",
+    "managementId": "a0000000-0000-4000-8000-000000000031",
+    "reportDate": "2026-11-05T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS31",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "32",
+   "udid": "00000000-0000-4000-8000-000000000032",
+   "general": {
+    "name": "mac-032",
+    "managementId": "a0000000-0000-4000-8000-000000000032",
+    "reportDate": "2026-11-06T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS32",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "33",
+   "udid": "00000000-0000-4000-8000-000000000033",
+   "general": {
+    "name": "mac-033",
+    "managementId": "a0000000-0000-4000-8000-000000000033",
+    "reportDate": "2026-11-07T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS33",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "34",
+   "udid": "00000000-0000-4000-8000-000000000034",
+   "general": {
+    "name": "mac-034",
+    "managementId": "a0000000-0000-4000-8000-000000000034",
+    "reportDate": "2026-11-08T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS34",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "35",
+   "udid": "00000000-0000-4000-8000-000000000035",
+   "general": {
+    "name": "mac-035",
+    "managementId": "a0000000-0000-4000-8000-000000000035",
+    "reportDate": "2026-11-09T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS35",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "36",
+   "udid": "00000000-0000-4000-8000-000000000036",
+   "general": {
+    "name": "mac-036",
+    "managementId": "a0000000-0000-4000-8000-000000000036",
+    "reportDate": "2026-11-10T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS36",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "37",
+   "udid": "00000000-0000-4000-8000-000000000037",
+   "general": {
+    "name": "mac-037",
+    "managementId": "a0000000-0000-4000-8000-000000000037",
+    "reportDate": "2026-11-11T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS37",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "38",
+   "udid": "00000000-0000-4000-8000-000000000038",
+   "general": {
+    "name": "mac-038",
+    "managementId": "a0000000-0000-4000-8000-000000000038",
+    "reportDate": "2026-11-12T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS38",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "39",
+   "udid": "00000000-0000-4000-8000-000000000039",
+   "general": {
+    "name": "mac-039",
+    "managementId": "a0000000-0000-4000-8000-000000000039",
+    "reportDate": "2026-11-13T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS39",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "40",
+   "udid": "00000000-0000-4000-8000-000000000040",
+   "general": {
+    "name": "mac-040",
+    "managementId": "a0000000-0000-4000-8000-000000000040",
+    "reportDate": "2026-11-14T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS40",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "41",
+   "udid": "00000000-0000-4000-8000-000000000041",
+   "general": {
+    "name": "mac-041",
+    "managementId": "a0000000-0000-4000-8000-000000000041",
+    "reportDate": "2026-11-15T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS41",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "42",
+   "udid": "00000000-0000-4000-8000-000000000042",
+   "general": {
+    "name": "mac-042",
+    "managementId": "a0000000-0000-4000-8000-000000000042",
+    "reportDate": "2026-11-16T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS42",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "43",
+   "udid": "00000000-0000-4000-8000-000000000043",
+   "general": {
+    "name": "mac-043",
+    "managementId": "a0000000-0000-4000-8000-000000000043",
+    "reportDate": "2026-11-17T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS43",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "44",
+   "udid": "00000000-0000-4000-8000-000000000044",
+   "general": {
+    "name": "mac-044",
+    "managementId": "a0000000-0000-4000-8000-000000000044",
+    "reportDate": "2026-11-18T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS44",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "45",
+   "udid": "00000000-0000-4000-8000-000000000045",
+   "general": {
+    "name": "mac-045",
+    "managementId": "a0000000-0000-4000-8000-000000000045",
+    "reportDate": "2026-11-19T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS45",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "46",
+   "udid": "00000000-0000-4000-8000-000000000046",
+   "general": {
+    "name": "mac-046",
+    "managementId": "a0000000-0000-4000-8000-000000000046",
+    "reportDate": "2026-11-20T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS46",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "47",
+   "udid": "00000000-0000-4000-8000-000000000047",
+   "general": {
+    "name": "mac-047",
+    "managementId": "a0000000-0000-4000-8000-000000000047",
+    "reportDate": "2026-11-21T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS47",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "48",
+   "udid": "00000000-0000-4000-8000-000000000048",
+   "general": {
+    "name": "mac-048",
+    "managementId": "a0000000-0000-4000-8000-000000000048",
+    "reportDate": "2026-11-22T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS48",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "49",
+   "udid": "00000000-0000-4000-8000-000000000049",
+   "general": {
+    "name": "mac-049",
+    "managementId": "a0000000-0000-4000-8000-000000000049",
+    "reportDate": "2026-11-23T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS49",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "50",
+   "udid": "00000000-0000-4000-8000-000000000050",
+   "general": {
+    "name": "mac-050",
+    "managementId": "a0000000-0000-4000-8000-000000000050",
+    "reportDate": "2026-11-24T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS50",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "51",
+   "udid": "00000000-0000-4000-8000-000000000051",
+   "general": {
+    "name": "mac-051",
+    "managementId": "a0000000-0000-4000-8000-000000000051",
+    "reportDate": "2026-11-25T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS51",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "52",
+   "udid": "00000000-0000-4000-8000-000000000052",
+   "general": {
+    "name": "mac-052",
+    "managementId": "a0000000-0000-4000-8000-000000000052",
+    "reportDate": "2026-11-26T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS52",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "53",
+   "udid": "00000000-0000-4000-8000-000000000053",
+   "general": {
+    "name": "mac-053",
+    "managementId": "a0000000-0000-4000-8000-000000000053",
+    "reportDate": "2026-11-27T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS53",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "54",
+   "udid": "00000000-0000-4000-8000-000000000054",
+   "general": {
+    "name": "mac-054",
+    "managementId": "a0000000-0000-4000-8000-000000000054",
+    "reportDate": "2026-11-01T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS54",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "55",
+   "udid": "00000000-0000-4000-8000-000000000055",
+   "general": {
+    "name": "mac-055",
+    "managementId": "a0000000-0000-4000-8000-000000000055",
+    "reportDate": "2026-11-02T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS55",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "56",
+   "udid": "00000000-0000-4000-8000-000000000056",
+   "general": {
+    "name": "mac-056",
+    "managementId": "a0000000-0000-4000-8000-000000000056",
+    "reportDate": "2026-11-03T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS56",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "57",
+   "udid": "00000000-0000-4000-8000-000000000057",
+   "general": {
+    "name": "mac-057",
+    "managementId": "a0000000-0000-4000-8000-000000000057",
+    "reportDate": "2026-11-04T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS57",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "58",
+   "udid": "00000000-0000-4000-8000-000000000058",
+   "general": {
+    "name": "mac-058",
+    "managementId": "a0000000-0000-4000-8000-000000000058",
+    "reportDate": "2026-11-05T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS58",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "59",
+   "udid": "00000000-0000-4000-8000-000000000059",
+   "general": {
+    "name": "mac-059",
+    "managementId": "a0000000-0000-4000-8000-000000000059",
+    "reportDate": "2026-11-06T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS59",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "60",
+   "udid": "00000000-0000-4000-8000-000000000060",
+   "general": {
+    "name": "mac-060",
+    "managementId": "a0000000-0000-4000-8000-000000000060",
+    "reportDate": "2026-11-07T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS60",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "61",
+   "udid": "00000000-0000-4000-8000-000000000061",
+   "general": {
+    "name": "mac-061",
+    "managementId": "a0000000-0000-4000-8000-000000000061",
+    "reportDate": "2026-11-08T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS61",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "62",
+   "udid": "00000000-0000-4000-8000-000000000062",
+   "general": {
+    "name": "mac-062",
+    "managementId": "a0000000-0000-4000-8000-000000000062",
+    "reportDate": "2026-11-09T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS62",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "63",
+   "udid": "00000000-0000-4000-8000-000000000063",
+   "general": {
+    "name": "mac-063",
+    "managementId": "a0000000-0000-4000-8000-000000000063",
+    "reportDate": "2026-11-10T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS63",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "64",
+   "udid": "00000000-0000-4000-8000-000000000064",
+   "general": {
+    "name": "mac-064",
+    "managementId": "a0000000-0000-4000-8000-000000000064",
+    "reportDate": "2026-11-11T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS64",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "65",
+   "udid": "00000000-0000-4000-8000-000000000065",
+   "general": {
+    "name": "mac-065",
+    "managementId": "a0000000-0000-4000-8000-000000000065",
+    "reportDate": "2026-11-12T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS65",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "66",
+   "udid": "00000000-0000-4000-8000-000000000066",
+   "general": {
+    "name": "mac-066",
+    "managementId": "a0000000-0000-4000-8000-000000000066",
+    "reportDate": "2026-11-13T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS66",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "67",
+   "udid": "00000000-0000-4000-8000-000000000067",
+   "general": {
+    "name": "mac-067",
+    "managementId": "a0000000-0000-4000-8000-000000000067",
+    "reportDate": "2026-11-14T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS67",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "68",
+   "udid": "00000000-0000-4000-8000-000000000068",
+   "general": {
+    "name": "mac-068",
+    "managementId": "a0000000-0000-4000-8000-000000000068",
+    "reportDate": "2026-11-15T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS68",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "69",
+   "udid": "00000000-0000-4000-8000-000000000069",
+   "general": {
+    "name": "mac-069",
+    "managementId": "a0000000-0000-4000-8000-000000000069",
+    "reportDate": "2026-11-16T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS69",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "70",
+   "udid": "00000000-0000-4000-8000-000000000070",
+   "general": {
+    "name": "mac-070",
+    "managementId": "a0000000-0000-4000-8000-000000000070",
+    "reportDate": "2026-11-17T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS70",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "71",
+   "udid": "00000000-0000-4000-8000-000000000071",
+   "general": {
+    "name": "mac-071",
+    "managementId": "a0000000-0000-4000-8000-000000000071",
+    "reportDate": "2026-11-18T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS71",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "72",
+   "udid": "00000000-0000-4000-8000-000000000072",
+   "general": {
+    "name": "mac-072",
+    "managementId": "a0000000-0000-4000-8000-000000000072",
+    "reportDate": "2026-11-19T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS72",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "73",
+   "udid": "00000000-0000-4000-8000-000000000073",
+   "general": {
+    "name": "mac-073",
+    "managementId": "a0000000-0000-4000-8000-000000000073",
+    "reportDate": "2026-11-20T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS73",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "74",
+   "udid": "00000000-0000-4000-8000-000000000074",
+   "general": {
+    "name": "mac-074",
+    "managementId": "a0000000-0000-4000-8000-000000000074",
+    "reportDate": "2026-11-21T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS74",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "75",
+   "udid": "00000000-0000-4000-8000-000000000075",
+   "general": {
+    "name": "mac-075",
+    "managementId": "a0000000-0000-4000-8000-000000000075",
+    "reportDate": "2026-11-22T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS75",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "76",
+   "udid": "00000000-0000-4000-8000-000000000076",
+   "general": {
+    "name": "mac-076",
+    "managementId": "a0000000-0000-4000-8000-000000000076",
+    "reportDate": "2026-11-23T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS76",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "77",
+   "udid": "00000000-0000-4000-8000-000000000077",
+   "general": {
+    "name": "mac-077",
+    "managementId": "a0000000-0000-4000-8000-000000000077",
+    "reportDate": "2026-11-24T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS77",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "78",
+   "udid": "00000000-0000-4000-8000-000000000078",
+   "general": {
+    "name": "mac-078",
+    "managementId": "a0000000-0000-4000-8000-000000000078",
+    "reportDate": "2026-11-25T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS78",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "79",
+   "udid": "00000000-0000-4000-8000-000000000079",
+   "general": {
+    "name": "mac-079",
+    "managementId": "a0000000-0000-4000-8000-000000000079",
+    "reportDate": "2026-11-26T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS79",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "80",
+   "udid": "00000000-0000-4000-8000-000000000080",
+   "general": {
+    "name": "mac-080",
+    "managementId": "a0000000-0000-4000-8000-000000000080",
+    "reportDate": "2026-11-27T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS80",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "81",
+   "udid": "00000000-0000-4000-8000-000000000081",
+   "general": {
+    "name": "mac-081",
+    "managementId": "a0000000-0000-4000-8000-000000000081",
+    "reportDate": "2026-11-01T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS81",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "82",
+   "udid": "00000000-0000-4000-8000-000000000082",
+   "general": {
+    "name": "mac-082",
+    "managementId": "a0000000-0000-4000-8000-000000000082",
+    "reportDate": "2026-11-02T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS82",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "83",
+   "udid": "00000000-0000-4000-8000-000000000083",
+   "general": {
+    "name": "mac-083",
+    "managementId": "a0000000-0000-4000-8000-000000000083",
+    "reportDate": "2026-11-03T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS83",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "84",
+   "udid": "00000000-0000-4000-8000-000000000084",
+   "general": {
+    "name": "mac-084",
+    "managementId": "a0000000-0000-4000-8000-000000000084",
+    "reportDate": "2026-11-04T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS84",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "85",
+   "udid": "00000000-0000-4000-8000-000000000085",
+   "general": {
+    "name": "mac-085",
+    "managementId": "a0000000-0000-4000-8000-000000000085",
+    "reportDate": "2026-11-05T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS85",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "86",
+   "udid": "00000000-0000-4000-8000-000000000086",
+   "general": {
+    "name": "mac-086",
+    "managementId": "a0000000-0000-4000-8000-000000000086",
+    "reportDate": "2026-11-06T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS86",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "87",
+   "udid": "00000000-0000-4000-8000-000000000087",
+   "general": {
+    "name": "mac-087",
+    "managementId": "a0000000-0000-4000-8000-000000000087",
+    "reportDate": "2026-11-07T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS87",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "88",
+   "udid": "00000000-0000-4000-8000-000000000088",
+   "general": {
+    "name": "mac-088",
+    "managementId": "a0000000-0000-4000-8000-000000000088",
+    "reportDate": "2026-11-08T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS88",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "89",
+   "udid": "00000000-0000-4000-8000-000000000089",
+   "general": {
+    "name": "mac-089",
+    "managementId": "a0000000-0000-4000-8000-000000000089",
+    "reportDate": "2026-11-09T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS89",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "90",
+   "udid": "00000000-0000-4000-8000-000000000090",
+   "general": {
+    "name": "mac-090",
+    "managementId": "a0000000-0000-4000-8000-000000000090",
+    "reportDate": "2026-11-10T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS90",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "91",
+   "udid": "00000000-0000-4000-8000-000000000091",
+   "general": {
+    "name": "mac-091",
+    "managementId": "a0000000-0000-4000-8000-000000000091",
+    "reportDate": "2026-11-11T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS91",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "92",
+   "udid": "00000000-0000-4000-8000-000000000092",
+   "general": {
+    "name": "mac-092",
+    "managementId": "a0000000-0000-4000-8000-000000000092",
+    "reportDate": "2026-11-12T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS92",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "93",
+   "udid": "00000000-0000-4000-8000-000000000093",
+   "general": {
+    "name": "mac-093",
+    "managementId": "a0000000-0000-4000-8000-000000000093",
+    "reportDate": "2026-11-13T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS93",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "94",
+   "udid": "00000000-0000-4000-8000-000000000094",
+   "general": {
+    "name": "mac-094",
+    "managementId": "a0000000-0000-4000-8000-000000000094",
+    "reportDate": "2026-11-14T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS94",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "95",
+   "udid": "00000000-0000-4000-8000-000000000095",
+   "general": {
+    "name": "mac-095",
+    "managementId": "a0000000-0000-4000-8000-000000000095",
+    "reportDate": "2026-11-15T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS95",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "96",
+   "udid": "00000000-0000-4000-8000-000000000096",
+   "general": {
+    "name": "mac-096",
+    "managementId": "a0000000-0000-4000-8000-000000000096",
+    "reportDate": "2026-11-16T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS96",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "97",
+   "udid": "00000000-0000-4000-8000-000000000097",
+   "general": {
+    "name": "mac-097",
+    "managementId": "a0000000-0000-4000-8000-000000000097",
+    "reportDate": "2026-11-17T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS97",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "98",
+   "udid": "00000000-0000-4000-8000-000000000098",
+   "general": {
+    "name": "mac-098",
+    "managementId": "a0000000-0000-4000-8000-000000000098",
+    "reportDate": "2026-11-18T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS98",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "99",
+   "udid": "00000000-0000-4000-8000-000000000099",
+   "general": {
+    "name": "mac-099",
+    "managementId": "a0000000-0000-4000-8000-000000000099",
+    "reportDate": "2026-11-19T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS99",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "100",
+   "udid": "00000000-0000-4000-8000-000000000100",
+   "general": {
+    "name": "mac-100",
+    "managementId": "a0000000-0000-4000-8000-000000000100",
+    "reportDate": "2026-11-20T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS100",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "101",
+   "udid": "00000000-0000-4000-8000-000000000101",
+   "general": {
+    "name": "mac-101",
+    "managementId": "a0000000-0000-4000-8000-000000000101",
+    "reportDate": "2026-11-21T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS101",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "102",
+   "udid": "00000000-0000-4000-8000-000000000102",
+   "general": {
+    "name": "mac-102",
+    "managementId": "a0000000-0000-4000-8000-000000000102",
+    "reportDate": "2026-11-22T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS102",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "103",
+   "udid": "00000000-0000-4000-8000-000000000103",
+   "general": {
+    "name": "mac-103",
+    "managementId": "a0000000-0000-4000-8000-000000000103",
+    "reportDate": "2026-11-23T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS103",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "104",
+   "udid": "00000000-0000-4000-8000-000000000104",
+   "general": {
+    "name": "mac-104",
+    "managementId": "a0000000-0000-4000-8000-000000000104",
+    "reportDate": "2026-11-24T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS104",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  },
+  {
+   "id": "105",
+   "udid": "00000000-0000-4000-8000-000000000105",
+   "general": {
+    "name": "mac-105",
+    "managementId": "a0000000-0000-4000-8000-000000000105",
+    "reportDate": "2026-11-25T06:00:00Z",
+    "extensionAttributes": []
+   },
+   "hardware": {
+    "model": "MacBook Pro",
+    "serialNumber": "C02HARNESS105",
+    "extensionAttributes": []
+   },
+   "operatingSystem": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "extensionAttributes": []
+   },
+   "userAndLocation": {
+    "username": null,
+    "department": null,
+    "building": null,
+    "extensionAttributes": []
+   },
+   "extensionAttributes": [],
+   "groupMemberships": []
+  }
+ ]
+}

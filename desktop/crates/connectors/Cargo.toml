@@ -32,3 +32,8 @@ aws-sdk-cloudwatchlogs = "1.167.0"
 rustls-native-certs = "0.8"
 webpki-roots = "1"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+flate2 = "1.1.11"
+sha2 = "0.10"
+aws-sdk-ec2 = "1.286.0"
+aws-sdk-ssm = "1.140.0"
+aws-sdk-organizations = "1.142.0"

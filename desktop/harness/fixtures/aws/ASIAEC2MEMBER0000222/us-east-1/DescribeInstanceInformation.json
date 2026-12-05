@@ -1,0 +1,13 @@
+{
+ "pages": [
+  {
+   "InstanceInformationList": [
+    {
+     "InstanceId": "i-0c000000000000001",
+     "PingStatus": "Online",
+     "ResourceType": "EC2Instance"
+    }
+   ]
+  }
+ ]
+}
