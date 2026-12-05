@@ -1,0 +1,260 @@
+{
+ "queries": {
+  "FROM logs-* | STATS last_seen = MAX(@timestamp) BY external_id = host.name | EVAL name = external_id": {
+   "status": 200,
+   "headers": {
+    "Warning": [
+     "299 Elasticsearch-9.5.4-abc \"No limit defined, adding default limit of [1000]\"",
+     "299 Elasticsearch-9.5.4-abc \"Line 1:1: evaluation of [x] failed, treating result as null\""
+    ]
+   },
+   "body": {
+    "took": 12,
+    "is_partial": false,
+    "columns": [
+     {
+      "name": "last_seen",
+      "type": "keyword"
+     },
+     {
+      "name": "external_id",
+      "type": "keyword"
+     },
+     {
+      "name": "name",
+      "type": "keyword"
+     },
+     {
+      "name": "llm_models",
+      "type": "keyword"
+     },
+     {
+      "name": "runs_on",
+      "type": "keyword"
+     },
+     {
+      "name": "platform",
+      "type": "keyword"
+     }
+    ],
+    "values": [
+     [
+      "2025-11-30T10:00:00.000Z",
+      "host-a",
+      "host-a",
+      [
+       "gpt-4o",
+       "o3"
+      ],
+      "aws",
+      "linux"
+     ],
+     [
+      "2025-11-30T11:00:00.000Z",
+      "host-b",
+      "host-b",
+      "claude",
+      null,
+      null
+     ],
+     [
+      1764496800000,
+      "host-c",
+      "host-c",
+      null,
+      "gcp",
+      "windows"
+     ],
+     [
+      1764496800.5,
+      "host-d",
+      "host-d",
+      [],
+      "azure",
+      null
+     ],
+     [
+      null,
+      "host-e",
+      "host-e",
+      null,
+      null,
+      null
+     ],
+     [
+      "2025-11-30T11:00:00Z",
+      42,
+      "numeric id",
+      null,
+      null,
+      null
+     ],
+     [
+      "2025-11-30T11:00:00Z",
+      "host-f",
+      "host-f",
+      [
+       {
+        "name": "gpt-5",
+        "vendor": "openai"
+       }
+      ],
+      null,
+      "Linux"
+     ]
+    ]
+   }
+  },
+  "ROW external_id = \"r\", name = \"row\", last_seen = \"2025-12-01\", tools = \"bash\" | LIMIT 10000": {
+   "status": 200,
+   "body": {
+    "is_partial": true,
+    "columns": [
+     {
+      "name": "external_id",
+      "type": "keyword"
+     },
+     {
+      "name": "name",
+      "type": "keyword"
+     },
+     {
+      "name": "last_seen",
+      "type": "keyword"
+     },
+     {
+      "name": "tools",
+      "type": "keyword"
+     }
+    ],
+    "values": [
+     [
+      "r",
+      "row",
+      "2025-12-01",
+      "bash"
+     ]
+    ]
+   }
+  },
+  "FROM nothing-* | LIMIT 10": {
+   "status": 200,
+   "body": {
+    "columns": [
+     {
+      "name": "<no-fields>",
+      "type": "null"
+     }
+    ],
+    "values": []
+   }
+  },
+  "FROM logs-* | KEEP host.name, user.name": {
+   "status": 200,
+   "body": {
+    "columns": [
+     {
+      "name": "host.name",
+      "type": "keyword"
+     },
+     {
+      "name": "user.name",
+      "type": "keyword"
+     }
+    ],
+    "values": [
+     [
+      "h",
+      "u"
+     ]
+    ]
+   }
+  },
+  "FROM logs-* | WHERE x == 1 | KEEP external_id, name, last_seen": {
+   "status": 200,
+   "body": {
+    "columns": [
+     {
+      "name": "external_id",
+      "type": "keyword"
+     },
+     {
+      "name": "name",
+      "type": "keyword"
+     },
+     {
+      "name": "last_seen",
+      "type": "keyword"
+     }
+    ],
+    "values": null
+   }
+  },
+  "FROM logs-* | STAT x": {
+   "status": 400,
+   "body": {
+    "error": {
+     "root_cause": [],
+     "type": "parsing_exception",
+     "reason": "line 1:16: mismatched input 'STAT' expecting {'eval', 'stats'}"
+    },
+    "status": 400
+   }
+  },
+  "FROM secret-* | LIMIT 1": {
+   "status": 400,
+   "body": {
+    "error": {
+     "type": "verification_exception",
+     "reason": "Found 1 problem\nline 1:6: Unknown index [secret-*]"
+    },
+    "status": 400
+   }
+  },
+  "FROM logs-* | LIMIT 2": {
+   "status": 500,
+   "body": {
+    "error": {
+     "type": "circuit_breaking_exception",
+     "reason": "[parent] Data too large"
+    },
+    "status": 500
+   }
+  },
+  "FROM logs-* | LIMIT 3": {
+   "status": 200,
+   "text": "<html>Kibana</html>"
+  },
+  "FROM logs-* | LIMIT 4": {
+   "status": 200,
+   "body": {
+    "columns": [
+     {
+      "name": "external_id",
+      "type": "keyword"
+     },
+     {
+      "name": "name",
+      "type": "keyword"
+     },
+     {
+      "name": "last_seen",
+      "type": "keyword"
+     }
+    ],
+    "values": [
+     [
+      "a",
+      "b"
+     ]
+    ]
+   }
+  },
+  "FROM logs-* | LIMIT 5": {
+   "status": 400,
+   "body": {
+    "error": "no handler found for uri [/_query] and method [POST]"
+   }
+  }
+ }
+}

@@ -1,0 +1,50 @@
+{
+ "create": {
+  "status": 201,
+  "body": {
+   "sid": "tls_1"
+  }
+ },
+ "statuses": [
+  {
+   "status": 200,
+   "body": {
+    "entry": [
+     {
+      "name": "tls_1",
+      "content": {
+       "dispatchState": "DONE",
+       "isDone": true,
+       "isFailed": false,
+       "isFinalized": false,
+       "resultCount": 1,
+       "sid": "tls_1"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "results": [
+  {
+   "fields": [
+    {
+     "name": "external_id"
+    },
+    {
+     "name": "name"
+    },
+    {
+     "name": "last_seen"
+    }
+   ],
+   "results": [
+    {
+     "external_id": "tls-host",
+     "name": "via tls",
+     "last_seen": "2025-11-30T00:00:00Z"
+    }
+   ]
+  }
+ ]
+}

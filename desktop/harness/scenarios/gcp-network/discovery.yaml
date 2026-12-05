@@ -1,0 +1,65 @@
+# The GCP network scenario (vendor gcp_network): Cloud DNS query logs and serverless VPC
+# flow logs read through the fake Google's Cloud Logging, and Cloud Run job lists, from
+# ../../fixtures/gcp/<project>/. Keys are the ones the harness makes for the gcp scenario.
+version: 1
+schedule:
+  interval: 6h
+  max_concurrent_scans: 1
+sources:
+  # DNS in two pages: a VM calling OpenAI and Anthropic, one in another project with no
+  # instance name, a host that is not a provider, an entry without a time, lookups that
+  # name no VM (Cloud Run's), and two names sharing an address. Flows: job executions
+  # folded into their jobs (the job list has two pages), a service calling through IPv4,
+  # IPv6 and the internal gateway (an extra host), a region whose job list is refused,
+  # and flows that are not to a provider or not from a serverless source.
+  - name: net-prod
+    vendor: gcp_network
+    fields:
+      - {key: project_id, value: harness-net}
+      - {key: extra_inference_hosts, value: "llm.gateway.corp.internal"}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/scanner.json"}}
+    configs:
+      - {name: three-days, query: "", query_language: none, lookback_window_seconds: 259200}
+      - {name: default-lookback, query: "", query_language: none, lookback_window_seconds: 0}
+  # No DNS lookups; the flow log's second page fails with a 500 after retries.
+  - name: net-empty
+    vendor: gcp_network
+    fields:
+      - {key: project_id, value: harness-net-empty}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/scanner.json"}}
+    configs:
+      - {name: day, query: "", query_language: none, lookback_window_seconds: 86400}
+  # Refusals: the log read (403), a revoked key, and settings refused before any call.
+  - name: net-denied
+    vendor: gcp_network
+    fields:
+      - {key: project_id, value: harness-net-denied}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/second.json"}}
+    configs:
+      - {name: day, query: "", query_language: none, lookback_window_seconds: 86400}
+  - name: net-revoked
+    vendor: gcp_network
+    fields:
+      - {key: project_id, value: harness-net}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/revoked.json"}}
+    configs:
+      - {name: day, query: "", query_language: none, lookback_window_seconds: 86400}
+  - name: net-bad-extra
+    vendor: gcp_network
+    fields:
+      - {key: project_id, value: harness-net}
+      - {key: extra_inference_hosts, value: "localhost"}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/scanner.json"}}
+    configs:
+      - {name: day, query: "", query_language: none, lookback_window_seconds: 86400}
+  - name: net-no-key
+    vendor: gcp_network
+    fields:
+      - {key: project_id, value: harness-net}
+    configs:
+      - {name: day, query: "", query_language: none, lookback_window_seconds: 86400}
+destination:
+  type: webhook
+  url: "${DECKARD_WEBHOOK_URL}"
+  allow_insecure_http: true
+emit_scan_outcomes: true

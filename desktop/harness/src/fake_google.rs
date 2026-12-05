@@ -103,6 +103,9 @@ pub async fn handle(state: State, method: Method, host: String, path_and_query: 
         }
         return answer(&state, &format!("{project}/reasoningEngines.{location}.json"), &token, "nextPageToken");
     }
+    if let Some(response) = network(&state, &method, &host, path, &query, identity.as_deref(), &body) {
+        return response;
+    }
     if host == "logging.googleapis.com" && path == "/v2/entries:list" && method == Method::POST {
         let request: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
         // The window's start is the scan's clock: masked.
@@ -189,4 +192,72 @@ fn answer(state: &State, file: &str, token: &str, token_key: &str) -> Response {
         body[token_key] = json!(format!("page-{}", page_no + 1));
     }
     json_response(200, &body)
+}
+
+/// The gcp_network connector's reads: Cloud DNS and serverless flow logs, from
+/// `fixtures/gcp/<project>/entries.dns.json` and `entries.flows.json` (by the filter's
+/// log name), and the project's Cloud Run jobs, from `<project>/runJobs.<region>.json`.
+/// None for any other request.
+fn network(
+    state: &State,
+    method: &Method,
+    host: &str,
+    path: &str,
+    query: &HashMap<String, String>,
+    identity: Option<&str>,
+    body: &[u8],
+) -> Option<Response> {
+    if host == "logging.googleapis.com" && path == "/v2/entries:list" && method == Method::POST {
+        let request: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
+        let filter = request["filter"].as_str().unwrap_or_default();
+        let log = if filter.contains("dns.googleapis.com%2Fdns_queries") {
+            "dns"
+        } else if filter.contains("compute.googleapis.com%2Fvpc_flows") {
+            "flows"
+        } else {
+            return None;
+        };
+        let masked = Regex::new(r#"timestamp>="[^"]*""#).unwrap().replace(filter, r#"timestamp>="<masked>""#).into_owned();
+        // The window's start, in hours before now: the lookback.
+        let since = Regex::new(r#"timestamp>="([^"]*)""#)
+            .unwrap()
+            .captures(filter)
+            .and_then(|c| hours_ago(&c[1]))
+            .unwrap_or_else(|| "-".into());
+        let token = request["pageToken"].as_str().unwrap_or_default().to_string();
+        record(
+            state,
+            format!(
+                "gcp {} POST {host}{path} resourceNames={} orderBy={} pageSize={} pageToken={token} since={since} filter={masked}",
+                identity.unwrap_or("-"),
+                request["resourceNames"],
+                request["orderBy"],
+                request["pageSize"],
+            ),
+        );
+        if identity.is_none() {
+            return Some(unauthenticated());
+        }
+        let project = request["resourceNames"][0].as_str().unwrap_or_default().trim_start_matches("projects/").to_string();
+        return Some(answer(state, &format!("{project}/entries.{log}.json"), &token, "nextPageToken"));
+    }
+    let jobs = Regex::new(r"^/v2/projects/([^/]+)/locations/([^/]+)/jobs$").unwrap();
+    if let Some(c) = jobs.captures(path).filter(|_| host == "run.googleapis.com" && method == Method::GET) {
+        let mut params: Vec<String> = query.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        params.sort();
+        record(state, format!("gcp {} GET {host}{path} {}", identity.unwrap_or("-"), params.join(" ")));
+        if identity.is_none() {
+            return Some(unauthenticated());
+        }
+        let token = query.get("pageToken").cloned().unwrap_or_default();
+        return Some(answer(state, &format!("{}/runJobs.{}.json", &c[1], &c[2]), &token, "nextPageToken"));
+    }
+    None
+}
+
+/// How many hours before now an RFC 3339 time is, rounded: the scan's lookback.
+fn hours_ago(text: &str) -> Option<String> {
+    let t = chrono::DateTime::parse_from_rfc3339(text).ok()?;
+    let hours = (chrono::Utc::now() - t.to_utc()).num_seconds() as f64 / 3600.0;
+    Some(format!("{}h", hours.round()))
 }

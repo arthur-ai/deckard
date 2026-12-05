@@ -1,0 +1,50 @@
+{
+ "pages": [
+  {
+   "events": [
+    {
+     "timestamp": 1764496800000,
+     "message": "2025-11-30T12:00:00+02:00 vpc-0c0c0c0c 10.0.3.7 CONNECT api.anthropic.com:443 200",
+     "ingestionTime": 1764496800050,
+     "eventId": "e0",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496801000,
+     "message": "2025-11-30T13:00:00 vpc-0c0c0c0c 10.0.3.7 CONNECT llm.gateway.corp.internal:443 200",
+     "ingestionTime": 1764496801050,
+     "eventId": "e1",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496802000,
+     "message": "2025-11-30T13:30:00.123456789+00:00 vpc-0c0c0c0c 10.0.3.8 CONNECT openrouter.ai:443 200",
+     "ingestionTime": 1764496802050,
+     "eventId": "e2",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496803000,
+     "message": "garbage 10.0.3.7 GET http://example.com/ 200",
+     "ingestionTime": 1764496803050,
+     "eventId": "e3",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496804000,
+     "message": "- vpc-0c0c0c0c 10.0.3.9 CONNECT api.cohere.ai:443 200",
+     "ingestionTime": 1764496804050,
+     "eventId": "e4",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496805000,
+     "message": "2025-11-30T14:00:00Z - 10.0.3.10 CONNECT api.together.ai:443 200",
+     "ingestionTime": 1764496805050,
+     "eventId": "e5",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,281 @@
+# The SIEM scenario: Splunk (vendor splunk_enterprise) and Elasticsearch (vendor
+# elastic_security) answered by the harness's fakes (../../fixtures/splunk/ by token,
+# ../../fixtures/elastic/ by API key), over HTTPS with a CA made for the run that the
+# engine trusts only through each source's ca_certificate (see src/siem_tls.rs).
+# HARNESS_SIEM_PORT serves a certificate for 127.0.0.1; HARNESS_SIEM_NONAME_PORT one that
+# names no host this scan uses.
+version: 1
+schedule:
+  interval: 6h
+  max_concurrent_scans: 1
+sources:
+  # A search queued, running, then done and finalized; its results in two pages:
+  # multivalue models, a single tool, epoch and offset times, and rows refused (a
+  # runs_on in capitals, a blank id, a time that is not one).
+  - name: splunk-prod
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://127.0.0.1:${HARNESS_SIEM_PORT}/"}
+      - {key: auth_token, value: splunk-prod-token}
+      - {key: ca_certificate, value: {file: "${HARNESS_SIEM}/ca.pem"}}
+    configs:
+      - name: proxy-logs
+        query: "index=proxy dest_host=*openai* | stats max(_time) as last_seen by external_id, name"
+        query_language: spl
+        lookback_window_seconds: 86400
+  # A generating command, all time, the CA pasted without its line breaks.
+  - name: splunk-tstats
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://127.0.0.1:${HARNESS_SIEM_PORT}"}
+      - {key: auth_token, value: splunk-tstats-token}
+      - {key: ca_certificate, value: {file: "${HARNESS_SIEM}/ca-oneline.pem"}}
+      - {key: tls_verification, value: " FULL "}
+    configs:
+      - {name: tstats, query: "| tstats count where index=proxy by host", query_language: spl, lookback_window_seconds: 0}
+  # A status poll answered 503 and retried; the job's delete refused (logged only).
+  - name: splunk-retry
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://127.0.0.1:${HARNESS_SIEM_PORT}"}
+      - {key: auth_token, value: splunk-retry-token}
+      - {key: ca_certificate, value: {file: "${HARNESS_SIEM}/ca.pem"}}
+    configs:
+      - {name: retry, query: "search index=proxy", query_language: spl, lookback_window_seconds: 3600}
+  # Results that miss the contract; SPL Splunk refuses; a search that fails; a refused
+  # token; a results read that is forbidden; no sid; a proxy's page; a pre-9.0.1 Splunk;
+  # nothing found.
+  - name: splunk-contract
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://127.0.0.1:${HARNESS_SIEM_PORT}"}
+      - {key: auth_token, value: splunk-contract-token}
+      - {key: ca_certificate, value: {file: "${HARNESS_SIEM}/ca.pem"}}
+    configs:
+      - {name: users, query: "index=auth | table external_id last_seen user count", query_language: spl, lookback_window_seconds: 86400}
+  - name: splunk-bad-spl
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://127.0.0.1:${HARNESS_SIEM_PORT}"}
+      - {key: auth_token, value: splunk-bad-spl-token}
+      - {key: ca_certificate, value: {file: "${HARNESS_SIEM}/ca.pem"}}
+    configs:
+      - {name: typo, query: "index=proxy | stat count", query_language: spl, lookback_window_seconds: 86400}
+  - name: splunk-failed
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://127.0.0.1:${HARNESS_SIEM_PORT}"}
+      - {key: auth_token, value: splunk-failed-token}
+      - {key: ca_certificate, value: {file: "${HARNESS_SIEM}/ca.pem"}}
+    configs:
+      - {name: lookup, query: "index=proxy | lookup agents host", query_language: spl, lookback_window_seconds: 86400}
+  - name: splunk-refused
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://127.0.0.1:${HARNESS_SIEM_PORT}"}
+      - {key: auth_token, value: splunk-refused-token}
+      - {key: ca_certificate, value: {file: "${HARNESS_SIEM}/ca.pem"}}
+    configs:
+      - {name: any, query: "index=proxy", query_language: spl, lookback_window_seconds: 86400}
+  - name: splunk-forbidden
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://127.0.0.1:${HARNESS_SIEM_PORT}"}
+      - {key: auth_token, value: splunk-forbidden-token}
+      - {key: ca_certificate, value: {file: "${HARNESS_SIEM}/ca.pem"}}
+    configs:
+      - {name: any, query: "index=proxy", query_language: spl, lookback_window_seconds: 86400}
+  - name: splunk-no-sid
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://127.0.0.1:${HARNESS_SIEM_PORT}"}
+      - {key: auth_token, value: splunk-no-sid-token}
+      - {key: ca_certificate, value: {file: "${HARNESS_SIEM}/ca.pem"}}
+    configs:
+      - {name: any, query: "index=proxy", query_language: spl, lookback_window_seconds: 86400}
+  - name: splunk-proxy
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://127.0.0.1:${HARNESS_SIEM_PORT}"}
+      - {key: auth_token, value: splunk-proxy-token}
+      - {key: ca_certificate, value: {file: "${HARNESS_SIEM}/ca.pem"}}
+    configs:
+      - {name: any, query: "index=proxy", query_language: spl, lookback_window_seconds: 86400}
+  - name: splunk-old
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://127.0.0.1:${HARNESS_SIEM_PORT}"}
+      - {key: auth_token, value: splunk-old-token}
+      - {key: ca_certificate, value: {file: "${HARNESS_SIEM}/ca.pem"}}
+    configs:
+      - {name: any, query: "index=proxy", query_language: spl, lookback_window_seconds: 86400}
+  - name: splunk-empty
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://127.0.0.1:${HARNESS_SIEM_PORT}"}
+      - {key: auth_token, value: splunk-empty-token}
+      - {key: ca_certificate, value: {file: "${HARNESS_SIEM}/ca.pem"}}
+    configs:
+      - {name: any, query: "index=nothing", query_language: spl, lookback_window_seconds: 86400}
+  # TLS. full with the CA passes, and fails without it (unknown issuer) and on a
+  # certificate for another name; ca_only passes on that one, and needs the CA; off
+  # passes anything; a CA that is not PEM is refused.
+  - name: tls-full-no-ca
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://127.0.0.1:${HARNESS_SIEM_PORT}"}
+      - {key: auth_token, value: splunk-tls-token}
+    configs:
+      - {name: any, query: "index=proxy", query_language: spl, lookback_window_seconds: 86400}
+  - name: tls-full-wrong-name
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://127.0.0.1:${HARNESS_SIEM_NONAME_PORT}"}
+      - {key: auth_token, value: splunk-tls-token}
+      - {key: ca_certificate, value: {file: "${HARNESS_SIEM}/ca.pem"}}
+      - {key: tls_verification, value: full}
+    configs:
+      - {name: any, query: "index=proxy", query_language: spl, lookback_window_seconds: 86400}
+  - name: tls-ca-only
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://127.0.0.1:${HARNESS_SIEM_NONAME_PORT}"}
+      - {key: auth_token, value: splunk-tls-token}
+      - {key: ca_certificate, value: {file: "${HARNESS_SIEM}/ca.pem"}}
+      - {key: tls_verification, value: ca_only}
+    configs:
+      - {name: any, query: "index=proxy", query_language: spl, lookback_window_seconds: 86400}
+  - name: tls-ca-only-no-ca
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://127.0.0.1:${HARNESS_SIEM_NONAME_PORT}"}
+      - {key: auth_token, value: splunk-tls-token}
+      - {key: tls_verification, value: ca_only}
+    configs:
+      - {name: any, query: "index=proxy", query_language: spl, lookback_window_seconds: 86400}
+  - name: tls-off
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://127.0.0.1:${HARNESS_SIEM_NONAME_PORT}"}
+      - {key: auth_token, value: splunk-tls-token}
+      - {key: tls_verification, value: "off"}
+    configs:
+      - {name: any, query: "index=proxy", query_language: spl, lookback_window_seconds: 86400}
+  - name: tls-not-pem
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://127.0.0.1:${HARNESS_SIEM_PORT}"}
+      - {key: auth_token, value: splunk-tls-token}
+      - {key: ca_certificate, value: "MIIB not a certificate"}
+    configs:
+      - {name: any, query: "index=proxy", query_language: spl, lookback_window_seconds: 86400}
+  - name: tls-unknown-mode
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://127.0.0.1:${HARNESS_SIEM_PORT}"}
+      - {key: auth_token, value: splunk-tls-token}
+      - {key: tls_verification, value: strict}
+    configs:
+      - {name: any, query: "index=proxy", query_language: spl, lookback_window_seconds: 86400}
+  # Splunk settings refused before any call: http, a path, a password in the URL.
+  - name: splunk-http
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "http://127.0.0.1:${HARNESS_SIEM_PORT}"}
+      - {key: auth_token, value: splunk-tls-token}
+    configs:
+      - {name: any, query: "index=proxy", query_language: spl, lookback_window_seconds: 86400}
+  - name: splunk-path
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://Splunk.Example.com:8089/en-US/app"}
+      - {key: auth_token, value: splunk-tls-token}
+    configs:
+      - {name: any, query: "index=proxy", query_language: spl, lookback_window_seconds: 86400}
+  - name: splunk-userinfo
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://admin:changeme@127.0.0.1:${HARNESS_SIEM_PORT}"}
+      - {key: auth_token, value: splunk-tls-token}
+    configs:
+      - {name: any, query: "index=proxy", query_language: spl, lookback_window_seconds: 86400}
+  - name: splunk-bad-port
+    vendor: splunk_enterprise
+    fields:
+      - {key: base_url, value: "https://127.0.0.1:99999"}
+      - {key: auth_token, value: splunk-tls-token}
+    configs:
+      - {name: any, query: "index=proxy", query_language: spl, lookback_window_seconds: 86400}
+
+  # Elasticsearch. Rows of every shape (models as a list, a string, objects and empty;
+  # epoch milliseconds and fractional seconds; null; a number for an id; a platform in
+  # capitals) under a no-LIMIT warning, then a partial result over all time, an index
+  # that matched nothing, columns that miss the contract, and no values at all.
+  - name: elastic-prod
+    vendor: elastic_security
+    fields:
+      - {key: elasticsearch_url, value: "https://127.0.0.1:${HARNESS_SIEM_PORT}/"}
+      - {key: api_key, value: elastic-prod-key}
+      - {key: ca_certificate, value: {file: "${HARNESS_SIEM}/ca.pem"}}
+    configs:
+      - {name: hosts, query: "FROM logs-* | STATS last_seen = MAX(@timestamp) BY external_id = host.name | EVAL name = external_id", query_language: esql, lookback_window_seconds: 86400}
+      - {name: row, query: " ROW external_id = \"r\", name = \"row\", last_seen = \"2025-12-01\", tools = \"bash\" | LIMIT 10000 ", query_language: esql, lookback_window_seconds: 0}
+      - {name: no-index, query: "FROM nothing-* | LIMIT 10", query_language: esql, lookback_window_seconds: 3600}
+      - {name: contract, query: "FROM logs-* | KEEP host.name, user.name", query_language: esql, lookback_window_seconds: 3600}
+      - {name: no-values, query: "FROM logs-* | WHERE x == 1 | KEEP external_id, name, last_seen", query_language: esql, lookback_window_seconds: 3600}
+      # Elasticsearch's refusals: a parse error, an unknown index, a 500, a proxy's page,
+      # a malformed result, a cluster without ES|QL; and Query DSL, refused unsent.
+      - {name: parse-error, query: "FROM logs-* | STAT x", query_language: esql, lookback_window_seconds: 3600}
+      - {name: unknown-index, query: "FROM secret-* | LIMIT 1", query_language: esql, lookback_window_seconds: 3600}
+      - {name: server-error, query: "FROM logs-* | LIMIT 2", query_language: esql, lookback_window_seconds: 3600}
+      - {name: kibana, query: "FROM logs-* | LIMIT 3", query_language: esql, lookback_window_seconds: 3600}
+      - {name: malformed, query: "FROM logs-* | LIMIT 4", query_language: esql, lookback_window_seconds: 3600}
+      - {name: no-esql, query: "FROM logs-* | LIMIT 5", query_language: esql, lookback_window_seconds: 3600}
+      - {name: dsl, query: "{\"query\": {\"match_all\": {}}}", query_language: esql, lookback_window_seconds: 3600}
+  # A key pasted as id:secret, sent encoded; ca_only on a certificate for another name.
+  - name: elastic-pair
+    vendor: elastic_security
+    fields:
+      - {key: elasticsearch_url, value: "https://127.0.0.1:${HARNESS_SIEM_NONAME_PORT}"}
+      - {key: api_key, value: "harness-key-id:harness-key-secret"}
+      - {key: ca_certificate, value: {file: "${HARNESS_SIEM}/ca.pem"}}
+      - {key: tls_verification, value: ca_only}
+    configs:
+      - {name: pair, query: "FROM logs-* | LIMIT 1 | EVAL external_id = \"p\", name = \"p\", last_seen = \"2025-11-30T00:00:00Z\"", query_language: esql, lookback_window_seconds: 7200}
+  - name: elastic-expired
+    vendor: elastic_security
+    fields:
+      - {key: elasticsearch_url, value: "https://127.0.0.1:${HARNESS_SIEM_PORT}"}
+      - {key: api_key, value: elastic-expired-key}
+      - {key: ca_certificate, value: {file: "${HARNESS_SIEM}/ca.pem"}}
+    configs:
+      - {name: any, query: "FROM logs-*", query_language: esql, lookback_window_seconds: 86400}
+  - name: elastic-readonly
+    vendor: elastic_security
+    fields:
+      - {key: elasticsearch_url, value: "https://127.0.0.1:${HARNESS_SIEM_PORT}"}
+      - {key: api_key, value: elastic-readonly-key}
+      - {key: ca_certificate, value: {file: "${HARNESS_SIEM}/ca.pem"}}
+    configs:
+      - {name: any, query: "FROM logs-*", query_language: esql, lookback_window_seconds: 86400}
+  # TLS refused (no CA: the engine's own trust does not know this one), and a cluster URL
+  # that is not https.
+  - name: elastic-untrusted
+    vendor: elastic_security
+    fields:
+      - {key: elasticsearch_url, value: "https://127.0.0.1:${HARNESS_SIEM_PORT}"}
+      - {key: api_key, value: elastic-prod-key}
+    configs:
+      - {name: any, query: "FROM logs-* | LIMIT 2", query_language: esql, lookback_window_seconds: 86400}
+  - name: elastic-http
+    vendor: elastic_security
+    fields:
+      - {key: elasticsearch_url, value: "HTTP://127.0.0.1:9200"}
+      - {key: api_key, value: elastic-prod-key}
+    configs:
+      - {name: any, query: "FROM logs-*", query_language: esql, lookback_window_seconds: 86400}
+destination:
+  type: webhook
+  url: "${DECKARD_WEBHOOK_URL}"
+  allow_insecure_http: true
+emit_scan_outcomes: true

@@ -1,0 +1,18 @@
+{
+ "pages": [
+  {
+   "events": []
+  },
+  {
+   "events": [
+    {
+     "timestamp": 1764496820000,
+     "message": "{\"version\":\"1.100000\",\"account_id\":\"111122223333\",\"region\":\"us-east-1\",\"vpc_id\":\"vpc-0a1b2c3d\",\"query_timestamp\":\"2025-12-01T00:00:00Z\",\"query_name\":\"api.openai.com.\",\"query_type\":\"A\",\"query_class\":\"IN\",\"rcode\":\"NOERROR\",\"answers\":[{\"Rdata\":\"203.0.113.10\",\"Type\":\"A\",\"Class\":\"IN\"}],\"srcaddr\":\"10.0.1.15\",\"srcport\":\"53190\",\"transport\":\"UDP\",\"srcids\":{\"instance\":\"i-0abc12345678def01\"}}",
+     "ingestionTime": 1764496820050,
+     "eventId": "e20",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    }
+   ]
+  }
+ ]
+}

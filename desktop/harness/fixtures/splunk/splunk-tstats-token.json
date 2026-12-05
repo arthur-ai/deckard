@@ -1,0 +1,56 @@
+{
+ "create": {
+  "status": 201,
+  "body": {
+   "sid": "admin__admin__search__tstats_1"
+  }
+ },
+ "statuses": [
+  {
+   "status": 200,
+   "body": {
+    "entry": [
+     {
+      "name": "admin__admin__search__tstats_1",
+      "content": {
+       "dispatchState": "DONE",
+       "isDone": true,
+       "isFailed": false,
+       "isFinalized": false,
+       "resultCount": "1",
+       "sid": "admin__admin__search__tstats_1"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "results": [
+  {
+   "fields": [
+    "external_id",
+    "name",
+    "last_seen",
+    "data_sources",
+    "sub_agents",
+    "task_id"
+   ],
+   "results": [
+    {
+     "external_id": "svc-1",
+     "name": "svc 1",
+     "last_seen": "2025-11-30T08:00:00Z",
+     "data_sources": [
+      "s3://bucket/a",
+      "https://wiki"
+     ],
+     "sub_agents": "planner",
+     "task_id": "t-1"
+    }
+   ]
+  }
+ ],
+ "delete": {
+  "status": 204
+ }
+}

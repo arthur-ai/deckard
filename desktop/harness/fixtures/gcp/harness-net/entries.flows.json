@@ -1,0 +1,235 @@
+{
+ "pages": [
+  {
+   "entries": [
+    {
+     "insertId": "f",
+     "jsonPayload": {
+      "connection": {
+       "src_ip": "10.8.0.3",
+       "dest_ip": "160.79.104.10",
+       "protocol": 6,
+       "dest_port": 443
+      },
+      "src_serverless_details": {
+       "project_id": "harness-net",
+       "region": "us-central1",
+       "cloud_run_job_details": {
+        "job_name": "nightly-embed-x7k2p"
+       }
+      },
+      "bytes_sent": "1200",
+      "src_vpc": {
+       "vpc_name": "serverless-vpc",
+       "project_id": "harness-net"
+      }
+     },
+     "timestamp": "2025-11-30T10:40:00.5Z"
+    },
+    {
+     "insertId": "f",
+     "jsonPayload": {
+      "connection": {
+       "src_ip": "10.8.0.3",
+       "dest_ip": "160.79.104.10",
+       "protocol": 6,
+       "dest_port": 443
+      },
+      "src_serverless_details": {
+       "project_id": "harness-net",
+       "region": "us-central1",
+       "cloud_run_job_details": {
+        "job_name": "nightly-embed-backfill-q9"
+       }
+      },
+      "bytes_sent": "1200",
+      "src_vpc": {
+       "vpc_name": "serverless-vpc",
+       "project_id": "harness-net"
+      }
+     },
+     "timestamp": "2025-11-30T10:40:00.5Z"
+    },
+    {
+     "insertId": "f",
+     "jsonPayload": {
+      "connection": {
+       "src_ip": "10.8.0.3",
+       "dest_ip": "104.18.0.1",
+       "protocol": 6,
+       "dest_port": 443
+      },
+      "src_serverless_details": {
+       "project_id": "harness-net",
+       "region": "us-central1",
+       "cloud_run_job_details": {
+        "job_name": "nightly-embed-x7k2p"
+       }
+      },
+      "bytes_sent": "1200",
+      "src_vpc": {
+       "vpc_name": "serverless-vpc",
+       "project_id": "harness-net"
+      }
+     },
+     "timestamp": "2025-11-30T10:40:00.5Z"
+    },
+    {
+     "insertId": "f",
+     "jsonPayload": {
+      "connection": {
+       "src_ip": "10.8.0.3",
+       "dest_ip": "104.18.0.2",
+       "protocol": 6,
+       "dest_port": 443
+      },
+      "src_serverless_details": {
+       "project_id": "harness-net",
+       "region": "europe-west1",
+       "cloud_run_service_details": {
+        "service_name": "chat-api"
+       }
+      },
+      "bytes_sent": "1200",
+      "src_vpc": {
+       "vpc_name": "serverless-vpc",
+       "project_id": "harness-net"
+      }
+     },
+     "timestamp": "2025-11-30T10:40:00.5Z"
+    },
+    {
+     "insertId": "f",
+     "jsonPayload": {
+      "connection": {
+       "src_ip": "10.8.0.3",
+       "dest_ip": "10.30.0.7",
+       "protocol": 6,
+       "dest_port": 443
+      },
+      "src_serverless_details": {
+       "project_id": "harness-net",
+       "region": "europe-west1",
+       "cloud_run_service_details": {
+        "service_name": "chat-api"
+       }
+      },
+      "bytes_sent": "1200",
+      "start_time": "2025-11-30T10:50:00Z"
+     }
+    },
+    {
+     "insertId": "f",
+     "jsonPayload": {
+      "connection": {
+       "src_ip": "10.8.0.3",
+       "dest_ip": "2607:6bc0::10",
+       "protocol": 6,
+       "dest_port": 443
+      },
+      "src_serverless_details": {
+       "project_id": "harness-net",
+       "region": "europe-west1",
+       "cloud_run_service_details": {
+        "service_name": "chat-api"
+       }
+      },
+      "bytes_sent": "1200",
+      "src_vpc": {
+       "vpc_name": "serverless-vpc",
+       "project_id": "harness-net"
+      }
+     },
+     "timestamp": "2025-11-30T10:45:00Z"
+    },
+    {
+     "insertId": "f",
+     "jsonPayload": {
+      "connection": {
+       "src_ip": "10.8.0.3",
+       "dest_ip": "160.79.104.10",
+       "protocol": 6,
+       "dest_port": 443
+      },
+      "src_serverless_details": {
+       "project_id": "harness-net",
+       "region": "asia-east1",
+       "cloud_run_job_details": {
+        "job_name": "adhoc-run-1"
+       }
+      },
+      "bytes_sent": "1200",
+      "src_vpc": {
+       "vpc_name": "serverless-vpc",
+       "project_id": "harness-net"
+      }
+     },
+     "timestamp": "2025-11-30T10:40:00.5Z"
+    },
+    {
+     "insertId": "f",
+     "jsonPayload": {
+      "connection": {
+       "src_ip": "10.8.0.3",
+       "dest_ip": "8.8.8.8",
+       "protocol": 6,
+       "dest_port": 443
+      },
+      "src_serverless_details": {
+       "project_id": "harness-net",
+       "region": "europe-west1",
+       "cloud_run_service_details": {
+        "service_name": "chat-api"
+       }
+      },
+      "bytes_sent": "1200",
+      "src_vpc": {
+       "vpc_name": "serverless-vpc",
+       "project_id": "harness-net"
+      }
+     },
+     "timestamp": "2025-11-30T10:40:00.5Z"
+    },
+    {
+     "insertId": "f",
+     "jsonPayload": {
+      "connection": {
+       "src_ip": "10.8.0.3",
+       "dest_ip": "160.79.104.10",
+       "protocol": 6,
+       "dest_port": 443
+      },
+      "src_serverless_details": {},
+      "bytes_sent": "1200",
+      "src_vpc": {
+       "vpc_name": "serverless-vpc",
+       "project_id": "harness-net"
+      }
+     },
+     "timestamp": "2025-11-30T10:40:00.5Z"
+    },
+    {
+     "insertId": "f",
+     "jsonPayload": {
+      "connection": {
+       "src_ip": "10.8.0.3",
+       "dest_ip": "160.79.104.10",
+       "protocol": 6,
+       "dest_port": 443
+      },
+      "src_serverless_details": {
+       "project_id": "harness-net",
+       "region": "us-central1"
+      },
+      "bytes_sent": "1200",
+      "src_vpc": {
+       "vpc_name": "serverless-vpc",
+       "project_id": "harness-net"
+      }
+     },
+     "timestamp": "2025-11-30T10:40:00.5Z"
+    }
+   ]
+  }
+ ]
+}

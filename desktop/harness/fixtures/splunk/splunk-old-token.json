@@ -1,0 +1,13 @@
+{
+ "create": {
+  "status": 404,
+  "body": {
+   "messages": [
+    {
+     "type": "ERROR",
+     "text": "Not Found"
+    }
+   ]
+  }
+ }
+}

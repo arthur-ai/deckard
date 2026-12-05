@@ -1,0 +1,72 @@
+{
+ "create": {
+  "status": 201,
+  "body": {
+   "sid": "retry_1"
+  }
+ },
+ "statuses": [
+  {
+   "status": 503,
+   "body": {
+    "messages": [
+     {
+      "type": "ERROR",
+      "text": "busy"
+     }
+    ]
+   }
+  },
+  {
+   "status": 200,
+   "body": {
+    "entry": [
+     {
+      "name": "retry_1",
+      "content": {
+       "dispatchState": "DONE",
+       "isDone": true,
+       "isFailed": false,
+       "isFinalized": false,
+       "resultCount": 1,
+       "sid": "retry_1"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "results": [
+  {
+   "fields": [
+    {
+     "name": "external_id"
+    },
+    {
+     "name": "name"
+    },
+    {
+     "name": "last_seen"
+    }
+   ],
+   "results": [
+    {
+     "external_id": "r1",
+     "name": "r1",
+     "last_seen": "2025-11-30T00:00:00Z"
+    }
+   ]
+  }
+ ],
+ "delete": {
+  "status": 404,
+  "body": {
+   "messages": [
+    {
+     "type": "ERROR",
+     "text": "Unknown sid."
+    }
+   ]
+  }
+ }
+}

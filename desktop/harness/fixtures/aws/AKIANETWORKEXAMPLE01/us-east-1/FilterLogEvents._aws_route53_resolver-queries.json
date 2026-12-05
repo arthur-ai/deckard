@@ -1,0 +1,124 @@
+{
+ "pages": [
+  {
+   "events": [
+    {
+     "timestamp": 1764496800000,
+     "message": "{\"version\":\"1.100000\",\"account_id\":\"111122223333\",\"region\":\"us-east-1\",\"vpc_id\":\"vpc-0a1b2c3d\",\"query_timestamp\":\"2025-11-30T10:00:00Z\",\"query_name\":\"api.openai.com.\",\"query_type\":\"A\",\"query_class\":\"IN\",\"rcode\":\"NOERROR\",\"answers\":[{\"Rdata\":\"203.0.113.10\",\"Type\":\"A\",\"Class\":\"IN\"}],\"srcaddr\":\"10.0.1.15\",\"srcport\":\"53190\",\"transport\":\"UDP\",\"srcids\":{\"instance\":\"i-0abc12345678def01\"}}",
+     "ingestionTime": 1764496800050,
+     "eventId": "e0",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496801000,
+     "message": "{\"version\":\"1.100000\",\"account_id\":\"111122223333\",\"region\":\"us-east-1\",\"vpc_id\":\"vpc-0a1b2c3d\",\"query_timestamp\":\"2025-11-30T10:05:00Z\",\"query_name\":\"API.Anthropic.com.\",\"query_type\":\"A\",\"query_class\":\"IN\",\"rcode\":\"NOERROR\",\"answers\":[{\"Rdata\":\"203.0.113.10\",\"Type\":\"A\",\"Class\":\"IN\"}],\"srcaddr\":\"10.0.1.15\",\"srcport\":\"53190\",\"transport\":\"UDP\",\"srcids\":{\"instance\":\"i-0abc12345678def01\"}}",
+     "ingestionTime": 1764496801050,
+     "eventId": "e1",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496802000,
+     "message": "{\"version\":\"1.100000\",\"account_id\":\"111122223333\",\"region\":\"us-east-1\",\"vpc_id\":\"vpc-0a1b2c3d\",\"query_timestamp\":\"2025-11-30T09:00:00Z\",\"query_name\":\"api.openai.com.\",\"query_type\":\"A\",\"query_class\":\"IN\",\"rcode\":\"NOERROR\",\"answers\":[{\"Rdata\":\"203.0.113.10\",\"Type\":\"A\",\"Class\":\"IN\"}],\"srcaddr\":\"10.0.1.15\",\"srcport\":\"53190\",\"transport\":\"UDP\",\"srcids\":{\"instance\":\"i-0abc12345678def01\"}}",
+     "ingestionTime": 1764496802050,
+     "eventId": "e2",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496803000,
+     "message": "{\"version\":\"1.100000\",\"account_id\":\"111122223333\",\"region\":\"us-east-1\",\"vpc_id\":\"vpc-0a1b2c3d\",\"query_timestamp\":\"2025-11-30T11:00:00.250Z\",\"query_name\":\"bedrock-runtime.us-east-1.amazonaws.com.\",\"query_type\":\"A\",\"query_class\":\"IN\",\"rcode\":\"NOERROR\",\"answers\":[{\"Rdata\":\"203.0.113.10\",\"Type\":\"A\",\"Class\":\"IN\"}],\"srcaddr\":\"10.0.2.20\",\"srcport\":\"53190\",\"transport\":\"UDP\"}",
+     "ingestionTime": 1764496803050,
+     "eventId": "e3",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496804000,
+     "message": "{\"version\":\"1.100000\",\"account_id\":\"111122223333\",\"region\":\"us-east-1\",\"vpc_id\":\"vpc-0a1b2c3d\",\"query_timestamp\":\"2025-11-30T11:01:00Z\",\"query_name\":\"example.com.\",\"query_type\":\"A\",\"query_class\":\"IN\",\"rcode\":\"NOERROR\",\"answers\":[{\"Rdata\":\"203.0.113.10\",\"Type\":\"A\",\"Class\":\"IN\"}],\"srcaddr\":\"10.0.2.20\",\"srcport\":\"53190\",\"transport\":\"UDP\"}",
+     "ingestionTime": 1764496804050,
+     "eventId": "e4",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496805000,
+     "message": "{\"version\":\"1.100000\",\"account_id\":\"111122223333\",\"region\":\"us-east-1\",\"vpc_id\":\"vpc-0a1b2c3d\",\"query_timestamp\":\"2025-11-30T11:02:00Z\",\"query_name\":\"llm.gateway.corp.internal.\",\"query_type\":\"A\",\"query_class\":\"IN\",\"rcode\":\"NOERROR\",\"answers\":[{\"Rdata\":\"203.0.113.10\",\"Type\":\"A\",\"Class\":\"IN\"}],\"srcaddr\":\"10.0.2.21\",\"srcport\":\"53190\",\"transport\":\"UDP\"}",
+     "ingestionTime": 1764496805050,
+     "eventId": "e5",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496806000,
+     "message": "not json at all\n",
+     "eventId": "e6"
+    },
+    {
+     "timestamp": 1764496807000,
+     "eventId": "e7"
+    },
+    {
+     "message": "{\"version\":\"1.100000\",\"account_id\":\"111122223333\",\"region\":\"us-east-1\",\"vpc_id\":\"vpc-0a1b2c3d\",\"query_name\":\"api.openai.com.\",\"query_type\":\"A\",\"query_class\":\"IN\",\"rcode\":\"NOERROR\",\"answers\":[{\"Rdata\":\"203.0.113.10\",\"Type\":\"A\",\"Class\":\"IN\"}],\"srcaddr\":\"10.0.9.9\",\"srcport\":\"53190\",\"transport\":\"UDP\"}",
+     "eventId": "e8"
+    }
+   ],
+   "searchedLogStreams": []
+  },
+  {
+   "events": [
+    {
+     "timestamp": 1764496809000,
+     "message": "{\"version\":\"1.100000\",\"account_id\":\"111122223333\",\"region\":\"us-east-1\",\"vpc_id\":\"vpc-0a1b2c3d\",\"query_name\":\"eastus.openai.azure.com.\",\"query_type\":\"A\",\"query_class\":\"IN\",\"rcode\":\"NOERROR\",\"answers\":[{\"Rdata\":\"203.0.113.10\",\"Type\":\"A\",\"Class\":\"IN\"}],\"srcaddr\":\"10.0.2.20\",\"srcport\":\"53190\",\"transport\":\"UDP\"}",
+     "ingestionTime": 1764496809050,
+     "eventId": "e9",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496810000,
+     "message": "{\"version\":\"1.100000\",\"account_id\":\"111122223333\",\"region\":\"us-east-1\",\"query_timestamp\":\"2025-11-30T12:00:00Z\",\"query_name\":\"api.openai.com.\",\"query_type\":\"A\",\"query_class\":\"IN\",\"rcode\":\"NOERROR\",\"answers\":[{\"Rdata\":\"203.0.113.10\",\"Type\":\"A\",\"Class\":\"IN\"}],\"srcaddr\":\"10.0.3.3\",\"srcport\":\"53190\",\"transport\":\"UDP\"}",
+     "ingestionTime": 1764496810050,
+     "eventId": "e10",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496811000,
+     "message": "{\"version\":\"1.100000\",\"account_id\":\"111122223333\",\"region\":\"us-east-1\",\"vpc_id\":\"vpc-0a1b2c3d\",\"query_timestamp\":\"2025-11-30T12:00:00+02:00\",\"query_name\":\"api.mistral.ai.\",\"query_type\":\"A\",\"query_class\":\"IN\",\"rcode\":\"NOERROR\",\"answers\":[{\"Rdata\":\"203.0.113.10\",\"Type\":\"A\",\"Class\":\"IN\"}],\"srcaddr\":\"10.0.4.4\",\"srcport\":\"53190\",\"transport\":\"UDP\",\"srcids\":{\"instance\":\"mi-0123456789\"}}",
+     "ingestionTime": 1764496811050,
+     "eventId": "e11",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496812000,
+     "message": "{\"version\":\"1.100000\",\"account_id\":\"111122223333\",\"region\":\"us-east-1\",\"vpc_id\":\"vpc-0a1b2c3d\",\"query_timestamp\":\"2025-11-30T13:00:00+02:00\",\"query_name\":\"api.groq.com\",\"query_type\":\"A\",\"query_class\":\"IN\",\"rcode\":\"NOERROR\",\"answers\":[{\"Rdata\":\"203.0.113.10\",\"Type\":\"A\",\"Class\":\"IN\"}],\"srcaddr\":\"10.0.4.4\",\"srcport\":\"53190\",\"transport\":\"UDP\",\"srcids\":{\"instance\":\"mi-0123456789\"}}",
+     "ingestionTime": 1764496812050,
+     "eventId": "e12",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496813000,
+     "message": "{\"version\":\"1.100000\",\"account_id\":\"111122223333\",\"region\":\"us-east-1\",\"vpc_id\":\"vpc-0a1b2c3d\",\"query_timestamp\":\"2025-11-30T09:00:00Z\",\"query_name\":\"api.x.ai\",\"query_type\":\"A\",\"query_class\":\"IN\",\"rcode\":\"NOERROR\",\"answers\":[{\"Rdata\":\"203.0.113.10\",\"Type\":\"A\",\"Class\":\"IN\"}],\"srcaddr\":\"10.0.4.4\",\"srcport\":\"53190\",\"transport\":\"UDP\",\"srcids\":{\"instance\":\"mi-0123456789\"}}",
+     "ingestionTime": 1764496813050,
+     "eventId": "e13",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496814000,
+     "message": "{\"version\":\"1.100000\",\"account_id\":\"444455556666\",\"region\":\"us-east-1\",\"vpc_id\":\"vpc-0a1b2c3d\",\"query_timestamp\":\"2025-11-30T09:00:00Z\",\"query_name\":\"generativelanguage.googleapis.com\",\"query_type\":\"A\",\"query_class\":\"IN\",\"rcode\":\"NOERROR\",\"answers\":[{\"Rdata\":\"203.0.113.10\",\"Type\":\"A\",\"Class\":\"IN\"}],\"srcaddr\":\"10.0.4.4\",\"srcport\":\"53190\",\"transport\":\"UDP\",\"srcids\":{\"instance\":\"mi-0123456789\"}}",
+     "ingestionTime": 1764496814050,
+     "eventId": "e14",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496815000,
+     "message": "{\"version\":\"1.100000\",\"account_id\":\"111122223333\",\"region\":\"us-east-1\",\"vpc_id\":\"vpc-0a1b2c3d\",\"query_timestamp\":\"2025-11-30T09:30:00Z\",\"query_name\":\"api.deepseek.com\",\"query_type\":\"A\",\"query_class\":\"IN\",\"rcode\":\"NOERROR\",\"answers\":[{\"Rdata\":\"203.0.113.10\",\"Type\":\"A\",\"Class\":\"IN\"}],\"srcaddr\":\"10.0.4.4\",\"srcport\":\"53190\",\"transport\":\"UDP\",\"srcids\":{\"instance\":\"mi-0123456789\"}}",
+     "ingestionTime": 1764496815050,
+     "eventId": "e15",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    },
+    {
+     "timestamp": 1764496816000,
+     "message": "{\"version\":\"1.100000\",\"account_id\":\"111122223333\",\"region\":\"us-east-1\",\"vpc_id\":\"vpc-0a1b2c3d\",\"query_timestamp\":\"1764496800\",\"query_name\":\"x.y.api.perplexity.ai\",\"query_type\":\"A\",\"query_class\":\"IN\",\"rcode\":\"NOERROR\",\"answers\":[{\"Rdata\":\"203.0.113.10\",\"Type\":\"A\",\"Class\":\"IN\"}],\"srcaddr\":\"10.0.4.4\",\"srcport\":\"53190\",\"transport\":\"UDP\",\"srcids\":{\"instance\":\"mi-0123456789\"}}",
+     "ingestionTime": 1764496816050,
+     "eventId": "e16",
+     "logStreamName": "vpc-0a1b2c3d_i"
+    }
+   ]
+  }
+ ]
+}

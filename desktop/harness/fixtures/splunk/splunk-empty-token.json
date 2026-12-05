@@ -1,0 +1,29 @@
+{
+ "create": {
+  "status": 201,
+  "body": {
+   "sid": "empty_1"
+  }
+ },
+ "statuses": [
+  {
+   "status": 200,
+   "body": {
+    "entry": [
+     {
+      "name": "empty_1",
+      "content": {
+       "dispatchState": "DONE",
+       "isDone": true,
+       "isFailed": false,
+       "isFinalized": false,
+       "resultCount": 0,
+       "sid": "empty_1"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "results": []
+}

@@ -1,0 +1,7 @@
+{
+ "error": {
+  "status": 400,
+  "code": "ResourceNotFoundException",
+  "message": "The specified log group does not exist."
+ }
+}

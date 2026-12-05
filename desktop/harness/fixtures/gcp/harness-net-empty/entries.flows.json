@@ -1,0 +1,44 @@
+{
+ "pages": [
+  {
+   "entries": [
+    {
+     "insertId": "f",
+     "jsonPayload": {
+      "connection": {
+       "src_ip": "10.8.0.3",
+       "dest_ip": "1.1.1.1",
+       "protocol": 6,
+       "dest_port": 443
+      },
+      "src_serverless_details": {
+       "project_id": "harness-net",
+       "region": "europe-west1",
+       "cloud_run_service_details": {
+        "service_name": "x"
+       }
+      },
+      "bytes_sent": "1200",
+      "src_vpc": {
+       "vpc_name": "serverless-vpc",
+       "project_id": "harness-net"
+      }
+     },
+     "timestamp": "2025-11-30T10:40:00.5Z"
+    }
+   ]
+  },
+  {
+   "error": {
+    "status": 500,
+    "body": {
+     "error": {
+      "code": 500,
+      "message": "Internal error.",
+      "status": "INTERNAL"
+     }
+    }
+   }
+  }
+ ]
+}

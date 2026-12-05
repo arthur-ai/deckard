@@ -12,6 +12,12 @@ pub mod endpoint {
     pub mod records;
 }
 pub mod local;
+pub mod cloudwatch_logs;
+pub mod network;
+pub mod siem;
+pub mod splunk;
+pub mod elastic_security;
+pub mod gcp_logging;
 
 use std::sync::Arc;
 
@@ -25,6 +31,10 @@ pub fn sensitive_fields(vendor: &str) -> Option<&'static [&'static str]> {
         aws_bedrock::VENDOR => Some(aws_credentials::SENSITIVE_FIELDS),
         gcp_vertex::VENDOR => Some(gcp_vertex::SENSITIVE_FIELDS),
         local::VENDOR => Some(local::SENSITIVE_FIELDS),
+        cloudwatch_logs::VENDOR => Some(cloudwatch_logs::SENSITIVE_FIELDS),
+        gcp_logging::VENDOR => Some(gcp_logging::SENSITIVE_FIELDS),
+        splunk::VENDOR => Some(splunk::SENSITIVE_FIELDS),
+        elastic_security::VENDOR => Some(elastic_security::SENSITIVE_FIELDS),
         _ => None,
     }
 }
@@ -43,6 +53,10 @@ pub fn run_scan_until(scan: &Scan, sink: &mut dyn Sink, emit_scan_outcomes: bool
         aws_bedrock::VENDOR => aws_bedrock::run_scan_until(scan, sink, emit_scan_outcomes, should_stop),
         gcp_vertex::VENDOR => gcp_vertex::run_scan(scan, sink, emit_scan_outcomes, should_stop),
         local::VENDOR => local::run_scan(scan, sink, emit_scan_outcomes),
+        cloudwatch_logs::VENDOR => cloudwatch_logs::run_scan(scan, sink, emit_scan_outcomes, should_stop),
+        gcp_logging::VENDOR => gcp_logging::run_scan(scan, sink, emit_scan_outcomes, should_stop),
+        splunk::VENDOR => splunk::run_scan(scan, sink, emit_scan_outcomes, should_stop),
+        elastic_security::VENDOR => elastic_security::run_scan(scan, sink, emit_scan_outcomes, should_stop),
         other => {
             let publisher = deckard_core::scan::start(scan, sink);
             let error = ScanError::Configuration(format!("No discovery connector is registered for vendor '{other}'"));

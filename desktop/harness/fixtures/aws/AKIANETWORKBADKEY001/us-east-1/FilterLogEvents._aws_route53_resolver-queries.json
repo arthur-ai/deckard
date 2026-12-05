@@ -1,0 +1,7 @@
+{
+ "error": {
+  "status": 400,
+  "code": "UnrecognizedClientException",
+  "message": "The security token included in the request is invalid."
+ }
+}

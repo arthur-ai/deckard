@@ -1,0 +1,169 @@
+# The CloudWatch Logs scenario (vendor aws_network): network logs read from the fake AWS
+# (../../fixtures/aws/), run by both the engine image and deckard-headless. The access key
+# picks the fixture set; FilterLogEvents fixtures are named after the log group.
+version: 1
+schedule:
+  interval: 6h
+  max_concurrent_scans: 1
+sources:
+  # Route 53 Resolver query logs, two log groups (the second empty until its second
+  # page), two pages: instances, VPC addresses, the internal gateway (an extra host), a
+  # host that is neither, lines that are not query logs, events with no message or no
+  # time, a call from an address with no VPC, an on-prem managed instance calling seven
+  # providers (two accounts), and offsets other than UTC. Two configs: a day, and a week
+  # with a query that is ignored.
+  - name: route53-prod
+    vendor: aws_network
+    fields:
+      - {key: region, value: US-East-1}
+      - {key: log_group_names, value: "/aws/route53/resolver-queries,\n/aws/route53/second, /aws/route53/resolver-queries"}
+      - {key: log_format, value: route53_resolver_query_log}
+      - {key: access_key_id, value: AKIANETWORKEXAMPLE01}
+      - {key: secret_access_key, value: network-example-secret}
+      - {key: extra_inference_hosts, value: "LLM.gateway.corp.internal., 10.20.0.0/16"}
+    configs:
+      - name: day
+        query: ""
+        query_language: none
+        lookback_window_seconds: 86400
+      - name: week-with-query
+        query: "fields @message"
+        query_language: none
+        lookback_window_seconds: 604800
+  # VPC flow logs v2 through an assumed role (with an external ID): flows to the
+  # gateway's range and to a documentation range given as extra destinations, IPv6, a
+  # rejected flow, a NODATA record, an interface named '-', and a second page that hands
+  # back its own token. All retained logs.
+  - name: vpc-flows
+    vendor: aws_network
+    fields:
+      - {key: region, value: eu-west-1}
+      - {key: log_group_names, value: /vpc/flow-logs}
+      - {key: log_format, value: vpc_flow_log_v2}
+      - {key: access_key_id, value: AKIANETWORKROLE00001}
+      - {key: secret_access_key, value: network-role-secret}
+      - {key: role_arn, value: "arn:aws:iam::111122223333:role/flow-reader"}
+      - {key: external_id, value: harness-external-id}
+      - {key: extra_inference_hosts, value: "10.20.0.0/16\n203.0.113.0/24\n2001:db8::/32"}
+    configs:
+      - name: all-retained
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # A custom format: a proxy's egress log, PCRE-style group names, ISO times with and
+  # without an offset and with nanoseconds, a '-' time and a '-' VPC.
+  - name: proxy-egress
+    vendor: aws_network
+    fields:
+      - {key: region, value: us-west-2}
+      - {key: log_group_names, value: /proxy/egress}
+      - {key: log_format, value: custom}
+      - {key: extraction_regex, value: '^(?<timestamp>\S+) (?<vpc_id>\S+) (?<src>\S+) CONNECT (?<dest>[^:\s]+)'}
+      - {key: access_key_id, value: AKIANETWORKEXAMPLE01}
+      - {key: secret_access_key, value: network-example-secret}
+      - {key: extra_inference_hosts, value: "*.gateway.corp.internal"}
+    configs:
+      - name: six-hours
+        query: ""
+        query_language: none
+        lookback_window_seconds: 21600
+  # Refusals: a denied read (403), a refused key (401), a log group that does not exist,
+  # a role that may not be assumed.
+  - name: denied
+    vendor: aws_network
+    fields:
+      - {key: region, value: us-east-1}
+      - {key: log_group_names, value: /aws/route53/resolver-queries}
+      - {key: log_format, value: route53_resolver_query_log}
+      - {key: access_key_id, value: AKIANETWORKDENIED001}
+      - {key: secret_access_key, value: network-denied-secret}
+    configs:
+      - {name: day, query: "", query_language: none, lookback_window_seconds: 86400}
+  - name: bad-key
+    vendor: aws_network
+    fields:
+      - {key: region, value: us-east-1}
+      - {key: log_group_names, value: /aws/route53/resolver-queries}
+      - {key: log_format, value: route53_resolver_query_log}
+      - {key: access_key_id, value: AKIANETWORKBADKEY001}
+      - {key: secret_access_key, value: network-badkey-secret}
+    configs:
+      - {name: day, query: "", query_language: none, lookback_window_seconds: 86400}
+  - name: gone
+    vendor: aws_network
+    fields:
+      - {key: region, value: us-east-1}
+      - {key: log_group_names, value: "/aws/route53/gone"}
+      - {key: log_format, value: route53_resolver_query_log}
+      - {key: access_key_id, value: AKIANETWORKEXAMPLE01}
+      - {key: secret_access_key, value: network-example-secret}
+    configs:
+      - {name: day, query: "", query_language: none, lookback_window_seconds: 86400}
+  - name: role-denied
+    vendor: aws_network
+    fields:
+      - {key: region, value: us-east-1}
+      - {key: log_group_names, value: /aws/route53/resolver-queries}
+      - {key: log_format, value: route53_resolver_query_log}
+      - {key: access_key_id, value: AKIANETWORKROLEDENY1}
+      - {key: secret_access_key, value: network-roledeny-secret}
+      - {key: role_arn, value: "arn:aws:iam::111122223333:role/flow-reader"}
+    configs:
+      - {name: day, query: "", query_language: none, lookback_window_seconds: 86400}
+  # Settings refused before any call: an unknown format, no key at all, an external ID
+  # without a role, a region that is not one, an extra host that is not a host.
+  - name: bad-settings
+    vendor: aws_network
+    fields:
+      - {key: region, value: us-east-1}
+      - {key: log_group_names, value: /aws/route53/resolver-queries}
+      - {key: log_format, value: apache}
+      - {key: access_key_id, value: AKIANETWORKEXAMPLE01}
+      - {key: secret_access_key, value: network-example-secret}
+    configs:
+      - {name: day, query: "", query_language: none, lookback_window_seconds: 86400}
+  - name: no-key
+    vendor: aws_network
+    fields:
+      - {key: region, value: us-east-1}
+      - {key: log_group_names, value: /aws/route53/resolver-queries}
+      - {key: log_format, value: vpc_flow_log_v2}
+    configs:
+      - {name: day, query: "", query_language: none, lookback_window_seconds: 86400}
+  - name: external-id-alone
+    vendor: aws_network
+    fields:
+      - {key: region, value: us-east-1}
+      - {key: log_group_names, value: /aws/route53/resolver-queries}
+      - {key: log_format, value: vpc_flow_log_v2}
+      - {key: access_key_id, value: AKIANETWORKEXAMPLE01}
+      - {key: secret_access_key, value: network-example-secret}
+      - {key: external_id, value: lonely}
+    configs:
+      - {name: day, query: "", query_language: none, lookback_window_seconds: 86400}
+  - name: not-a-region
+    vendor: aws_network
+    fields:
+      - {key: region, value: virginia}
+      - {key: log_group_names, value: /aws/route53/resolver-queries}
+      - {key: log_format, value: vpc_flow_log_v2}
+      - {key: access_key_id, value: AKIANETWORKEXAMPLE01}
+      - {key: secret_access_key, value: network-example-secret}
+    configs:
+      - {name: day, query: "", query_language: none, lookback_window_seconds: 86400}
+  - name: bad-extra-host
+    vendor: aws_network
+    fields:
+      - {key: region, value: us-east-1}
+      - {key: log_group_names, value: /aws/route53/resolver-queries}
+      - {key: log_format, value: vpc_flow_log_v2}
+      - {key: access_key_id, value: AKIANETWORKEXAMPLE01}
+      - {key: secret_access_key, value: network-example-secret}
+      - {key: extra_inference_hosts, value: "llm.corp.internal, llm.*"}
+    configs:
+      - {name: day, query: "", query_language: none, lookback_window_seconds: 86400}
+destination:
+  type: webhook
+  url: "${DECKARD_WEBHOOK_URL}"
+  allow_insecure_http: true
+emit_scan_outcomes: true
