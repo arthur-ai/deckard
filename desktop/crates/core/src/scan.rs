@@ -55,6 +55,9 @@ pub enum ScanError {
     Configuration(String),
     /// `SinkDeliveryError`, raised while publishing.
     Delivery(String),
+    /// `OutputContractError`: a result's columns miss the output contract. The connector
+    /// sets the failing check on the outcome (`Publisher::set_output_column_check`).
+    Contract(String),
     /// `ScanCancelled`: the scheduler is shutting down, the scan passed `scan_timeout`, or
     /// its source was removed, and the connector stopped at its next safe point.
     Cancelled,
@@ -75,6 +78,7 @@ impl ScanError {
             ScanError::Vendor { kind, .. } => kind,
             ScanError::Configuration(_) => "DiscoveryConfigurationError",
             ScanError::Delivery(_) => "SinkDeliveryError",
+            ScanError::Contract(_) => "OutputContractError",
             ScanError::Cancelled => "ScanCancelled",
         }
     }
@@ -82,7 +86,7 @@ impl ScanError {
     pub fn message(&self) -> &str {
         match self {
             ScanError::Vendor { message, .. } => message,
-            ScanError::Configuration(m) | ScanError::Delivery(m) => m,
+            ScanError::Configuration(m) | ScanError::Delivery(m) | ScanError::Contract(m) => m,
             ScanError::Cancelled => CANCELLED_MESSAGE,
         }
     }
@@ -90,7 +94,7 @@ impl ScanError {
     /// `failure_code`, and `PUBLICATION_FAILED` for a failure while publishing.
     pub fn code(&self) -> &'static str {
         match self {
-            ScanError::Configuration(_) => "not_configured",
+            ScanError::Configuration(_) | ScanError::Contract(_) => "not_configured",
             ScanError::Delivery(_) => "publication_failed",
             ScanError::Cancelled => "cancelled",
             ScanError::Vendor { status: Some(401), .. } => "authentication_failed",
@@ -203,6 +207,12 @@ impl<'a> Publisher<'a> {
 
     pub fn device_coverage_mut(&mut self) -> Option<&mut DeviceCoverage> {
         self.outcome.device_coverage.as_mut()
+    }
+
+    /// The output contract's verdict, when a connector checks a result's columns itself
+    /// (the SIEM connectors) and they fail it.
+    pub fn set_output_column_check(&mut self, check: Value) {
+        self.outcome.output_column_check = Some(check);
     }
 
     /// `ReportsDeniedScopes`.

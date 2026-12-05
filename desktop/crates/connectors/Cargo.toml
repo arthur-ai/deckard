@@ -27,3 +27,8 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 ureq = { version = "3", default-features = false, features = ["rustls", "json"] }
 tokio = { version = "1", features = ["rt", "time", "macros"] }
+fancy-regex = "0.21.0"
+aws-sdk-cloudwatchlogs = "1.167.0"
+rustls-native-certs = "0.8"
+webpki-roots = "1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
