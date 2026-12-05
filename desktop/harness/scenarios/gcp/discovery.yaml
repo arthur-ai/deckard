@@ -1,0 +1,145 @@
+# The Google scenario: Vertex AI Agent Engine sources against the fake Google
+# (../../fixtures/gcp/), run by both the engine image and deckard-headless.
+#
+# The service account keys are made by the harness for each run (fresh RSA keys in
+# out/gcp-keys/, which it mounts into the engine's container at the same path): the fake
+# token endpoint mints a token per client_email, and refuses revoked@. The engine reaches
+# the fake through the harness's TLS-intercepting proxy at the real host names;
+# deckard-headless through DECKARD_TEST_GOOGLE_ENDPOINT.
+version: 1
+schedule:
+  interval: 6h
+  max_concurrent_scans: 1
+sources:
+  # Three pages, 125 engines (two batches), engines skipped for no name or no time, and
+  # the audit log: two pages, service accounts in three regions, the Agent Engine service
+  # agent, a person and unreadable entries.
+  - name: vertex-prod
+    vendor: gcp_vertex
+    fields:
+      - {key: project_id, value: harness-prod}
+      - {key: location, value: us-central1}
+      - {key: read_audit_logs, value: "true"}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/scanner.json"}}
+    configs:
+      - name: agent-engines
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # The same project in other regions, one with nothing in it.
+  - name: vertex-prod-eu
+    vendor: gcp_vertex
+    fields:
+      - {key: project_id, value: harness-prod}
+      - {key: location, value: europe-west4}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/scanner.json"}}
+    configs:
+      - name: agent-engines
+        query: ""
+        query_language: none
+        lookback_window_seconds: 86400
+  - name: vertex-prod-asia
+    vendor: gcp_vertex
+    fields:
+      - {key: project_id, value: harness-prod}
+      - {key: location, value: asia-northeast1}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/scanner.json"}}
+    configs:
+      - name: agent-engines
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # A second project, its audit log refused: logged, and the listing still reported.
+  - name: vertex-second
+    vendor: gcp_vertex
+    fields:
+      - {key: project_id, value: harness-second}
+      - {key: location, value: us-east4}
+      - {key: read_audit_logs, value: "yes"}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/second.json"}}
+    configs:
+      - name: agent-engines
+        query: ""
+        query_language: none
+        lookback_window_seconds: 3600
+  # No key: Application Default Credentials (GOOGLE_APPLICATION_CREDENTIALS, a service
+  # account file), allowed by ARTHUR_ENGINE_GCP_VERTEX_ALLOW_ADC; the global location.
+  - name: vertex-adc
+    vendor: gcp_vertex
+    fields:
+      - {key: project_id, value: harness-second}
+      - {key: location, value: global}
+    configs:
+      - name: agent-engines
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # The key may not list the project: permission_denied, in Google's words.
+  - name: vertex-denied
+    vendor: gcp_vertex
+    fields:
+      - {key: project_id, value: harness-denied}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/scanner.json"}}
+    configs:
+      - name: agent-engines
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # A revoked key: the token endpoint refuses it, authentication_failed.
+  - name: vertex-revoked
+    vendor: gcp_vertex
+    fields:
+      - {key: project_id, value: harness-prod}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/revoked.json"}}
+    configs:
+      - name: agent-engines
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # Google fails on the second page: provider_error, nothing published.
+  - name: vertex-flaky
+    vendor: gcp_vertex
+    fields:
+      - {key: project_id, value: harness-flaky}
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/scanner.json"}}
+    configs:
+      - name: agent-engines
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  # Configuration errors: no project, a key that is not JSON, a key that is not a
+  # service account's.
+  - name: vertex-no-project
+    vendor: gcp_vertex
+    fields:
+      - {key: service_account_key, value: {file: "${HARNESS_KEYS}/scanner.json"}}
+    configs:
+      - name: agent-engines
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  - name: vertex-bad-key
+    vendor: gcp_vertex
+    fields:
+      - {key: project_id, value: harness-prod}
+      - {key: service_account_key, value: "{\"type\": \"service_account\", \"private_key\" \"x\"}"}
+    configs:
+      - name: agent-engines
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+  - name: vertex-user-key
+    vendor: gcp_vertex
+    fields:
+      - {key: project_id, value: harness-prod}
+      - {key: service_account_key, value: "{\"type\": \"authorized_user\"}"}
+    configs:
+      - name: agent-engines
+        query: ""
+        query_language: none
+        lookback_window_seconds: 0
+destination:
+  type: webhook
+  url: "${DECKARD_WEBHOOK_URL}"
+  allow_insecure_http: true
+emit_scan_outcomes: true

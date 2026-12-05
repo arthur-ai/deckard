@@ -16,11 +16,14 @@ aws-sdk-cloudtrail = "1.134.0"
 aws-sdk-sts = "1.130.0"
 aws-smithy-runtime-api = "1.22.1"
 aws-smithy-types = "1.9.5"
+base64 = "0.22"
 chrono = "0.4.45"
 indexmap = "2"
 log = "0.4"
 rand = "0.10.4"
 regex = "1.13.2"
+ring = "0.17"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
+ureq = { version = "3", default-features = false, features = ["rustls", "json"] }
 tokio = { version = "1", features = ["rt", "time", "macros"] }

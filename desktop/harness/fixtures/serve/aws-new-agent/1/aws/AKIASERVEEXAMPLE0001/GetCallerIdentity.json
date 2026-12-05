@@ -1,0 +1,9 @@
+{
+  "pages": [
+    {
+      "Account": "210987654321",
+      "Arn": "arn:aws:iam::210987654321:user/deckard-dev",
+      "UserId": "AIDAEXAMPLEUSERID0009"
+    }
+  ]
+}

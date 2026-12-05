@@ -7,7 +7,7 @@
 use chrono::{DateTime, Utc};
 use deckard_store::{AgentStatus, AgentSummary, Attention, Overview};
 use gpui_kit::component::{
-    button::{Button, ButtonVariants as _},
+    button::Button,
     table::{Column, ColumnSort, DataTable, TableDelegate, TableState},
     tag::Tag,
     *,
@@ -89,6 +89,10 @@ impl AgentsTable {
 
     pub fn key_at(&self, ix: usize) -> Option<(String, String)> {
         self.rows.get(ix).map(|r| r.key.clone())
+    }
+
+    pub fn index_of(&self, key: &(String, String)) -> Option<usize> {
+        self.rows.iter().position(|r| &r.key == key)
     }
 
     #[cfg(test)]
@@ -174,47 +178,6 @@ fn stat(value: String, label: String, tone: Option<Hsla>, cx: &App) -> Div {
         .child(div().text_sm().text_color(cx.theme().muted_foreground).child(label))
 }
 
-fn header(view: &DeckardView, cx: &mut Context<DeckardView>) -> impl IntoElement {
-    let scanning = view.scanning;
-    h_flex()
-        .px_5()
-        .py_3()
-        .gap_3()
-        .items_center()
-        .border_b_1()
-        .border_color(cx.theme().border)
-        .child(
-            div()
-                .size(px(26.))
-                .rounded_md()
-                .bg(cx.theme().primary)
-                .text_color(cx.theme().primary_foreground)
-                .flex()
-                .items_center()
-                .justify_center()
-                .font_weight(FontWeight::BOLD)
-                .child("D"),
-        )
-        .child(div().text_xl().font_weight(FontWeight::SEMIBOLD).child("Deckard"))
-        .child(div().text_sm().text_color(cx.theme().muted_foreground).child("AI agents on this computer"))
-        .child(div().flex_1())
-        .children(scanning.map(|s| {
-            div()
-                .id("scan-progress")
-                .text_sm()
-                .text_color(cx.theme().muted_foreground)
-                .child(format!("Scanning… {} s", s.elapsed().as_secs()))
-        }))
-        .child(
-            Button::new("scan-now")
-                .primary()
-                .label(if scanning.is_some() { "Scanning…" } else { "Scan now" })
-                .loading(scanning.is_some())
-                .disabled(scanning.is_some())
-                .on_click(cx.listener(|this, _, window, cx| this.start_scan(window, cx))),
-        )
-}
-
 fn attention_line(item: &Attention, o: &Overview, now: DateTime<Utc>, cx: &App) -> Option<Div> {
     let badge = |t: Tag, label: &str| t.small().child(label.to_string());
     let (tag, text) = match item {
@@ -273,12 +236,8 @@ fn status_bar(view: &DeckardView, now: DateTime<Utc>, cx: &App) -> impl IntoElem
                 (None, "ok") => "succeeded".into(),
                 (None, s) => s.to_string(),
             });
-            if let Some(d) = view.last_elapsed {
-                parts.push(format!("took {}", fmt::duration(d)));
-            } else {
-                let d = (l.finished_at - l.started_at).to_std().unwrap_or_default();
-                parts.push(format!("took {}", fmt::duration(d)));
-            }
+            let d = (l.finished_at - l.started_at).to_std().unwrap_or_default();
+            parts.push(format!("took {}", fmt::duration(d)));
             if let Some(n) = l.rows {
                 parts.push(format!("{n} items read"));
             }
@@ -294,10 +253,6 @@ fn status_bar(view: &DeckardView, now: DateTime<Utc>, cx: &App) -> impl IntoElem
             }
             parts.join(" · ")
         }
-    };
-    let text = match &view.scan_error {
-        Some(e) if view.last_local.as_ref().is_none_or(|l| l.error.is_none()) => format!("{text} · {e}"),
-        _ => text,
     };
     h_flex()
         .id("status-bar")
@@ -487,7 +442,7 @@ fn detail(a: &AgentSummary, sightings: Option<u64>, now: DateTime<Utc>, cx: &mut
 pub fn view(view: &mut DeckardView, _window: &mut Window, cx: &mut Context<DeckardView>) -> impl IntoElement {
     let now = Utc::now();
     let Some(o) = view.overview.clone() else {
-        return v_flex().size_full().child(header(view, cx)).into_any_element();
+        return v_flex().size_full().into_any_element();
     };
     let stats = o.stats();
     let attention = o.attention(view.last_local.as_ref());
@@ -521,7 +476,7 @@ pub fn view(view: &mut DeckardView, _window: &mut Window, cx: &mut Context<Decka
         } else if view.scanning.is_some() {
             "Scanning…"
         } else {
-            "Deckard's scan didn't find any AI agents on this computer."
+            "Deckard's scans haven't found any AI agents yet."
         };
         div()
             .id("agents-empty")
@@ -557,7 +512,6 @@ pub fn view(view: &mut DeckardView, _window: &mut Window, cx: &mut Context<Decka
 
     v_flex()
         .size_full()
-        .child(header(view, cx))
         .child(stats_row)
         .children(attention_box)
         .child(h_flex().flex_1().min_h_0().mt_4().px_5().pb_4().gap_0().child(list).children(pane))

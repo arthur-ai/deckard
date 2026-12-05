@@ -51,6 +51,17 @@ impl Paths {
         self.root.join("local-scan")
     }
 
+    /// The discovery config the app owns: this machine's `local` source plus whatever the
+    /// user adds. The scheduler watches it.
+    pub fn config(&self) -> PathBuf {
+        self.root.join("discovery.yaml")
+    }
+
+    /// A device id minted for a machine whose OS gives none; see `deckard_scanner::Machine`.
+    pub fn device_id_file(&self) -> PathBuf {
+        self.root.join("device-id")
+    }
+
     fn settings_file(&self) -> PathBuf {
         self.root.join("settings.json")
     }
@@ -70,9 +81,42 @@ impl Paths {
     }
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
     /// The first run's welcome and permissions steps are done: later launches open the list.
     #[serde(default)]
     pub onboarded: bool,
+    /// Closing the window keeps Deckard scanning, with its icon in the tray.
+    #[serde(default = "yes")]
+    pub keep_in_background: bool,
+    /// Start Deckard, in the background, when this user logs in.
+    #[serde(default = "yes")]
+    pub launch_at_login: bool,
+    /// Alert when a scan finds an agent its source never reported before.
+    #[serde(default = "yes")]
+    pub notify_new_agents: bool,
+    /// Alert when a scan fails.
+    #[serde(default)]
+    pub notify_failing_scans: bool,
+    /// Alert when a scan couldn't look somewhere: refused scopes, unreadable machines,
+    /// parts of this machine the scanner couldn't read.
+    #[serde(default)]
+    pub notify_blind_spots: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            onboarded: false,
+            keep_in_background: true,
+            launch_at_login: true,
+            notify_new_agents: true,
+            notify_failing_scans: false,
+            notify_blind_spots: false,
+        }
+    }
 }

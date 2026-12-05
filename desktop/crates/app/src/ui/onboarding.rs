@@ -134,7 +134,7 @@ pub fn first_scan(view: &DeckardView, cx: &mut Context<DeckardView>) -> impl Int
                     .id("scan-elapsed")
                     .text_lg()
                     .text_color(cx.theme().foreground)
-                    .child(format!("{} s", started.elapsed().as_secs())),
+                    .child(format!("{} s", (chrono::Utc::now() - started).num_seconds().max(0))),
             )
             .child(para(
                 "Deckard is listing installed apps, browser extensions, packages, editor plugins and \
@@ -160,7 +160,7 @@ pub fn first_scan(view: &DeckardView, cx: &mut Context<DeckardView>) -> impl Int
                     Button::new("scan-retry")
                         .primary()
                         .label("Try again")
-                        .on_click(cx.listener(|this, _, window, cx| this.start_scan(window, cx))),
+                        .on_click(cx.listener(|this, _, _, cx| this.start_first_scan(cx))),
                 ),
             )
     } else {

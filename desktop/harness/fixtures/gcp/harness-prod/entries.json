@@ -1,0 +1,130 @@
+{
+  "pages": [
+    {
+      "entries": [
+        {
+          "protoPayload": {
+            "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+            "authenticationInfo": {
+              "principalEmail": "batch-job@harness-prod.iam.gserviceaccount.com"
+            },
+            "requestMetadata": {
+              "callerSuppliedUserAgent": "google-genai-sdk/1.0 gl-python/3.12"
+            },
+            "serviceName": "aiplatform.googleapis.com",
+            "methodName": "google.cloud.aiplatform.v1.PredictionService.GenerateContent",
+            "resourceName": "projects/harness-prod/locations/us-central1/publishers/google/models/gemini-2.5-flash"
+          },
+          "timestamp": "2026-11-30T10:00:00.123456789Z",
+          "logName": "projects/harness-prod/logs/cloudaudit.googleapis.com%2Fdata_access"
+        },
+        {
+          "protoPayload": {
+            "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+            "authenticationInfo": {
+              "principalEmail": "batch-job@harness-prod.iam.gserviceaccount.com"
+            },
+            "requestMetadata": {
+              "callerSuppliedUserAgent": "google-genai-sdk/1.0 gl-python/3.12"
+            },
+            "serviceName": "aiplatform.googleapis.com",
+            "methodName": "google.cloud.aiplatform.v1.PredictionService.GenerateContent",
+            "resourceName": "projects/harness-prod/locations/us-central1/publishers/google/models/gemini-2.5-pro:generateContent"
+          },
+          "timestamp": "2026-11-29T10:00:00Z",
+          "logName": "projects/harness-prod/logs/cloudaudit.googleapis.com%2Fdata_access"
+        },
+        {
+          "protoPayload": {
+            "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+            "authenticationInfo": {
+              "principalEmail": "batch-job@harness-prod.iam.gserviceaccount.com"
+            },
+            "requestMetadata": {
+              "callerSuppliedUserAgent": "google-genai-sdk/1.0 gl-python/3.12"
+            },
+            "serviceName": "aiplatform.googleapis.com",
+            "methodName": "google.cloud.aiplatform.v1.PredictionService.GenerateContent",
+            "resourceName": "projects/harness-prod/locations/europe-west4/publishers/google/models/gemini-2.5-flash"
+          },
+          "timestamp": "2026-11-28T09:00:00.5Z",
+          "logName": "projects/harness-prod/logs/cloudaudit.googleapis.com%2Fdata_access"
+        },
+        {
+          "protoPayload": {
+            "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+            "authenticationInfo": {
+              "principalEmail": "service-100000000001@gcp-sa-aiplatform-re.iam.gserviceaccount.com"
+            },
+            "requestMetadata": {
+              "callerSuppliedUserAgent": "google-genai-sdk/1.0 gl-python/3.12"
+            },
+            "serviceName": "aiplatform.googleapis.com",
+            "methodName": "google.cloud.aiplatform.v1.PredictionService.GenerateContent",
+            "resourceName": "projects/harness-prod/locations/us-central1/publishers/google/models/gemini-2.5-flash"
+          },
+          "timestamp": "2026-11-28T09:00:00Z",
+          "logName": "projects/harness-prod/logs/cloudaudit.googleapis.com%2Fdata_access"
+        },
+        {
+          "protoPayload": {
+            "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+            "authenticationInfo": {
+              "principalEmail": "someone@example.com"
+            },
+            "requestMetadata": {
+              "callerSuppliedUserAgent": "google-genai-sdk/1.0 gl-python/3.12"
+            },
+            "serviceName": "aiplatform.googleapis.com",
+            "methodName": "google.cloud.aiplatform.v1.PredictionService.GenerateContent",
+            "resourceName": "projects/harness-prod/locations/us-central1/publishers/google/models/gemini-2.5-flash"
+          },
+          "timestamp": "2026-11-28T09:00:00Z",
+          "logName": "projects/harness-prod/logs/cloudaudit.googleapis.com%2Fdata_access"
+        }
+      ]
+    },
+    {
+      "entries": [
+        {
+          "protoPayload": {
+            "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+            "authenticationInfo": {
+              "principalEmail": "run-worker@harness-prod.iam.gserviceaccount.com"
+            },
+            "requestMetadata": {
+              "callerSuppliedUserAgent": "langchain/0.3 crewai/1.0"
+            },
+            "serviceName": "aiplatform.googleapis.com",
+            "methodName": "google.cloud.aiplatform.v1.PredictionService.GenerateContent",
+            "resourceName": "projects/harness-prod/locations/us-east4/endpoints/1234567890"
+          },
+          "timestamp": "2026-11-27T09:00:00.000001Z",
+          "logName": "projects/harness-prod/logs/cloudaudit.googleapis.com%2Fdata_access"
+        },
+        {
+          "protoPayload": {
+            "authenticationInfo": {}
+          },
+          "timestamp": "2026-11-27T09:00:00Z"
+        },
+        {
+          "protoPayload": {
+            "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+            "authenticationInfo": {
+              "principalEmail": "run-worker@harness-prod.iam.gserviceaccount.com"
+            },
+            "requestMetadata": {
+              "callerSuppliedUserAgent": "google-genai-sdk/1.0 gl-python/3.12"
+            },
+            "serviceName": "aiplatform.googleapis.com",
+            "methodName": "google.cloud.aiplatform.v1.PredictionService.GenerateContent",
+            "resourceName": "projects/harness-prod/locations/us-east4/publishers/google/models/gemini-2.0-flash"
+          },
+          "timestamp": "not a time",
+          "logName": "projects/harness-prod/logs/cloudaudit.googleapis.com%2Fdata_access"
+        }
+      ]
+    }
+  ]
+}

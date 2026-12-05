@@ -1,6 +1,7 @@
 //! Deckard: find the AI agents on this computer.
 //!
-//!   deckard                 open the app
+//!   deckard                 open the app, or the window of the one already running
+//!   deckard --background    start without a window (what launch at login runs)
 //!   deckard --self-check    no window: find the bundled scanner, scan this machine, match
 //!                           what it found, and print the result. Exits non-zero on any
 //!                           failure. Uses a throwaway data folder unless --data-dir is given.
@@ -9,9 +10,15 @@
 //! `--data-dir DIR` (or DECKARD_DATA_DIR) keeps the app's data somewhere other than the
 //! platform's usual place; see `paths`.
 
+mod config_file;
+mod engine;
 mod fmt;
+mod instance;
+mod login;
+mod notify;
 mod paths;
 mod pipeline;
+mod tray;
 mod ui;
 
 use std::process::ExitCode;
@@ -21,15 +28,31 @@ use deckard_store::Store;
 
 use crate::paths::Paths;
 
-const USAGE: &str = "usage: deckard [--self-check] [--data-dir DIR] [--version]";
+const USAGE: &str = "usage: deckard [--background] [--self-check] [--data-dir DIR] [--version]";
+
+/// What the rest of the process asks of the app: the tray, other launches, the
+/// scheduler's threads and notification clicks all send one of these down one channel,
+/// which the app drains on its main thread.
+#[derive(Debug)]
+pub enum Cmd {
+    /// Show the window. The token, when another launch passed one, lets it take focus.
+    Open { activation_token: Option<String> },
+    ScanAll,
+    Quit,
+    Notice(deckard_core::schedule::Notice),
+    /// An OS notification was clicked; carries its tag.
+    Clicked(String),
+}
 
 fn main() -> ExitCode {
     let mut self_check = false;
+    let mut background = false;
     let mut data_dir: Option<std::path::PathBuf> = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
             "--self-check" => self_check = true,
+            "--background" => background = true,
             "--data-dir" => match args.next() {
                 Some(d) => data_dir = Some(d.into()),
                 None => {
@@ -63,7 +86,29 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    ui::run(paths);
+
+    // One Deckard per data folder: a second launch asks the first to show its window.
+    let token = std::env::var("XDG_ACTIVATION_TOKEN").ok().filter(|t| !t.is_empty());
+    let guard = match instance::claim(paths.root(), if background { None } else { token.as_deref() }) {
+        Ok(instance::Launch::First(guard)) => guard,
+        Ok(instance::Launch::HandedOff) => {
+            if !background {
+                eprintln!("[deckard] already running: asked it to show its window");
+            }
+            return ExitCode::SUCCESS;
+        }
+        Err(e) => {
+            eprintln!("deckard: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    // The person running the app is the operator: a source with no keys scans as their
+    // own cloud login (AWS profile or SSO, Google ADC). See `deckard_core::ambient`.
+    deckard_core::ambient::allow_own_identity(true);
+    deckard_connectors::register();
+    let secrets = std::sync::Arc::new(deckard_secrets::OsSecrets::open(paths.root()));
+    ui::run(ui::Launch { paths, guard, secrets, background });
     ExitCode::SUCCESS
 }
 

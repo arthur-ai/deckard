@@ -1,28 +1,258 @@
-//! The window: the first run's welcome, permissions and first scan, then the agents view.
+//! The app: the window (first run, then the agents, sources and settings), and what keeps
+//! running without it.
 //!
-//! One view owns the screen. A scan runs on GPUI's background executor (it blocks for the
-//! few seconds osquery takes) and reports back to the view; a timer re-renders while it
-//! runs so its progress counts up.
+//! [`AppState`] lives for the whole process, so closing the window loses nothing: the
+//! scheduler keeps scanning on its own threads and the tray icon stays. Everything outside
+//! GPUI's main thread (the tray, other launches, the scheduler's notices, notification
+//! clicks) sends a [`Cmd`] down one channel, which a task on the main thread drains.
+//!
+//! On Linux the app drops its display connection, and with it the GPU, while no window is
+//! open, and reconnects to open one (GPUI's headless windowing mode).
 
 mod agents;
 mod onboarding;
+mod settings;
+mod sources;
 
-use std::time::{Duration, Instant};
+use std::collections::HashSet;
+use std::sync::Arc;
+use std::time::Duration;
 
-use chrono::Utc;
-use deckard_scanner::Bundle;
-use deckard_store::{LocalScanRecord, Overview, Store};
-use gpui_kit::component::table::{TableEvent, TableState};
-use gpui_kit::component::*;
+use chrono::{DateTime, Utc};
+use deckard_core::schedule::{Notice, ScanKey, ScanState, ScanStatus, Scheduler};
+use deckard_core::secrets::SecretStore;
+use deckard_store::{LocalScanRecord, Overview, ScanNews, Store};
+use gpui_kit::component::{
+    button::{Button, ButtonVariants as _},
+    notification::Notification,
+    tab::{Tab, TabBar},
+    table::{TableEvent, TableState},
+    *,
+};
 use gpui_kit::*;
+use smol::channel::Receiver;
 
-use crate::paths::Paths;
-use crate::pipeline::{self, Finished};
+use crate::engine::{self, Sources};
+use crate::instance::Guard;
+use crate::notify::{self, Click};
+use crate::paths::{Paths, Settings};
+use crate::tray::Tray;
+use crate::{Cmd, pipeline};
 
 use agents::AgentsTable;
+use sources::SourcesPanel;
 
 /// The Wayland app id and the desktop file's name.
 pub const APP_ID: &str = "ai.arthur.deckard";
+
+/// What `main` hands the app.
+pub struct Launch {
+    pub paths: Paths,
+    pub guard: Guard,
+    pub secrets: Arc<deckard_secrets::OsSecrets>,
+    /// Start with no window, as launch at login does.
+    pub background: bool,
+}
+
+// ---------------------------------------------------------------- app-wide state
+
+pub struct AppState {
+    pub paths: Paths,
+    pub sources: Arc<dyn Sources>,
+    secrets: Arc<dyn SecretStore>,
+    /// Where credentials are kept, as the user reads it, and what to warn about that.
+    pub keychain: String,
+    pub keychain_warning: Option<String>,
+    /// Where the scheduler sends its notices; `None` in tests, which never start one.
+    notices: Option<std::sync::mpsc::Sender<Notice>>,
+    scheduler: Option<Scheduler>,
+    pub scheduler_error: Option<String>,
+    pub statuses: Vec<ScanStatus>,
+    /// Whether settings changes write this user's real login items.
+    autostart: bool,
+    window: Option<AnyWindowHandle>,
+    view: Option<WeakEntity<DeckardView>>,
+    _tray: Option<Tray>,
+    guard: Option<Guard>,
+}
+
+impl Global for AppState {}
+
+impl AppState {
+    /// State with no scheduler, tray or login items: for tests.
+    #[cfg(test)]
+    pub fn detached(paths: Paths, sources: Arc<dyn Sources>) -> Self {
+        Self {
+            paths,
+            sources,
+            secrets: Arc::new(deckard_core::secrets::MemorySecrets::default()),
+            keychain: "a test keychain".into(),
+            keychain_warning: None,
+            notices: None,
+            scheduler: None,
+            scheduler_error: None,
+            statuses: Vec::new(),
+            autostart: false,
+            window: None,
+            view: None,
+            _tray: None,
+            guard: None,
+        }
+    }
+}
+
+/// Start the scheduler if it isn't running.
+fn ensure_scheduler(cx: &mut App) -> Result<(), String> {
+    let s = cx.global::<AppState>();
+    if s.scheduler.is_some() {
+        return Ok(());
+    }
+    let Some(notices) = s.notices.clone() else {
+        return Err("Deckard's scheduler isn't running.".into());
+    };
+    let started = engine::start_scheduler(&s.paths, s.secrets.clone(), notices);
+    let s = cx.global_mut::<AppState>();
+    match started {
+        Ok(scheduler) => {
+            s.scheduler = Some(scheduler);
+            s.scheduler_error = None;
+            Ok(())
+        }
+        Err(e) => {
+            eprintln!("[deckard] the scheduler could not start: {e}");
+            s.scheduler_error = Some(e.clone());
+            Err(e)
+        }
+    }
+}
+
+/// The sources the config holds, by id, with this computer's always among them.
+pub fn configured_ids(cx: &App) -> HashSet<String> {
+    let s = cx.global::<AppState>();
+    let mut ids: HashSet<String> = s.statuses.iter().map(|x| x.key.source_id.clone()).collect();
+    if let Ok(list) = s.sources.list() {
+        ids.extend(list.iter().map(|d| engine::source_id(&d.vendor, &d.name)));
+    }
+    ids.insert(pipeline::source_id());
+    ids
+}
+
+/// Scan one source now, or every source. Doesn't touch the view: callers inside it
+/// notify it themselves.
+pub fn scan(cx: &mut App, source_id: Option<&str>) -> Result<(), String> {
+    ensure_scheduler(cx)?;
+    let mut ids: Vec<String> = match source_id {
+        Some(id) => vec![id.to_string()],
+        None => configured_ids(cx).into_iter().collect(),
+    };
+    ids.sort();
+    let s = cx.global::<AppState>();
+    let scheduler = s.scheduler.as_ref().expect("started above");
+    let errors: Vec<String> = ids.iter().filter_map(|id| scheduler.run_now(id, None).err().map(|e| e.0)).collect();
+    refresh_statuses(cx);
+    if errors.is_empty() { Ok(()) } else { Err(errors.join("; ")) }
+}
+
+/// Have the scheduler read the config again now, after the Sources screen changed it.
+pub fn reload_config(cx: &mut App) -> Result<(), String> {
+    match &cx.global::<AppState>().scheduler {
+        Some(s) => s.reload_now().map_err(|e| e.0),
+        None => Ok(()),
+    }
+}
+
+fn refresh_statuses(cx: &mut App) {
+    let statuses = cx.global::<AppState>().scheduler.as_ref().map(Scheduler::statuses);
+    if let Some(statuses) = statuses {
+        cx.global_mut::<AppState>().statuses = statuses;
+    }
+}
+
+/// Save the settings and apply what they change outside the app.
+pub fn apply_settings(new: &Settings, cx: &mut App) -> Result<(), String> {
+    let s = cx.global::<AppState>();
+    s.paths.save_settings(new).map_err(|e| format!("Couldn't save the settings: {e}"))?;
+    if s.autostart {
+        crate::login::apply_for_user(new.launch_at_login && new.keep_in_background)
+            .map_err(|e| format!("Couldn't change launch at login: {e}"))?;
+    }
+    Ok(())
+}
+
+/// Run `f` on the open window's view, if there is one.
+fn with_view<R>(cx: &mut App, f: impl FnOnce(&mut DeckardView, &mut Window, &mut Context<DeckardView>) -> R) -> Option<R> {
+    let s = cx.global::<AppState>();
+    let handle = s.window?;
+    let view = s.view.as_ref()?.upgrade()?;
+    handle.update(cx, |_, window, cx| view.update(cx, |v, cx| f(v, window, cx))).ok()
+}
+
+/// What the scheduler reported, on the main thread.
+pub fn handle_notice(notice: Notice, cx: &mut App) {
+    refresh_statuses(cx);
+    match notice {
+        Notice::ScanFinished(key, event) => scan_finished(key, event, cx),
+        Notice::ConfigRejected(why) => {
+            eprintln!("[deckard] config rejected: {why}");
+            with_view(cx, |v, window, cx| {
+                window.push_notification(Notification::error(why).title("Deckard couldn't use the changed sources"), cx);
+                v.on_statuses(cx);
+            });
+        }
+        Notice::NeedsRestart(what) => {
+            with_view(cx, |v, window, cx| {
+                window.push_notification(Notification::warning(what).title("Takes effect when Deckard restarts"), cx);
+                v.on_statuses(cx);
+            });
+        }
+        Notice::ConfigApplied | Notice::ScanStarted(_) => {
+            with_view(cx, |v, _, cx| v.on_statuses(cx));
+        }
+    }
+}
+
+/// Tell the user what a finished scan found: one OS notification at most, and a line in
+/// the window.
+fn scan_finished(key: ScanKey, event: deckard_core::Event, cx: &mut App) {
+    let paths = cx.global::<AppState>().paths.clone();
+    let read = || -> anyhow::Result<(Option<ScanNews>, Option<LocalScanRecord>)> {
+        let store = Store::open(&paths.database())?;
+        let news = store.scan_news(&event)?;
+        let local = if key.source_id == pipeline::source_id() { store.last_local_scan()? } else { None };
+        Ok((news, local))
+    };
+    let (news, local) = match read() {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("[deckard] could not read the scan's news: {e:#}");
+            (None, None)
+        }
+    };
+    let Some(news) = news else {
+        with_view(cx, |v, _, cx| v.reload(cx));
+        return;
+    };
+    let decision = notify::decide(&news, local.as_ref(), &paths.settings());
+    eprintln!(
+        "[deckard] scan of {} finished: ok={} baseline={} new={} alerts={}",
+        notify::source_label(&news),
+        news.succeeded,
+        news.baseline,
+        news.new_agents.len(),
+        decision.alerts.len()
+    );
+    for alert in decision.alerts {
+        cx.show_system_notification(SystemNotification {
+            tag: alert.tag.into(),
+            title: alert.title.into(),
+            body: alert.body.into(),
+            actions: vec![],
+        });
+    }
+    with_view(cx, |v, window, cx| v.on_scan_finished(&key, &news, decision.summary, window, cx));
+}
+
+// ---------------------------------------------------------------- the view
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
@@ -30,64 +260,80 @@ pub enum Screen {
     Permissions,
     /// The first run's scan: progress, then the list, or what went wrong.
     FirstScan,
+    Main,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Page {
     Agents,
+    Sources,
+    Settings,
 }
 
 pub struct DeckardView {
     paths: Paths,
     store: Result<Store, String>,
     pub(crate) screen: Screen,
+    pub(crate) tab: Page,
     pub(crate) overview: Option<Overview>,
     pub(crate) last_local: Option<LocalScanRecord>,
-    pub(crate) last_elapsed: Option<Duration>,
     pub(crate) table: Entity<TableState<AgentsTable>>,
     pub(crate) selected: Option<(String, String)>,
-    /// When the scan in progress started.
-    pub(crate) scanning: Option<Instant>,
-    /// Why the latest scan failed, until the next one starts.
+    pub(crate) sources: Entity<SourcesPanel>,
+    pub(crate) settings: Settings,
+    /// When the earliest scan still running started.
+    pub(crate) scanning: Option<DateTime<Utc>>,
+    /// Why the first run's scan failed, until it's tried again.
     pub(crate) scan_error: Option<String>,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
 
 impl DeckardView {
-    pub fn new(paths: Paths, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let paths = cx.global::<AppState>().paths.clone();
         let store = Store::open(&paths.database()).map_err(|e| e.to_string());
         let table = cx.new(|cx| TableState::new(AgentsTable::default(), window, cx));
+        let sources = cx.new(|cx| SourcesPanel::new(window, cx));
         let subscriptions = vec![cx.subscribe_in(&table, window, |this, table, event: &TableEvent, _, cx| {
             if let TableEvent::SelectRow(ix) = event {
                 this.selected = table.read(cx).delegate().key_at(*ix);
                 cx.notify();
             }
         })];
-        let screen = if paths.settings().onboarded { Screen::Agents } else { Screen::Welcome };
+        let settings = paths.settings();
+        let screen = if settings.onboarded { Screen::Main } else { Screen::Welcome };
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         let mut this = Self {
             paths,
             store,
             screen,
+            tab: Page::Agents,
             overview: None,
             last_local: None,
-            last_elapsed: None,
             table,
             selected: None,
+            sources,
+            settings,
             scanning: None,
             scan_error: None,
             focus,
             _subscriptions: subscriptions,
         };
         this.reload(cx);
+        this.on_statuses(cx);
         this
     }
 
-    /// Re-read the inventory into the view.
+    /// Re-read the inventory into the view: the sources the config still holds.
     pub(crate) fn reload(&mut self, cx: &mut Context<Self>) {
         let Ok(store) = &self.store else { return };
         let now = Utc::now();
         let last_local = store.last_local_scan().ok().flatten();
         match store.overview(now) {
-            Ok(o) => {
+            Ok(mut o) => {
+                o.retain_sources(&configured_ids(cx));
                 if self.selected.as_ref().is_none_or(|k| !o.agents.iter().any(|a| &a.key() == k)) {
                     self.selected = o.agents.iter().find(|a| a.is_current()).map(|a| a.key());
                 }
@@ -104,12 +350,76 @@ impl DeckardView {
         cx.notify();
     }
 
+    /// The scheduler's statuses changed.
+    pub(crate) fn on_statuses(&mut self, cx: &mut Context<Self>) {
+        let running = cx
+            .global::<AppState>()
+            .statuses
+            .iter()
+            .filter_map(|s| match s.state {
+                ScanState::Running { started_at } => Some(started_at),
+                _ => None,
+            })
+            .min();
+        let was = self.scanning;
+        self.scanning = running;
+        if was.is_none() && running.is_some() {
+            // Count the seconds up while it runs.
+            cx.spawn(async move |this, cx| {
+                loop {
+                    cx.background_executor().timer(Duration::from_millis(500)).await;
+                    let running = this.update(cx, |view, cx| {
+                        cx.notify();
+                        view.scanning.is_some()
+                    });
+                    if !matches!(running, Ok(true)) {
+                        break;
+                    }
+                }
+            })
+            .detach();
+        }
+        self.sources.update(cx, |_, cx| cx.notify());
+        cx.notify();
+    }
+
+    fn on_scan_finished(
+        &mut self,
+        key: &ScanKey,
+        news: &ScanNews,
+        summary: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.on_statuses(cx);
+        self.reload(cx);
+        if self.screen == Screen::FirstScan && key.source_id == pipeline::source_id() {
+            if news.succeeded {
+                self.settings.onboarded = true;
+                if let Err(e) = self.paths.save_settings(&self.settings) {
+                    eprintln!("[deckard] could not save settings: {e}");
+                }
+                self.go(Screen::Main, window, cx);
+            } else {
+                // The first run stays on the scan screen with the reason and a way to try again.
+                self.scan_error = Some(news.error.clone().unwrap_or_else(|| "The scan failed.".into()));
+            }
+        }
+        if let Some(summary) = summary {
+            if self.screen == Screen::Main {
+                let n = if news.succeeded { Notification::info(summary) } else { Notification::warning(summary) };
+                window.push_notification(n, cx);
+            }
+        }
+        cx.notify();
+    }
+
     pub(crate) fn go(&mut self, screen: Screen, window: &mut Window, cx: &mut Context<Self>) {
         self.screen = screen;
         if screen == Screen::FirstScan {
-            self.start_scan(window, cx);
+            self.start_first_scan(cx);
         }
-        if screen == Screen::Agents {
+        if screen == Screen::Main && self.tab == Page::Agents {
             let focus = self.table.read(cx).focus_handle(cx);
             window.focus(&focus, cx);
         } else {
@@ -118,73 +428,89 @@ impl DeckardView {
         cx.notify();
     }
 
-    pub(crate) fn start_scan(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.scanning.is_some() {
-            return;
+    pub(crate) fn set_tab(&mut self, tab: Page, window: &mut Window, cx: &mut Context<Self>) {
+        self.tab = tab;
+        if tab == Page::Sources {
+            self.sources.update(cx, |p, cx| p.refresh(cx));
         }
-        self.scanning = Some(Instant::now());
-        self.scan_error = None;
+        if tab == Page::Agents {
+            self.reload(cx);
+            let focus = self.table.read(cx).focus_handle(cx);
+            window.focus(&focus, cx);
+        }
         cx.notify();
-
-        let paths = self.paths.clone();
-        let work = cx.background_spawn(async move {
-            let bundle = Bundle::locate().map_err(|e| e.to_string())?;
-            pipeline::scan_this_machine(&paths, &bundle).map_err(|e| e.to_string())
-        });
-        cx.spawn_in(window, async move |this, cx| {
-            let result = work.await;
-            let _ = this.update_in(cx, |view, window, cx| view.finish_scan(result, window, cx));
-        })
-        .detach();
-
-        // Count the seconds up while it runs.
-        cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor().timer(Duration::from_millis(250)).await;
-                let running = this.update(cx, |view, cx| {
-                    cx.notify();
-                    view.scanning.is_some()
-                });
-                if !matches!(running, Ok(true)) {
-                    break;
-                }
-            }
-        })
-        .detach();
     }
 
-    fn finish_scan(&mut self, result: Result<Finished, String>, window: &mut Window, cx: &mut Context<Self>) {
-        self.scanning = None;
-        match &result {
-            Ok(done) => {
-                eprintln!(
-                    "[deckard] scan {} in {:?}: {} rows, {:?} agents, error {:?}",
-                    done.record.state,
-                    done.elapsed,
-                    done.record.rows.unwrap_or(0),
-                    done.agents,
-                    done.error()
-                );
-                self.last_elapsed = Some(done.elapsed);
-                self.scan_error = done.error().map(str::to_string);
-            }
-            Err(e) => {
-                eprintln!("[deckard] scan could not run: {e}");
-                self.scan_error = Some(e.clone());
-            }
+    /// The first run's scan of this computer, through the scheduler like every other.
+    pub(crate) fn start_first_scan(&mut self, cx: &mut Context<Self>) {
+        self.scan_error = None;
+        if let Err(e) = scan(cx, Some(&pipeline::source_id())) {
+            self.scan_error = Some(e);
         }
-        self.reload(cx);
-        // The first run moves on to the list once a scan worked; a failure stays on the
-        // scan screen with the reason and a way to try again.
-        if self.screen == Screen::FirstScan && self.scan_error.is_none() {
-            let mut s = self.paths.settings();
-            s.onboarded = true;
-            if let Err(e) = self.paths.save_settings(&s) {
-                eprintln!("[deckard] could not save settings: {e}");
+        self.on_statuses(cx);
+    }
+
+    pub(crate) fn scan_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Err(e) = scan(cx, None) {
+            window.push_notification(Notification::error(e).title("Deckard couldn't start the scans"), cx);
+        }
+        self.on_statuses(cx);
+    }
+
+    /// Open what a clicked notification points at.
+    pub(crate) fn show_click(&mut self, click: &Click, window: &mut Window, cx: &mut Context<Self>) {
+        if self.screen != Screen::Main {
+            return;
+        }
+        match click {
+            Click::Agent { source_id, external_id } => {
+                self.set_tab(Page::Agents, window, cx);
+                let key = (source_id.clone(), external_id.clone());
+                let ix = self.table.read(cx).delegate().index_of(&key);
+                self.selected = Some(key);
+                if let Some(ix) = ix {
+                    self.table.update(cx, |t, cx| t.set_selected_row(ix, cx));
+                }
             }
-            self.go(Screen::Agents, window, cx);
+            Click::Source { source_id } => {
+                self.set_tab(Page::Sources, window, cx);
+                self.sources.update(cx, |p, cx| p.highlight(source_id, cx));
+            }
         }
         cx.notify();
+    }
+
+    pub(crate) fn change_settings(&mut self, change: impl FnOnce(&mut Settings), window: &mut Window, cx: &mut Context<Self>) {
+        let mut new = self.settings.clone();
+        change(&mut new);
+        match apply_settings(&new, cx) {
+            Ok(()) => self.settings = new,
+            Err(e) => window.push_notification(Notification::error(e), cx),
+        }
+        cx.notify();
+    }
+
+    /// Ctrl+1/2/3 (Cmd on macOS) switch pages, whatever has focus.
+    fn on_shortcut(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.screen == Screen::Main && event.keystroke.modifiers.secondary(cx) {
+            let page = match event.keystroke.key.as_str() {
+                "1" => Some(Page::Agents),
+                "2" => Some(Page::Sources),
+                "3" => Some(Page::Settings),
+                // Ctrl+N: add a source.
+                "n" => {
+                    self.set_tab(Page::Sources, window, cx);
+                    self.sources.update(cx, |p, cx| p.start_picking(window, cx));
+                    cx.stop_propagation();
+                    None
+                }
+                _ => None,
+            };
+            if let Some(page) = page {
+                self.set_tab(page, window, cx);
+                cx.stop_propagation();
+            }
+        }
     }
 
     fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -195,9 +521,98 @@ impl DeckardView {
         match self.screen {
             Screen::Welcome => self.go(Screen::Permissions, window, cx),
             Screen::Permissions => self.go(Screen::FirstScan, window, cx),
-            Screen::FirstScan if self.scanning.is_none() && self.scan_error.is_some() => self.start_scan(window, cx),
+            Screen::FirstScan if self.scanning.is_none() && self.scan_error.is_some() => self.start_first_scan(cx),
             _ => {}
         }
+    }
+
+    fn header(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let scanning = self.scanning;
+        let agents = self.overview.as_ref().map_or(0, |o| o.agents.iter().filter(|a| a.is_current()).count());
+        let tab_ix = match self.tab {
+            Page::Agents => 0,
+            Page::Sources => 1,
+            Page::Settings => 2,
+        };
+        v_flex()
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .child(
+                h_flex()
+                    .px_5()
+                    .pt_3()
+                    .pb_1()
+                    .gap_3()
+                    .items_center()
+                    .child(
+                        div()
+                            .size(px(26.))
+                            .rounded_md()
+                            .bg(cx.theme().primary)
+                            .text_color(cx.theme().primary_foreground)
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .font_weight(FontWeight::BOLD)
+                            .child("D"),
+                    )
+                    .child(div().text_xl().font_weight(FontWeight::SEMIBOLD).child("Deckard"))
+                    .child(div().text_sm().text_color(cx.theme().muted_foreground).child("AI agents on this computer and in your clouds"))
+                    .child(div().flex_1())
+                    .children(scanning.map(|s| {
+                        div()
+                            .id("scan-progress")
+                            .text_sm()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(format!("Scanning… {} s", (Utc::now() - s).num_seconds().max(0)))
+                    }))
+                    .child(
+                        Button::new("scan-now")
+                            .primary()
+                            .label(if scanning.is_some() { "Scanning…" } else { "Scan now" })
+                            .loading(scanning.is_some())
+                            .disabled(scanning.is_some())
+                            .on_click(cx.listener(|this, _, window, cx| this.scan_all(window, cx))),
+                    ),
+            )
+            .child(
+                TabBar::new("main-tabs")
+                    .underline()
+                    .px_3()
+                    .selected_index(tab_ix)
+                    .on_click(cx.listener(|this, ix: &usize, window, cx| {
+                        let tab = match ix {
+                            0 => Page::Agents,
+                            1 => Page::Sources,
+                            _ => Page::Settings,
+                        };
+                        this.set_tab(tab, window, cx);
+                    }))
+                    .child(Tab::new().label(format!("Agents ({agents})")))
+                    .child(Tab::new().label("Sources"))
+                    .child(Tab::new().label("Settings")),
+            )
+            .children(cx.global::<AppState>().scheduler_error.clone().map(|e| {
+                div()
+                    .id("scheduler-error")
+                    .mx_5()
+                    .mb_2()
+                    .p_2()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(cx.theme().danger)
+                    .text_sm()
+                    .child(format!("Deckard can't scan on a schedule: {e}"))
+            }))
+    }
+
+    fn main(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let body = match self.tab {
+            Page::Agents => agents::view(self, window, cx).into_any_element(),
+            Page::Sources => div().flex_1().min_h_0().child(self.sources.clone()).into_any_element(),
+            Page::Settings => settings::view(self, cx).into_any_element(),
+        };
+        v_flex().size_full().child(self.header(cx)).child(v_flex().flex_1().min_h_0().child(body))
     }
 }
 
@@ -213,12 +628,13 @@ impl Render for DeckardView {
             (Ok(_), Screen::Welcome) => onboarding::welcome(cx).into_any_element(),
             (Ok(_), Screen::Permissions) => onboarding::permissions(cx).into_any_element(),
             (Ok(_), Screen::FirstScan) => onboarding::first_scan(self, cx).into_any_element(),
-            (Ok(_), Screen::Agents) => agents::view(self, window, cx).into_any_element(),
+            (Ok(_), Screen::Main) => self.main(window, cx).into_any_element(),
         };
         div()
             .id("deckard")
             .key_context("Deckard")
             .track_focus(&self.focus)
+            .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| this.on_shortcut(e, window, cx)))
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| this.on_key(e, window, cx)))
             .size_full()
             .bg(cx.theme().background)
@@ -227,27 +643,190 @@ impl Render for DeckardView {
     }
 }
 
-pub fn run(paths: Paths) {
-    let launched = Instant::now();
-    gpui_kit::application()
-        .with_assets(gpui_kit::assets::Assets)
-        .with_quit_mode(QuitMode::LastWindowClosed)
+// ---------------------------------------------------------------- the window
+
+fn window_options(cx: &App) -> WindowOptions {
+    WindowOptions {
+        window_bounds: Some(WindowBounds::centered(None, size(px(1240.), px(800.)), cx)),
+        titlebar: Some(TitlebarOptions { title: Some("Deckard".into()), ..Default::default() }),
+        app_id: Some(APP_ID.into()),
+        ..Default::default()
+    }
+}
+
+/// Show the window: bring the open one forward, or open one.
+fn open_window(cx: &mut App) {
+    if let Some(handle) = cx.global::<AppState>().window {
+        if handle.update(cx, |_, window, _| window.activate_window()).is_ok() {
+            return;
+        }
+    }
+    match gpui_kit::open_window(window_options(cx), cx, |window, cx| cx.new(|cx| DeckardView::new(window, cx))) {
+        Ok((handle, view)) => {
+            let s = cx.global_mut::<AppState>();
+            s.window = Some(handle);
+            s.view = Some(view.downgrade());
+            cx.activate(true);
+        }
+        Err(e) => eprintln!("[deckard] could not open a window: {e:#}"),
+    }
+}
+
+/// Show the window, connecting to the display first when the app is headless.
+async fn open(activation_token: Option<String>, cx: &mut AsyncApp) {
+    #[cfg(target_os = "linux")]
+    {
+        if cx.update(|cx| cx.graphical_environment().is_none()) {
+            let mut env = GraphicalEnvironment::detect();
+            env.activation_token = activation_token;
+            let switch = cx.update(|cx| cx.request_windowing(WindowingRequest::Windowed(env)));
+            if let Err(e) = switch.await {
+                eprintln!("[deckard] could not connect to the display: {e:#}");
+                return;
+            }
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = activation_token;
+    cx.update(open_window);
+}
+
+/// The window closed: keep scanning in the background, or quit, as the user chose.
+fn window_closed(cx: &mut App) {
+    if !cx.windows().is_empty() {
+        return;
+    }
+    let s = cx.global_mut::<AppState>();
+    s.window = None;
+    s.view = None;
+    if !s.paths.settings().keep_in_background {
+        quit(cx);
+        return;
+    }
+    #[cfg(target_os = "linux")]
+    if cx.graphical_environment().is_some() {
+        let switch = cx.request_windowing(WindowingRequest::Headless);
+        cx.spawn(async move |_| {
+            if let Err(e) = switch.await {
+                eprintln!("[deckard] could not let go of the display: {e:#}");
+            }
+        })
+        .detach();
+    }
+}
+
+fn quit(cx: &mut App) {
+    let s = cx.global_mut::<AppState>();
+    let scheduler = s.scheduler.take();
+    let guard = s.guard.take();
+    s._tray = None;
+    if let Some(scheduler) = scheduler {
+        scheduler.shutdown();
+    }
+    drop(guard);
+    cx.quit();
+}
+
+async fn serve(rx: Receiver<Cmd>, cx: &mut AsyncApp) {
+    while let Ok(cmd) = rx.recv().await {
+        match cmd {
+            Cmd::Open { activation_token } => open(activation_token, cx).await,
+            Cmd::ScanAll => cx.update(|cx| {
+                if let Err(e) = scan(cx, None) {
+                    eprintln!("[deckard] scan now: {e}");
+                }
+                with_view(cx, |v, _, cx| v.on_statuses(cx));
+            }),
+            Cmd::Quit => {
+                cx.update(quit);
+                break;
+            }
+            Cmd::Notice(notice) => cx.update(|cx| handle_notice(notice, cx)),
+            Cmd::Clicked(tag) => {
+                eprintln!("[deckard] notification clicked: {tag}");
+                open(None, cx).await;
+                if let Some(click) = Click::parse(&tag) {
+                    cx.update(|cx| with_view(cx, |v, window, cx| v.show_click(&click, window, cx)));
+                }
+            }
+        }
+    }
+}
+
+pub fn run(launch: Launch) {
+    let Launch { paths, mut guard, secrets, background } = launch;
+    let (tx, rx) = smol::channel::unbounded();
+
+    let open_tx = tx.clone();
+    if let Err(e) = guard.serve(move |crate::instance::Request::Open { activation_token }| {
+        let _ = open_tx.send_blocking(Cmd::Open { activation_token });
+    }) {
+        eprintln!("[deckard] other launches can't reach this one: {e}");
+    }
+
+    // The scheduler's notices come from its own threads, on a std channel.
+    let (notices, notices_rx) = std::sync::mpsc::channel::<Notice>();
+    let notice_tx = tx.clone();
+    std::thread::Builder::new()
+        .name("notices".into())
+        .spawn(move || {
+            while let Ok(n) = notices_rx.recv() {
+                if notice_tx.send_blocking(Cmd::Notice(n)).is_err() {
+                    break;
+                }
+            }
+        })
+        .expect("a thread");
+
+    #[cfg(target_os = "linux")]
+    let app = {
+        let app = gpui_kit::platform::linux(WindowingModes::all());
+        if background { app.with_windowing(WindowingRequest::Headless) } else { app }
+    };
+    #[cfg(not(target_os = "linux"))]
+    let app = gpui_kit::application();
+
+    app.with_assets(gpui_kit::assets::Assets)
+        // Keep running with no window open: the tray and other launches bring one back.
+        .with_quit_mode(QuitMode::Explicit)
         .run(move |cx| {
             gpui_kit::init(cx);
             cx.set_app_identity(APP_ID, "Deckard");
-            let options = WindowOptions {
-                window_bounds: Some(WindowBounds::centered(None, size(px(1240.), px(800.)), cx)),
-                titlebar: Some(TitlebarOptions { title: Some("Deckard".into()), ..Default::default() }),
-                app_id: Some(APP_ID.into()),
-                ..Default::default()
-            };
-            match gpui_kit::open_window(options, cx, move |window, cx| cx.new(|cx| DeckardView::new(paths, window, cx))) {
-                Ok(_) => eprintln!("[deckard] window open in {:?}", launched.elapsed()),
-                Err(e) => {
-                    eprintln!("deckard: could not open a window: {e:#}");
-                    cx.quit();
-                }
+            cx.on_window_closed(|cx, _| window_closed(cx)).detach();
+            let click_tx = tx.clone();
+            // Replaces gpui-component's own handler: this app routes clicks itself.
+            cx.on_system_notification_response(move |response, _| {
+                let _ = click_tx.try_send(Cmd::Clicked(response.tag.to_string()));
+            });
+            let settings = paths.settings();
+            cx.set_global(AppState {
+                paths: paths.clone(),
+                sources: Arc::new(engine::Core { config: paths.config(), secrets: secrets.clone() }),
+                secrets: secrets.clone(),
+                keychain: secrets.describe(),
+                keychain_warning: secrets.warning(),
+                notices: Some(notices),
+                scheduler: None,
+                scheduler_error: None,
+                statuses: Vec::new(),
+                autostart: true,
+                window: None,
+                view: None,
+                _tray: Some(Tray::show(tx.clone())),
+                guard: Some(guard),
+            });
+            if let Err(e) = crate::login::apply_for_user(settings.launch_at_login && settings.keep_in_background) {
+                eprintln!("[deckard] launch at login: {e}");
             }
+            // Until the first run is done, the first scan starts the scheduler.
+            if settings.onboarded {
+                let _ = ensure_scheduler(cx);
+                refresh_statuses(cx);
+            }
+            if !background || !settings.onboarded {
+                open_window(cx);
+            }
+            cx.spawn(async move |cx| serve(rx, cx).await).detach();
         });
 }
 
@@ -257,7 +836,7 @@ pub fn run(paths: Paths) {
 // events to whatever has focus, as on a desktop.
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     // `use gpui_kit::*` glob-imports GPUI's `test` attribute macro, which shadows the
     // built-in `#[test]` that `#[gpui_kit::test]` expands to.
@@ -265,17 +844,41 @@ mod tests {
     use deckard_core::Sink as _;
     use gpui_kit::test::TestWindowExt as _;
 
-    fn open(paths: Paths, cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<DeckardView>) {
+    pub(crate) fn open_with(
+        paths: Paths,
+        sources: Arc<dyn Sources>,
+        cx: &mut TestAppContext,
+    ) -> (AnyWindowHandle, Entity<DeckardView>) {
         cx.update(|cx| {
             gpui_kit::init(cx);
+            cx.set_app_identity(APP_ID, "Deckard");
+            cx.set_global(AppState::detached(paths, sources));
             let bounds = Bounds { origin: Point::default(), size: size(px(1240.), px(800.)) };
-            gpui_kit::open_window(
+            let (handle, view) = gpui_kit::open_window(
                 WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
                 cx,
-                move |window, cx| cx.new(|cx| DeckardView::new(paths, window, cx)),
+                move |window, cx| cx.new(|cx| DeckardView::new(window, cx)),
             )
-            .expect("test window")
+            .expect("test window");
+            let s = cx.global_mut::<AppState>();
+            s.window = Some(handle);
+            s.view = Some(view.downgrade());
+            (handle, view)
         })
+    }
+
+    fn open(paths: Paths, cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<DeckardView>) {
+        open_with(paths, Arc::new(sources::tests::FakeSources::default()), cx)
+    }
+
+    fn onboarded(dir: &std::path::Path) -> Paths {
+        let paths = Paths::at(dir);
+        paths.save_settings(&Settings { onboarded: true, ..Default::default() }).unwrap();
+        paths
+    }
+
+    fn fixture() -> Vec<serde_json::Value> {
+        serde_json::from_str(include_str!("../../../store/tests/fixtures/engine-local-scan.json")).unwrap()
     }
 
     #[gpui_kit::test]
@@ -289,23 +892,31 @@ mod tests {
             window.render_frame(cx);
         })
         .unwrap();
-        // Enter again would start a real scan; the step after the welcome is enough here.
         cx.update(|cx| assert_eq!(view.read(cx).screen, Screen::Permissions));
+        // Enter again starts the first scan, through the scheduler; with none here, the
+        // scan screen says why instead of hanging.
+        cx.update_window(window, |_, window, cx| {
+            window.press("enter", cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+        cx.update(|cx| {
+            let v = view.read(cx);
+            assert_eq!(v.screen, Screen::FirstScan);
+            assert!(v.scan_error.as_deref().unwrap_or("").contains("scheduler"), "{:?}", v.scan_error);
+        });
     }
 
     #[gpui_kit::test]
     fn a_later_launch_opens_the_list_and_selecting_a_row_shows_that_agent(cx: &mut TestAppContext) {
         let dir = tempfile::tempdir().unwrap();
-        let paths = Paths::at(dir.path());
-        paths.save_settings(&crate::paths::Settings { onboarded: true }).unwrap();
-        let events: Vec<serde_json::Value> =
-            serde_json::from_str(include_str!("../../../store/tests/fixtures/engine-local-scan.json")).unwrap();
-        Store::open(&paths.database()).unwrap().publish(&events).unwrap();
+        let paths = onboarded(dir.path());
+        Store::open(&paths.database()).unwrap().publish(&fixture()).unwrap();
 
         let (window, view) = open(paths, cx);
         cx.update(|cx| {
             let v = view.read(cx);
-            assert_eq!(v.screen, Screen::Agents);
+            assert_eq!(v.screen, Screen::Main);
             assert_eq!(v.table.read(cx).delegate().names(), ["Claude Code", "Claude in Chrome"]);
             assert_eq!(v.selected.as_ref().map(|k| k.1.ends_with(":claude-code")), Some(true), "the first agent is shown");
         });
@@ -320,5 +931,83 @@ mod tests {
             let k = view.read(cx).selected.clone().unwrap();
             assert!(k.1.ends_with(":claude-in-chrome"), "{k:?}");
         });
+    }
+
+    /// The fixture's scan, re-dated, with one agent the first scan didn't have.
+    fn rescan_with_new_agent(first: &[serde_json::Value]) -> (Vec<serde_json::Value>, serde_json::Value) {
+        let later = |e: &mut serde_json::Value, at: &str| {
+            e["observed_at"] = at.into();
+            if e["event_type"] == "arthur.discovery.scan_outcome" {
+                e["outcome"]["started_at"] = "2030-01-01T00:00:00Z".into();
+                e["outcome"]["finished_at"] = at.into();
+            }
+        };
+        let mut events: Vec<serde_json::Value> = first.to_vec();
+        for e in &mut events {
+            later(e, "2030-01-01T00:00:10Z");
+        }
+        let template = events.iter().find(|e| e["event_type"] == "arthur.discovery.agent").unwrap().clone();
+        let mut new = template;
+        new["agent"]["external_id"] = "this-machine:new-agent".into();
+        new["agent"]["name"] = "Brand New Agent".into();
+        events.insert(0, new);
+        let outcome = events.iter().find(|e| e["event_type"] == "arthur.discovery.scan_outcome").unwrap().clone();
+        (events, outcome)
+    }
+
+    #[gpui_kit::test]
+    fn a_new_agent_notifies_once_and_clicking_it_opens_that_agent(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = onboarded(dir.path());
+        let first = fixture();
+        let mut store = Store::open(&paths.database()).unwrap();
+        store.publish(&first).unwrap();
+        let (window, view) = open(paths.clone(), cx);
+        let key = ScanKey { source_id: pipeline::source_id(), config_name: pipeline::CONFIG_NAME.into() };
+
+        // The first scan is the baseline: a line in the window, no OS notification.
+        let outcome = first.iter().find(|e| e["event_type"] == "arthur.discovery.scan_outcome").unwrap().clone();
+        cx.update(|cx| handle_notice(Notice::ScanFinished(key.clone(), outcome), cx));
+        assert!(cx.shown_system_notifications().is_empty());
+
+        // The next scan finds one agent it never reported.
+        let (events, outcome) = rescan_with_new_agent(&first);
+        store.publish(&events).unwrap();
+        cx.update(|cx| handle_notice(Notice::ScanFinished(key, outcome), cx));
+        let shown = cx.shown_system_notifications();
+        assert_eq!(shown.len(), 1, "{shown:?}");
+        assert_eq!(shown[0].title.as_ref(), "New AI agent on this computer");
+        assert_eq!(shown[0].body.as_ref(), "Brand New Agent");
+
+        // Clicking it opens that agent.
+        cx.update(|cx| view.update(cx, |v, _| v.tab = Page::Settings));
+        let click = Click::parse(&shown[0].tag).expect("a click tag");
+        cx.update_window(window, |_, window, cx| {
+            view.update(cx, |v, cx| v.show_click(&click, window, cx));
+            window.render_frame(cx);
+        })
+        .unwrap();
+        cx.update(|cx| {
+            let v = view.read(cx);
+            assert_eq!(v.tab, Page::Agents);
+            assert_eq!(v.selected.as_ref().map(|k| k.1.as_str()), Some("this-machine:new-agent"));
+        });
+    }
+
+    #[gpui_kit::test]
+    fn settings_switches_save(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = onboarded(dir.path());
+        let (window, view) = open(paths.clone(), cx);
+        cx.update_window(window, |_, window, cx| {
+            view.update(cx, |v, cx| {
+                v.set_tab(Page::Settings, window, cx);
+                v.change_settings(|s| s.notify_failing_scans = true, window, cx);
+            });
+            window.render_frame(cx);
+        })
+        .unwrap();
+        let s = paths.settings();
+        assert!(s.notify_failing_scans && s.keep_in_background && s.onboarded);
     }
 }

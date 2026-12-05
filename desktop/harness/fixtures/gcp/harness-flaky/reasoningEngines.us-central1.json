@@ -1,0 +1,31 @@
+{
+  "pages": [
+    {
+      "reasoningEngines": [
+        {
+          "name": "projects/300000000003/locations/us-central1/reasoningEngines/7000000000000000800",
+          "displayName": "support-agent-800",
+          "createTime": "2025-09-10T08:30:20.335200Z",
+          "updateTime": "2025-12-09T12:00:20.783200Z",
+          "spec": {
+            "packageSpec": {
+              "pythonVersion": "3.12"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "error": {
+        "status": 503,
+        "body": {
+          "error": {
+            "code": 503,
+            "message": "The service is currently unavailable.",
+            "status": "UNAVAILABLE"
+          }
+        }
+      }
+    }
+  ]
+}

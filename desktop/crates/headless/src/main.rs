@@ -4,7 +4,7 @@
 //!
 //!     deckard-headless --once --config discovery.yaml
 //!
-//! Connectors: `local` and `aws_bedrock`. Destination: a webhook. No schedule. The
+//! Connectors: `local`, `aws_bedrock` and `gcp_vertex`. Destination: a webhook. The
 //! harness diffs what this sends against the engine image.
 
 use anyhow::{Context, Result, bail};
@@ -45,6 +45,7 @@ fn main() -> Result<()> {
         bail!("only --once is implemented: there is no schedule yet");
     }
     let path = path.context("--config is required")?;
+    deckard_connectors::register();
     let Some(config) = deckard_core::config::load(std::path::Path::new(&path), &deckard_connectors::sensitive_fields)?
     else {
         log::info!("discovery is disabled in {path}");

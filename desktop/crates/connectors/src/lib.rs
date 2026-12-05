@@ -3,6 +3,9 @@
 
 pub mod aws_bedrock;
 pub mod aws_credentials;
+pub mod gcp_credentials;
+pub mod gcp_vertex;
+pub mod google_http;
 pub mod endpoint {
     //! What every endpoint source shares: the payload, and turning it into records.
     pub mod envelope;
@@ -10,7 +13,9 @@ pub mod endpoint {
 }
 pub mod local;
 
-use deckard_core::{Sink, config::Scan, scan::ScanError};
+use std::sync::Arc;
+
+use deckard_core::{Sink, config::Scan, registry::StopCheck, scan::ScanError};
 use serde_json::Value;
 
 /// The keys a vendor's connector reads as credentials, or None for a vendor this build
@@ -18,6 +23,7 @@ use serde_json::Value;
 pub fn sensitive_fields(vendor: &str) -> Option<&'static [&'static str]> {
     match vendor {
         aws_bedrock::VENDOR => Some(aws_credentials::SENSITIVE_FIELDS),
+        gcp_vertex::VENDOR => Some(gcp_vertex::SENSITIVE_FIELDS),
         local::VENDOR => Some(local::SENSITIVE_FIELDS),
         _ => None,
     }
@@ -27,8 +33,15 @@ pub fn sensitive_fields(vendor: &str) -> Option<&'static [&'static str]> {
 /// `emit_scan_outcomes`, its outcome event. Returns the outcome payload. Blocking; call
 /// it outside any async runtime.
 pub fn run_scan(scan: &Scan, sink: &mut dyn Sink, emit_scan_outcomes: bool) -> Value {
+    run_scan_until(scan, sink, emit_scan_outcomes, None)
+}
+
+/// `run_scan`, stopping at the connector's next safe point once `should_stop` says so
+/// (the scan is then reported as cancelled).
+pub fn run_scan_until(scan: &Scan, sink: &mut dyn Sink, emit_scan_outcomes: bool, should_stop: Option<StopCheck<'_>>) -> Value {
     match scan.vendor.as_str() {
-        aws_bedrock::VENDOR => aws_bedrock::run_scan(scan, sink, emit_scan_outcomes),
+        aws_bedrock::VENDOR => aws_bedrock::run_scan_until(scan, sink, emit_scan_outcomes, should_stop),
+        gcp_vertex::VENDOR => gcp_vertex::run_scan(scan, sink, emit_scan_outcomes, should_stop),
         local::VENDOR => local::run_scan(scan, sink, emit_scan_outcomes),
         other => {
             let publisher = deckard_core::scan::start(scan, sink);
@@ -36,4 +49,23 @@ pub fn run_scan(scan: &Scan, sink: &mut dyn Sink, emit_scan_outcomes: bool) -> V
             deckard_core::scan::finish(publisher, Err(error), emit_scan_outcomes)
         }
     }
+}
+
+/// This build's connectors, as the scheduler and Test Connection run them.
+struct Connectors;
+
+impl deckard_core::registry::Connectors for Connectors {
+    fn sensitive_fields(&self, vendor: &str) -> Option<&'static [&'static str]> {
+        sensitive_fields(vendor)
+    }
+
+    fn run(&self, scan: &Scan, sink: &mut dyn Sink, emit_scan_outcomes: bool, should_stop: StopCheck<'_>) -> Value {
+        run_scan_until(scan, sink, emit_scan_outcomes, Some(should_stop))
+    }
+}
+
+/// Register this build's connectors with `deckard_core::registry`, once at startup,
+/// before `Scheduler::start` or `sources::test`.
+pub fn register() {
+    deckard_core::registry::register(Arc::new(Connectors));
 }

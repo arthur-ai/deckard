@@ -148,7 +148,20 @@ impl State<'_, '_> {
 /// Run one (source, config) of vendor `aws_bedrock` to its outcome, on a runtime of its
 /// own: the AWS SDK is async, the `Sink` is not. Call it outside any tokio runtime.
 pub fn run_scan(scan: &Scan, sink: &mut dyn Sink, emit_scan_outcomes: bool) -> Value {
+    run_scan_until(scan, sink, emit_scan_outcomes, None)
+}
+
+/// `run_scan`, honouring a stop check between parts and between regions.
+pub fn run_scan_until(
+    scan: &Scan,
+    sink: &mut dyn Sink,
+    emit_scan_outcomes: bool,
+    should_stop: Option<deckard_core::registry::StopCheck<'_>>,
+) -> Value {
     let mut publisher = run::start(scan, sink);
+    if let Some(stop) = should_stop {
+        publisher.stop_when(stop);
+    }
     let result = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
         Ok(runtime) => runtime.block_on(self::scan(scan, &mut publisher)),
         Err(e) => Err(ScanError::other("RuntimeError", e.to_string())),
@@ -193,13 +206,27 @@ pub async fn scan(scan: &Scan, publisher: &mut Publisher<'_>) -> Result<(), Scan
         read: 0,
         refused: Vec::new(),
     };
-    for region in &settings.regions {
+    // A stop asked for is honoured between parts: what was read so far is published,
+    // and the scan is reported as cancelled.
+    'regions: for region in &settings.regions {
         if settings.list_agents {
+            if state.publisher.should_stop() {
+                break 'regions;
+            }
             agents(&mut state, &client, region).await?;
+            if state.publisher.should_stop() {
+                break 'regions;
+            }
             runtimes(&mut state, &client, region).await?;
+            if state.publisher.should_stop() {
+                break 'regions;
+            }
             gateways(&mut state, &client, region).await?;
         }
         if settings.read_cloudtrail {
+            if state.publisher.should_stop() {
+                break 'regions;
+            }
             callers(&mut state, &mut client, region, start, end).await?;
         }
     }

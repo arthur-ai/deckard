@@ -55,7 +55,14 @@ pub enum ScanError {
     Configuration(String),
     /// `SinkDeliveryError`, raised while publishing.
     Delivery(String),
+    /// `ScanCancelled`: the scheduler is shutting down, the scan passed `scan_timeout`, or
+    /// its source was removed, and the connector stopped at its next safe point.
+    Cancelled,
 }
+
+/// `ScanCancelled`'s message, as `standalone/scan.py` records it.
+pub const CANCELLED_MESSAGE: &str = "The engine is shutting down or the scan ran past scan_timeout; it stopped before \
+     reading the whole source.";
 
 impl ScanError {
     /// A vendor-side failure with no HTTP status: `provider_error`.
@@ -68,6 +75,7 @@ impl ScanError {
             ScanError::Vendor { kind, .. } => kind,
             ScanError::Configuration(_) => "DiscoveryConfigurationError",
             ScanError::Delivery(_) => "SinkDeliveryError",
+            ScanError::Cancelled => "ScanCancelled",
         }
     }
 
@@ -75,6 +83,7 @@ impl ScanError {
         match self {
             ScanError::Vendor { message, .. } => message,
             ScanError::Configuration(m) | ScanError::Delivery(m) => m,
+            ScanError::Cancelled => CANCELLED_MESSAGE,
         }
     }
 
@@ -83,6 +92,7 @@ impl ScanError {
         match self {
             ScanError::Configuration(_) => "not_configured",
             ScanError::Delivery(_) => "publication_failed",
+            ScanError::Cancelled => "cancelled",
             ScanError::Vendor { status: Some(401), .. } => "authentication_failed",
             ScanError::Vendor { status: Some(403), .. } => "permission_denied",
             ScanError::Vendor { .. } => "provider_error",
@@ -115,11 +125,36 @@ pub struct Publisher<'a> {
     scan: &'a Scan,
     sink: &'a mut dyn Sink,
     outcome: Outcome,
+    should_stop: Option<&'a (dyn Fn() -> bool + Sync)>,
+    cancelled: bool,
 }
 
 impl<'a> Publisher<'a> {
     pub fn scan(&self) -> &Scan {
         self.scan
+    }
+
+    /// `_cancel_on`: whether the connector should stop at this safe point. The first
+    /// time it says so, the scan is recorded as cancelled, so a connector that returns as
+    /// though its source had ended is still reported as stopped, not as complete.
+    pub fn should_stop(&mut self) -> bool {
+        if self.cancelled {
+            return true;
+        }
+        if self.should_stop.is_some_and(|stop| stop()) {
+            self.cancelled = true;
+            return true;
+        }
+        false
+    }
+
+    /// Hand the publisher the scheduler's stop check (`AcceptsStopCheck.stop_when`).
+    pub fn stop_when(&mut self, should_stop: &'a (dyn Fn() -> bool + Sync)) {
+        self.should_stop = Some(should_stop);
+    }
+
+    pub fn cancelled(&self) -> bool {
+        self.cancelled
     }
 
     /// Send one batch as one event per record. An empty batch is skipped, as the
@@ -201,13 +236,18 @@ pub fn start<'a>(scan: &'a Scan, sink: &'a mut dyn Sink) -> Publisher<'a> {
             device_coverage: None,
             denied_scopes: Vec::new(),
         },
+        should_stop: None,
+        cancelled: false,
     }
 }
 
 /// Close out the scan: build the outcome payload, log it, and send it as the outcome
 /// event when `emit_scan_outcomes` is set. Never fails: a failure is the outcome's.
 pub fn finish(publisher: Publisher<'_>, result: Result<(), ScanError>, emit_scan_outcomes: bool) -> Value {
-    let Publisher { scan, sink, outcome } = publisher;
+    let Publisher { scan, sink, outcome, cancelled, .. } = publisher;
+    // A cancellation is recorded when the stop check first fires, before anything the
+    // connector raised afterwards: `record_failure` keeps the first error.
+    let result = if cancelled { Err(ScanError::Cancelled) } else { result };
     let (error, error_code) = match &result {
         Ok(()) => (None, None),
         Err(e) => {
@@ -249,18 +289,24 @@ pub fn finish(publisher: Publisher<'_>, result: Result<(), ScanError>, emit_scan
     });
     log::info!("{payload}");
     if emit_scan_outcomes {
-        let event = json!({
-            "event_type": SCAN_OUTCOME_EVENT,
-            "schema_version": SCHEMA_VERSION,
-            "observed_at": isoformat_utc(finished_at),
-            "source": source(scan),
-            "outcome": payload,
-        });
+        let event = outcome_event(scan, &payload);
         if let Err(e) = sink.publish(&[event]) {
             log::error!("could not send this scan's outcome: {e}");
         }
     }
     payload
+}
+
+/// The `scan_outcome` event for an outcome payload `finish` returned: what is sent to
+/// the destination when `emit_scan_outcomes` is set, observed when the scan finished.
+pub fn outcome_event(scan: &Scan, payload: &Value) -> Event {
+    json!({
+        "event_type": SCAN_OUTCOME_EVENT,
+        "schema_version": SCHEMA_VERSION,
+        "observed_at": payload.get("finished_at").cloned().unwrap_or(Value::Null),
+        "source": source(scan),
+        "outcome": payload,
+    })
 }
 
 /// `redact_secrets`, exact matches only: the configured credentials, longest first,

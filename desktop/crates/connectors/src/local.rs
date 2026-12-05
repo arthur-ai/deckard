@@ -66,6 +66,8 @@ impl LocalScan {
             config_name: self.config_name.clone(),
             vendor: VENDOR.to_string(),
             query: String::new(),
+            query_language: "none".to_string(),
+            lookback_window_seconds: 0,
             lookback_hours: 0,
             source_fields: BTreeMap::from([(INVENTORY_DIR_FIELD.to_string(), self.folder.display().to_string())]),
             credentials: BTreeMap::new(),

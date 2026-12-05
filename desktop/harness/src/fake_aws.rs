@@ -22,7 +22,7 @@
 use std::{
     collections::HashMap,
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, RwLock},
 };
 
 use axum::{
@@ -41,11 +41,21 @@ pub struct Recorded {
     pub misses: Vec<String>,
     /// `phase -> events` the receiver took.
     pub events: HashMap<String, Vec<Value>>,
+    /// `phase -> calls` to hosts the fakes don't serve, answered 404, not compared.
+    pub other: HashMap<String, Vec<String>>,
+}
+
+/// Where fixtures are read from, first match wins: a serve-mode state overlays the one
+/// before it.
+#[derive(Clone, Default)]
+pub struct Roots {
+    pub aws: Vec<PathBuf>,
+    pub gcp: Vec<PathBuf>,
 }
 
 #[derive(Clone)]
 pub struct State {
-    pub fixtures: PathBuf,
+    pub roots: Arc<RwLock<Roots>>,
     pub recorded: Arc<Mutex<Recorded>>,
 }
 
@@ -225,10 +235,14 @@ fn identify(method: &Method, uri: &Uri, headers: &HeaderMap, body: &[u8]) -> Res
 }
 
 fn load(state: &State, call: &Call) -> Option<Value> {
-    let base = state.fixtures.join(&call.akid);
     let file = format!("{}.json", call.fixture);
-    [base.join(&call.region).join(&file), base.join(&file)]
+    let roots = state.roots.read().unwrap().aws.clone();
+    roots
         .iter()
+        .flat_map(|root| {
+            let base = root.join(&call.akid);
+            [base.join(&call.region).join(&file), base.join(&file)]
+        })
         .find_map(|p| std::fs::read_to_string(p).ok())
         .map(|text| serde_json::from_str(&text).expect("fixture is not JSON"))
 }

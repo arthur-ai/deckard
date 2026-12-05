@@ -7,11 +7,16 @@
 //! M1 CONTRACT: `Event`, `Sink` and the event-type constants are what `store` and `app`
 //! build on. Change them only with every caller.
 
+pub mod ambient;
 pub mod config;
 pub mod coverage;
 pub mod py;
 pub mod pyjson;
+pub mod registry;
 pub mod scan;
+pub mod schedule;
+pub mod secrets;
+pub mod sources;
 pub mod time;
 pub mod webhook;
 

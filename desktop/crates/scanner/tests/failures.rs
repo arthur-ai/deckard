@@ -40,7 +40,7 @@ echo "ok 2026-12-05T00:00:00Z rows=1 filesystem-linux=ok" > "$s"
 "#;
 
 fn opts(secs: u64) -> Options {
-    Options { timeout: Duration::from_secs(secs) }
+    Options { timeout: Duration::from_secs(secs), ..Options::default() }
 }
 
 #[test]

@@ -1,0 +1,41 @@
+{
+  "pages": [
+    {
+      "reasoningEngines": [
+        {
+          "name": "projects/100000000001/locations/europe-west4/reasoningEngines/7000000000000000900",
+          "displayName": "support-agent-900",
+          "createTime": "2025-01-10T08:30:00.127100Z",
+          "updateTime": "2025-10-01T12:00:00.256100Z",
+          "spec": {
+            "packageSpec": {
+              "pythonVersion": "3.12"
+            }
+          }
+        },
+        {
+          "name": "projects/100000000001/locations/europe-west4/reasoningEngines/7000000000000000901",
+          "displayName": "support-agent-901",
+          "createTime": "2025-02-11T08:30:01.135019Z",
+          "updateTime": "2025-11-02T12:00:01.360829Z",
+          "spec": {
+            "packageSpec": {
+              "pythonVersion": "3.12"
+            }
+          }
+        },
+        {
+          "name": "projects/100000000001/locations/europe-west4/reasoningEngines/7000000000000000902",
+          "displayName": "support-agent-902",
+          "createTime": "2025-03-12T08:30:02.142938Z",
+          "updateTime": "2025-12-03T12:00:02.465558Z",
+          "spec": {
+            "packageSpec": {
+              "pythonVersion": "3.12"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

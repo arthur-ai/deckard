@@ -1,42 +1,62 @@
 //! The differential harness: run the engine image and `deckard-headless` on one config,
-//! against one fake AWS and the same local folders, and diff what each sent to its
-//! destination.
+//! against one fake AWS, one fake Google and the same local folders, and diff what each
+//! sent to its destination.
 //!
 //!     deckard-harness [--image REF] [--only engine|port] [--port-bin PATH] [--live]
+//!                     [--scenario fixtures|gcp]
+//!     deckard-harness serve --scenario NAME [--state N] [--port 4599]
 //!
-//! SCENARIOS. `fixtures` always: `scenarios/discovery.yaml`, its aws_bedrock sources
-//! answered from `fixtures/aws/` and its local sources reading `fixtures/local/`. With
+//! SERVE MODE runs the fakes alone on a fixed port, for the app or a person to scan
+//! against, and switches what they answer at runtime (see `serve`).
+//!
+//! SCENARIOS. `fixtures`: `scenarios/discovery.yaml`, its aws_bedrock sources answered
+//! from `fixtures/aws/` and its local sources reading `fixtures/local/`. `gcp`:
+//! `scenarios/gcp/discovery.yaml`, its gcp_vertex sources answered from `fixtures/gcp/`,
+//! with service account keys made for the run (see `fake_google` and `proxy`). Then a
+//! check of serve mode's scenario switching (`aws-new-agent`, states 1 and 2). With
 //! `--live`, also `live`: this machine, scanned now by the osquery spike's scanner into a
 //! temporary folder outside the repo, read by one local source. The live scan and what
 //! both sides sent from it land in `out/live/`, which git ignores; the temporary folder is
 //! removed afterwards.
 //!
 //! Per scenario:
-//! 1. Serves the fake AWS (`fake_aws`) and an event receiver on one loopback port.
+//! 1. Serves the fake AWS (`fake_aws`), the fake Google (`fake_google`) and an event
+//!    receiver on one loopback port, and the TLS-intercepting proxy the engine reaches
+//!    Google through on another.
 //! 2. Runs the engine image in Docker on the host network, the scenario's folder mounted
 //!    at `/etc/deckard` and each local folder at its own path (so a path in a message
 //!    reads the same on both sides), until it has reported one scan outcome per
 //!    (source, config); then removes the container.
 //! 3. Runs `deckard-headless --once` on the same config.
 //! 4. Masks what differs run to run, sorts, and diffs the two event lists, and the two
-//!    lists of AWS calls made.
+//!    lists of AWS and Google calls made.
 //!
 //! Writes everything to `out/<scenario>/` and exits 1 on any difference or any missing
 //! fixture.
 
 mod fake_aws;
+mod fake_google;
 mod normalize;
+mod proxy;
+mod serve;
 
 use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, RwLock},
     time::{Duration, Instant},
 };
 
 use anyhow::{Context, Result, bail};
-use axum::{Json, Router, extract::Path as UrlPath, routing::post};
-use fake_aws::{Recorded, State};
+use axum::{
+    Json, Router,
+    body::Bytes,
+    extract::Path as UrlPath,
+    http::{HeaderMap, Method, Uri},
+    response::Response,
+    routing::{get, post},
+};
+use fake_aws::{Recorded, Roots, State};
 use serde_json::Value;
 
 const DEFAULT_IMAGE: &str = "arthurplatform/deckard:0.2.3";
@@ -47,6 +67,7 @@ struct Args {
     only: Option<String>,
     port_bin: PathBuf,
     live: bool,
+    scenario: Option<String>,
 }
 
 fn args() -> Result<Args> {
@@ -54,6 +75,7 @@ fn args() -> Result<Args> {
     let mut only = None;
     let mut port_bin = std::env::current_exe()?.with_file_name("deckard-headless");
     let mut live = false;
+    let mut scenario = None;
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
         match arg.as_str() {
@@ -61,10 +83,11 @@ fn args() -> Result<Args> {
             "--only" => only = Some(it.next().context("--only needs engine or port")?),
             "--port-bin" => port_bin = it.next().context("--port-bin needs a path")?.into(),
             "--live" => live = true,
+            "--scenario" => scenario = Some(it.next().context("--scenario needs a name")?),
             other => bail!("unknown argument {other}"),
         }
     }
-    Ok(Args { image, only, port_bin, live })
+    Ok(Args { image, only, port_bin, live, scenario })
 }
 
 /// One config both sides run, and what the engine's container needs to read it.
@@ -78,6 +101,37 @@ struct Scenario {
     env: Vec<(String, String)>,
 }
 
+/// The fakes and the receiver, on one router: Google by host, AWS by signature.
+pub fn router(state: State) -> Router {
+    Router::new()
+        .route("/__events/{phase}", post(receive).get(sent))
+        .route("/__scenario", get(serve::current).post(serve::switch))
+        .fallback(dispatch)
+        .with_state(state)
+}
+
+async fn dispatch(
+    axum::extract::State(state): axum::extract::State<State>,
+    method: Method,
+    uri: Uri,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let path_and_query = uri.path_and_query().map(|p| p.as_str().to_string()).unwrap_or_default();
+    match fake_google::google_request(&path_and_query, &headers) {
+        Some((host, path)) => fake_google::handle(state, method, host, path, headers, body).await,
+        None => fake_aws::handle(axum::extract::State(state), method, uri, headers, body).await,
+    }
+}
+
+/// What the receiver has taken under a phase, for serve mode's users.
+async fn sent(
+    axum::extract::State(state): axum::extract::State<State>,
+    UrlPath(phase): UrlPath<String>,
+) -> Json<Value> {
+    Json(Value::Array(state.recorded.lock().unwrap().events.get(&phase).cloned().unwrap_or_default()))
+}
+
 /// Removes a folder however the harness exits.
 struct TempDir(PathBuf);
 
@@ -89,28 +143,53 @@ impl Drop for TempDir {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("serve") {
+        return serve::main(std::env::args().skip(2).collect()).await;
+    }
     let args = args()?;
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf();
     let desktop = root.parent().context("the harness sits in the workspace")?.to_path_buf();
 
-    let state = State { fixtures: root.join("fixtures/aws"), recorded: Arc::new(Mutex::new(Recorded::default())) };
-    let app = Router::new()
-        .route("/__events/{phase}", post(receive))
-        .fallback(fake_aws::handle)
-        .with_state(state.clone());
+    let roots = Roots { aws: vec![root.join("fixtures/aws")], gcp: vec![root.join("fixtures/gcp")] };
+    let state = State { roots: Arc::new(RwLock::new(roots)), recorded: Arc::new(Mutex::new(Recorded::default())) };
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let port = listener.local_addr()?.port();
+    let app = router(state.clone());
     tokio::spawn(async move { axum::serve(listener, app).await });
     let base = format!("http://127.0.0.1:{port}");
-    println!("fake AWS and receiver on {base}");
+    println!("fake AWS, fake Google and receiver on {base}");
+
+    let tls = proxy::make_tls(&root.join("out/tls"))?;
+    let proxy_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let proxy_port = proxy_listener.local_addr()?.port();
+    let proxied = router(state.clone());
+    let tls = Arc::new(tls);
+    let serving = tls.clone();
+    tokio::spawn(async move { proxy::serve(proxy_listener, &serving, proxied).await });
+    let google = Google { proxy: format!("http://127.0.0.1:{proxy_port}"), ca: tls.ca.clone() };
 
     let local = root.join("fixtures/local");
-    let mut scenarios = vec![Scenario {
-        name: "fixtures",
-        dir: root.join("scenarios"),
-        mounts: vec![local.clone()],
-        env: vec![("HARNESS_LOCAL".into(), local.display().to_string())],
-    }];
+    let keys = root.join("out/gcp-keys");
+    proxy::make_service_accounts(&keys)?;
+    let mut scenarios = vec![
+        Scenario {
+            name: "fixtures",
+            dir: root.join("scenarios"),
+            mounts: vec![local.clone()],
+            env: vec![("HARNESS_LOCAL".into(), local.display().to_string())],
+        },
+        Scenario {
+            name: "gcp",
+            dir: root.join("scenarios/gcp"),
+            mounts: vec![keys.clone()],
+            env: vec![
+                ("HARNESS_KEYS".into(), keys.display().to_string()),
+                ("GOOGLE_APPLICATION_CREDENTIALS".into(), keys.join("adc.json").display().to_string()),
+                ("ARTHUR_ENGINE_GCP_VERTEX_ALLOW_ADC".into(), "true".into()),
+            ],
+        },
+    ];
+    scenarios.retain(|s| args.scenario.as_deref().is_none_or(|only| only == s.name));
     let mut _live_scan = None;
     if args.live {
         let (scenario, scan) = live(&desktop, &root.join("out/live"))?;
@@ -121,7 +200,11 @@ async fn main() -> Result<()> {
     let mut failed = false;
     for scenario in &scenarios {
         println!("\n== {} ==", scenario.name);
-        failed |= run(&args, scenario, &base, &state, &root.join("out").join(scenario.name)).await?;
+        failed |= run(&args, scenario, &base, &google, &state, &root.join("out").join(scenario.name)).await?;
+    }
+    if args.scenario.is_none() && args.only.as_deref() != Some("engine") {
+        println!("\n== serve: aws-new-agent ==");
+        failed |= serve::check(&args.port_bin, &root, &base, &state).await?;
     }
     if !state.recorded.lock().unwrap().misses.is_empty() {
         failed = true;
@@ -136,6 +219,12 @@ async fn main() -> Result<()> {
     }
     println!("\nall scenarios identical");
     Ok(())
+}
+
+/// How the engine reaches the fake Google: through the proxy, trusting its CA.
+struct Google {
+    proxy: String,
+    ca: PathBuf,
 }
 
 /// Scan this machine into a temporary folder and write a config reading it.
@@ -185,7 +274,7 @@ fn live(desktop: &Path, out: &Path) -> Result<(Scenario, TempDir)> {
 }
 
 /// Run one scenario on both sides and diff them. True if it failed.
-async fn run(args: &Args, scenario: &Scenario, base: &str, state: &State, out: &Path) -> Result<bool> {
+async fn run(args: &Args, scenario: &Scenario, base: &str, google: &Google, state: &State, out: &Path) -> Result<bool> {
     std::fs::create_dir_all(out)?;
     let config = scenario.dir.join("discovery.yaml");
     let expected = expected_outcomes(&config)?;
@@ -198,7 +287,7 @@ async fn run(args: &Args, scenario: &Scenario, base: &str, state: &State, out: &
     if run_engine {
         set_phase(state, &engine_phase);
         let started = Instant::now();
-        engine(&args.image, scenario, base, state, &engine_phase, expected, out).await?;
+        engine(&args.image, scenario, base, google, state, &engine_phase, expected, out).await?;
         println!("engine done in {:.1}s", started.elapsed().as_secs_f64());
     }
     if run_port {
@@ -217,6 +306,9 @@ async fn run(args: &Args, scenario: &Scenario, base: &str, state: &State, out: &
         calls.sort();
         std::fs::write(out.join(format!("{side}.calls.txt")), calls.join("\n") + "\n")?;
         println!("{side}: {}", normalize::summary(&events));
+        if let Some(other) = recorded.other.get(phase).filter(|o| !o.is_empty()) {
+            println!("{side} also called (answered 404, not compared): {}", other.join(", "));
+        }
         if (side == "engine" && run_engine || side == "port" && run_port)
             && normalize::outcomes(&events) != expected
         {
@@ -226,7 +318,7 @@ async fn run(args: &Args, scenario: &Scenario, base: &str, state: &State, out: &
     }
     if run_engine && run_port {
         for (what, a, b) in
-            [("events", "engine.events.json", "port.events.json"), ("AWS calls", "engine.calls.txt", "port.calls.txt")]
+            [("events", "engine.events.json", "port.events.json"), ("calls", "engine.calls.txt", "port.calls.txt")]
         {
             let left = std::fs::read_to_string(out.join(a))?;
             let right = std::fs::read_to_string(out.join(b))?;
@@ -287,10 +379,12 @@ impl Drop for Container {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn engine(
     image: &str,
     scenario: &Scenario,
     base: &str,
+    google: &Google,
     state: &State,
     phase: &str,
     expected: usize,
@@ -305,6 +399,11 @@ async fn engine(
         .args(["-e", &format!("AWS_ENDPOINT_URL={base}")])
         .args(["-e", &format!("DECKARD_WEBHOOK_URL={base}/__events/{phase}")])
         .args(["-e", "AWS_EC2_METADATA_DISABLED=true"])
+        .args(["-e", &format!("HTTPS_PROXY={}", google.proxy)])
+        .args(["-e", "NO_PROXY=127.0.0.1,localhost"])
+        .args(["-e", &format!("SSL_CERT_FILE={}", google.ca.display())])
+        .args(["-e", &format!("REQUESTS_CA_BUNDLE={}", google.ca.display())])
+        .args(["-v", &format!("{0}:{0}:ro", google.ca.display())])
         .args(["-v", &format!("{}:/etc/deckard:ro", scenario.dir.display())]);
     for (k, v) in &scenario.env {
         command.args(["-e", &format!("{k}={v}")]);
@@ -338,13 +437,19 @@ async fn engine(
 }
 
 fn port_run(bin: &Path, scenario: &Scenario, config: &Path, base: &str, phase: &str, out: &Path) -> Result<()> {
-    let output = Command::new(bin)
+    let mut command = Command::new(bin);
+    // Nothing of this machine's own Google or AWS login reaches the port.
+    for var in ["GOOGLE_APPLICATION_CREDENTIALS", "CLOUDSDK_CONFIG", "ARTHUR_ENGINE_GCP_VERTEX_ALLOW_ADC", "ARTHUR_ENGINE_AWS_BEDROCK_ALLOW_DEFAULT_CREDENTIALS"] {
+        command.env_remove(var);
+    }
+    let output = command
         .args(["--once", "--config"])
         .arg(config)
         .envs(scenario.env.iter().map(|(k, v)| (k, v)))
         .env("AWS_ENDPOINT_URL", base)
         .env("DECKARD_WEBHOOK_URL", format!("{base}/__events/{phase}"))
         .env("AWS_EC2_METADATA_DISABLED", "true")
+        .env("DECKARD_TEST_GOOGLE_ENDPOINT", base)
         .env_remove("AWS_PROFILE")
         .output()
         .with_context(|| format!("could not run {}", bin.display()))?;

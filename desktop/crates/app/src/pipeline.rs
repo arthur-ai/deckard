@@ -42,6 +42,7 @@ pub struct Finished {
 
 impl Finished {
     /// The reason to show, if the scan as a whole failed.
+    #[allow(dead_code)]
     pub fn error(&self) -> Option<&str> {
         self.record.error.as_deref().or(self.match_error.as_deref())
     }
@@ -68,16 +69,33 @@ impl Sink for Counting<'_> {
     }
 }
 
-/// Scan this machine into `paths`, with the bundle the app ships.
-pub fn scan_this_machine(paths: &Paths, bundle: &Bundle) -> anyhow::Result<Finished> {
-    let mut store = Store::open(&paths.database())?;
+/// Run the bundled scanner into the `local` source's folder and record the run, without
+/// reading the folder. What the scheduler's pre-scan hook runs before every `local` scan:
+/// `Err` (with the reason) fails that scan, so a failed run never has the connector read
+/// the previous scan's folder as if it were new.
+pub fn run_scanner(paths: &Paths) -> Result<LocalScanRecord, String> {
+    let bundle = Bundle::locate().map_err(|e| e.to_string())?;
+    let mut store = Store::open(&paths.database()).map_err(|e| e.to_string())?;
     let started = Utc::now();
-    let clock = std::time::Instant::now();
-    let opts = Options::default();
-    let scanned = deckard_scanner::scan(bundle, &paths.local_scan(), &opts);
-    let finished_at: DateTime<Utc> = Utc::now();
+    let scanned = deckard_scanner::scan(&bundle, &paths.local_scan(), &scanner_options(paths));
+    let record = record_of(&scanned, started, Utc::now());
+    store.record_local_scan(&record).map_err(|e| e.to_string())?;
+    match &record.error {
+        Some(e) => Err(format!("This computer's scanner failed: {e}")),
+        None => Ok(record),
+    }
+}
 
-    let record = match &scanned {
+fn scanner_options(paths: &Paths) -> Options {
+    Options { fallback_device_id: Some(paths.device_id_file()), ..Options::default() }
+}
+
+fn record_of(
+    scanned: &Result<deckard_scanner::Scan, deckard_scanner::ScanError>,
+    started: DateTime<Utc>,
+    finished_at: DateTime<Utc>,
+) -> LocalScanRecord {
+    match scanned {
         Ok(s) => LocalScanRecord {
             started_at: started,
             finished_at,
@@ -94,7 +112,20 @@ pub fn scan_this_machine(paths: &Paths, bundle: &Bundle) -> anyhow::Result<Finis
             blind_spots: Vec::new(),
             error: Some(e.to_string()),
         },
-    };
+    }
+}
+
+/// Scan this machine into `paths`, with the bundle the app ships, and match it: what
+/// `--self-check` runs, without the scheduler.
+pub fn scan_this_machine(paths: &Paths, bundle: &Bundle) -> anyhow::Result<Finished> {
+    let mut store = Store::open(&paths.database())?;
+    let started = Utc::now();
+    let clock = std::time::Instant::now();
+    let opts = scanner_options(paths);
+    let scanned = deckard_scanner::scan(bundle, &paths.local_scan(), &opts);
+    let finished_at: DateTime<Utc> = Utc::now();
+
+    let record = record_of(&scanned, started, finished_at);
     store.record_local_scan(&record)?;
 
     // A failed scan leaves the previous folder in place. Reading it again would report

@@ -51,10 +51,9 @@ pub async fn sdk_config(
              is only sent when assuming a role."
         )));
     }
-    let opted_in = matches!(
-        std::env::var(allow_default_env_var).unwrap_or_default().trim().to_lowercase().as_str(),
-        "1" | "true" | "yes"
-    );
+    // `default_credentials_allowed`, or the desktop app's opt-in: the AWS SDK's default
+    // chain then finds the user's own login (environment, profile, SSO, ...).
+    let opted_in = deckard_core::ambient::allowed(allow_default_env_var);
     if key_id.is_empty() && !opted_in {
         return Err(ScanError::Configuration(format!(
             "{source} has no '{ACCESS_KEY_ID_FIELD}' and '{SECRET_ACCESS_KEY_FIELD}'. Set them, \

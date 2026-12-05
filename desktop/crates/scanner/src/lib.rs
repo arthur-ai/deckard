@@ -250,13 +250,26 @@ pub struct Machine {
 }
 
 impl Machine {
+    /// This machine, by the id the OS gives it (`/etc/machine-id`, or the macOS
+    /// IOPlatformUUID). Fails when the OS gives none.
     pub fn this() -> Result<Self, ScanError> {
+        Self::this_or(None)
+    }
+
+    /// As [`Machine::this`], but when the OS gives no id (a container, a minimal system
+    /// without systemd or D-Bus) use the one kept in `fallback`, minting it there on first
+    /// use, so the id stays stable from one scan to the next.
+    pub fn this_or(fallback: Option<&Path>) -> Result<Self, ScanError> {
         let platform = match std::env::consts::OS {
             "macos" => "darwin",
             "linux" => "linux",
             other => return Err(ScanError::Bundle(format!("{other} is not supported yet"))),
         };
-        let device_id = device_id(platform)?;
+        let device_id = match (device_id(platform), fallback) {
+            (Ok(id), _) => id,
+            (Err(_), Some(file)) => fallback_device_id(file)?,
+            (Err(e), None) => return Err(e),
+        };
         Ok(Self {
             device_id,
             hostname: hostname(),
@@ -287,6 +300,29 @@ fn device_id(platform: &str) -> Result<String, ScanError> {
     if id.is_empty() {
         return Err(ScanError::Malformed("could not read this machine's id".into()));
     }
+    Ok(id)
+}
+
+/// The id kept in `file`, or a new random one written there (32 hex digits, the shape of a
+/// machine-id). Written to a temporary file and renamed, so a crash never leaves half an id.
+fn fallback_device_id(file: &Path) -> Result<String, ScanError> {
+    if let Ok(text) = fs::read_to_string(file) {
+        let id = text.trim();
+        if id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Ok(id.to_ascii_lowercase());
+        }
+    }
+    let mut bytes = [0u8; 16];
+    fs::File::open("/dev/urandom")
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut bytes))
+        .map_err(|e| ScanError::Malformed(format!("could not make an id for this machine: {e}")))?;
+    let id: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    if let Some(dir) = file.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let tmp = file.with_extension("tmp");
+    fs::write(&tmp, format!("{id}\n"))?;
+    fs::rename(&tmp, file)?;
     Ok(id)
 }
 
@@ -323,11 +359,14 @@ pub struct Options {
     /// The bound on the whole run. The runner bounds its own container branch; this is the
     /// backstop for everything else, since osquery has no per-query timeout.
     pub timeout: Duration,
+    /// Where to keep a minted device id when the OS gives none; see [`Machine::this_or`].
+    /// None fails such a scan instead.
+    pub fallback_device_id: Option<PathBuf>,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { timeout: Duration::from_secs(120) }
+        Self { timeout: Duration::from_secs(120), fallback_device_id: None }
     }
 }
 
@@ -358,7 +397,7 @@ impl Scan {
 pub fn scan(bundle: &Bundle, out: &Path, opts: &Options) -> Result<Scan, ScanError> {
     bundle.check()?;
     bundle.verify()?;
-    let machine = Machine::this()?;
+    let machine = Machine::this_or(opts.fallback_device_id.as_deref())?;
     fs::create_dir_all(out)?;
     let parent = out.parent().unwrap_or(Path::new("."));
     let stage = tempdir_in(parent, ".scan-")?;
@@ -526,5 +565,31 @@ mod tests {
     fn rejects_garbage_status() {
         assert!(Status::parse("").is_err());
         assert!(Status::parse("ok 2026 rows=1 nonsense").is_err());
+    }
+}
+
+#[cfg(test)]
+mod fallback_id_tests {
+    use super::*;
+
+    #[test]
+    fn a_minted_id_is_kept_and_reused() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("sub/device-id");
+        let first = fallback_device_id(&file).unwrap();
+        assert_eq!(first.len(), 32);
+        assert!(first.bytes().all(|b| b.is_ascii_hexdigit()));
+        assert_eq!(fallback_device_id(&file).unwrap(), first, "the same id on the next scan");
+        assert_eq!(fs::read_to_string(&file).unwrap().trim(), first);
+    }
+
+    #[test]
+    fn a_damaged_file_is_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("device-id");
+        fs::write(&file, "not an id").unwrap();
+        let id = fallback_device_id(&file).unwrap();
+        assert_eq!(id.len(), 32);
+        assert_eq!(fallback_device_id(&file).unwrap(), id);
     }
 }

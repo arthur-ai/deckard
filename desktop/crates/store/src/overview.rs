@@ -174,6 +174,13 @@ pub enum Attention {
 }
 
 impl Overview {
+    /// Keep only the sources the config still has, and their agents: a removed source's
+    /// history stays in the store but no longer shows or asks for attention.
+    pub fn retain_sources(&mut self, configured: &std::collections::HashSet<String>) {
+        self.sources.retain(|s| configured.contains(&s.id));
+        self.agents.retain(|a| configured.contains(&a.source.id));
+    }
+
     pub fn stats(&self) -> Stats {
         let coverage: Vec<&LastScan> = self
             .sources

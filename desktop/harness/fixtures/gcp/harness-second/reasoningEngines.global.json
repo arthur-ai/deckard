@@ -1,0 +1,19 @@
+{
+  "pages": [
+    {
+      "reasoningEngines": [
+        {
+          "name": "projects/200000000002/locations/global/reasoningEngines/7000000000000000600",
+          "displayName": "support-agent-600",
+          "createTime": "2025-07-10T08:30:00.751400Z",
+          "updateTime": "2025-10-07T12:00:00.837400Z",
+          "spec": {
+            "packageSpec": {
+              "pythonVersion": "3.12"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "error": {
+    "status": 403,
+    "body": {
+      "error": {
+        "code": 403,
+        "message": "Permission 'aiplatform.reasoningEngines.list' denied on resource '//aiplatform.googleapis.com/projects/harness-denied/locations/us-central1' (or it may not exist).",
+        "status": "PERMISSION_DENIED",
+        "details": [
+          {
+            "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+            "reason": "IAM_PERMISSION_DENIED",
+            "domain": "aiplatform.googleapis.com",
+            "metadata": {
+              "permission": "aiplatform.reasoningEngines.list",
+              "resource": "projects/harness-denied/locations/us-central1"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

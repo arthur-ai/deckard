@@ -1,0 +1,30 @@
+{
+  "pages": [
+    {
+      "reasoningEngines": [
+        {
+          "name": "projects/200000000002/locations/us-east4/reasoningEngines/7000000000000000500",
+          "displayName": "support-agent-500",
+          "createTime": "2025-06-10T08:30:20.959500Z",
+          "updateTime": "2025-12-06T12:00:20.364500Z",
+          "spec": {
+            "packageSpec": {
+              "pythonVersion": "3.12"
+            }
+          }
+        },
+        {
+          "name": "projects/200000000002/locations/us-east4/reasoningEngines/7000000000000000501",
+          "displayName": "support-agent-501",
+          "createTime": "2025-07-11T08:30:21.967419Z",
+          "updateTime": "2025-10-07T12:00:21.469229Z",
+          "spec": {
+            "packageSpec": {
+              "pythonVersion": "3.12"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
