@@ -189,9 +189,16 @@ mod tests {
         assert_eq!(es.authorization, format!("ApiKey {}", base64::engine::general_purpose::STANDARD.encode("id:secret")));
         let e = json!({"observed_at": "t", "event_type": "a"});
         let (body, _) = es.encode(&[&e]);
-        assert_eq!(
-            String::from_utf8(body).unwrap(),
-            "{\"create\": {\"_index\": \"logs-x\"}}\n{\"@timestamp\": \"t\", \"event_type\": \"a\", \"observed_at\": \"t\"}\n"
+        // Keys sorted, or in insertion order where a build enables serde_json's
+        // preserve_order (the app's does, through its UI crates).
+        let body = String::from_utf8(body).unwrap();
+        assert!(
+            [
+                "{\"create\": {\"_index\": \"logs-x\"}}\n{\"@timestamp\": \"t\", \"event_type\": \"a\", \"observed_at\": \"t\"}\n",
+                "{\"create\": {\"_index\": \"logs-x\"}}\n{\"@timestamp\": \"t\", \"observed_at\": \"t\", \"event_type\": \"a\"}\n",
+            ]
+            .contains(&body.as_str()),
+            "{body}"
         );
     }
 

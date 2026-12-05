@@ -11,6 +11,7 @@ pub mod ambient;
 pub mod config;
 pub mod coverage;
 pub mod destination;
+pub mod destination_file;
 pub mod py;
 pub mod pyjson;
 pub mod registry;

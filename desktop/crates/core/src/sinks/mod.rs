@@ -11,11 +11,14 @@
 //!
 //! DIFFERENCES. A body is written as Python's `json.dumps` writes it (`", "`, `": "`,
 //! non-ASCII escaped), but an object's keys are in sorted order, where the engine keeps
-//! the order its dicts were built in: the same JSON, keyed differently. A connection
+//! the order its dicts were built in: the same JSON, keyed differently. (The app's build
+//! enables serde_json's `preserve_order` through its UI crates, and so keeps insertion
+//! order, as the engine does; `deckard-headless` sorts.) A connection
 //! error's text is ureq's, not requests'.
 
 pub mod csv;
 pub mod elasticsearch;
+pub mod probe;
 pub mod splunk_hec;
 pub mod tls;
 pub mod webhook;
@@ -461,7 +464,12 @@ mod tests {
         for (f, s) in [(1764000000.0, "1764000000.0"), (1764000000.123456, "1764000000.123456"), (0.0001, "0.0001"), (1e-5, "1e-05"), (1e16, "1e+16"), (123.5, "123.5"), (-2.5e20, "-2.5e+20")] {
             assert_eq!(py_float(f), s);
         }
-        assert_eq!(py_dumps(&json!({"b": [1, "é\n"], "a": null})), "{\"a\": null, \"b\": [1, \"\\u00e9\\n\"]}");
+        let dumped = py_dumps(&json!({"b": [1, "é\n"], "a": null}));
+        // Keys sorted, or as built where serde_json preserves order.
+        assert!(
+            dumped == "{\"a\": null, \"b\": [1, \"\\u00e9\\n\"]}" || dumped == "{\"b\": [1, \"\\u00e9\\n\"], \"a\": null}",
+            "{dumped}"
+        );
         assert_eq!(py_dumps(&json!("\u{1F600}")), "\"\\ud83d\\ude00\"");
     }
 

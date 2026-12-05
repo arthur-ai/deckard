@@ -71,7 +71,12 @@ mod tests {
         let (body, headers) = hec.encode(&[&e, &e]);
         let body = String::from_utf8(body).unwrap();
         assert_eq!(body.lines().count(), 2);
-        assert!(body.starts_with(r#"{"event": {"event_type": "x", "observed_at": "2026-01-02T03:04:05.250000+00:00"}, "index": "main", "source": "arthur-ml-engine", "sourcetype": "arthur:discovered_agent", "time": 1767323045.25}"#), "{body}");
+        // Keys sorted, or in the engine's order where serde_json preserves it.
+        assert!(
+            body.starts_with(r#"{"event": {"event_type": "x", "observed_at": "2026-01-02T03:04:05.250000+00:00"}, "index": "main", "source": "arthur-ml-engine", "sourcetype": "arthur:discovered_agent", "time": 1767323045.25}"#)
+                || body.starts_with(r#"{"time": 1767323045.25, "source": "arthur-ml-engine", "sourcetype": "arthur:discovered_agent", "index": "main", "event": {"observed_at": "2026-01-02T03:04:05.250000+00:00", "event_type": "x"}}"#),
+            "{body}"
+        );
         assert_eq!(headers[0], ("Authorization".to_string(), "Splunk tok".to_string()));
     }
 }
