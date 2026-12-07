@@ -469,6 +469,19 @@ fn attention_line(ix: usize, item: &Attention, o: &Overview, now: DateTime<Utc>,
 }
 
 /// "Needs attention": the viewer's `renderAttention`.
+/// How many items "Needs attention" shows before "Show more".
+const ATTENTION_SHOWN: usize = 3;
+
+/// Of `total` items, how many "Needs attention" shows, and its toggle's label if it has one.
+fn fold(total: usize, open: bool) -> (usize, Option<String>) {
+    let hidden = total.saturating_sub(ATTENTION_SHOWN);
+    match (hidden, open) {
+        (0, _) => (total, None),
+        (_, true) => (total, Some("Show fewer".into())),
+        (n, false) => (ATTENTION_SHOWN, Some(format!("Show {n} more"))),
+    }
+}
+
 pub fn attention(view: &DeckardView, cx: &mut Context<DeckardView>) -> Option<Stateful<Div>> {
     let o = view.overview.clone()?;
     let items = o.attention(view.last_local.as_ref());
@@ -476,14 +489,39 @@ pub fn attention(view: &DeckardView, cx: &mut Context<DeckardView>) -> Option<St
         return None;
     }
     let now = Utc::now();
-    let lines: Vec<_> = items.iter().enumerate().filter_map(|(ix, a)| attention_line(ix, a, &o, now, cx)).collect();
+    let mut lines: Vec<_> = items.iter().enumerate().filter_map(|(ix, a)| attention_line(ix, a, &o, now, cx)).collect();
+    let total = lines.len();
+    let (shown, toggle) = fold(total, view.attention_open);
+    lines.truncate(shown);
+    let toggle = toggle.map(|label| {
+        div()
+            .id("attention-toggle")
+            .mt_1()
+            .text_sm()
+            .text_color(cx.theme().primary)
+            .cursor_pointer()
+            .hover(|s| s.underline())
+            .child(label)
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.attention_open = !this.attention_open;
+                cx.notify();
+            }))
+    });
     Some(
         card(cx)
             .id("attention")
             .px_4()
             .py_3()
-            .child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).mb_2().child("Needs attention"))
-            .children(lines),
+            .child(
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .mb_2()
+                    .child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child("Needs attention"))
+                    .when(total > ATTENTION_SHOWN, |h| h.child(badge(total.to_string(), Tone::Plain, cx))),
+            )
+            .children(lines)
+            .children(toggle),
     )
 }
 
@@ -532,6 +570,9 @@ fn toolbar(view: &DeckardView, cx: &mut Context<DeckardView>) -> impl IntoElemen
         .child(div().w(px(180.)).child(Select::new(&view.source_filter).bg(p.surface)))
 }
 
+const LIST_ROW: Pixels = px(58.);
+const LIST_HEADER: Pixels = px(38.);
+
 pub fn view(view: &mut DeckardView, window: &mut Window, cx: &mut Context<DeckardView>) -> impl IntoElement {
     view.sync_filter_choices(window, cx);
     // The page's column is at most 1280 wide, less its padding and the card's border.
@@ -557,7 +598,6 @@ pub fn view(view: &mut DeckardView, window: &mut Window, cx: &mut Context<Deckar
         };
         div()
             .id("agents-empty")
-            .flex_1()
             .py_10()
             .flex()
             .justify_center()
@@ -567,19 +607,19 @@ pub fn view(view: &mut DeckardView, window: &mut Window, cx: &mut Context<Deckar
     } else {
         card(cx)
             .id("agents-list")
-            .flex_1()
-            .min_h_0()
+            // Every row's height, so the list never scrolls by itself: the page does.
+            .h(LIST_HEADER + LIST_ROW * shown as f32 + px(2.))
             .overflow_hidden()
             .child(
                 DataTable::new(&view.table)
                     .stripe(false)
                     .bordered(false)
-                    .with_size(gpui_kit::component::Size::Size(px(58.)))
-                    .header_row_height(px(38.)),
+                    .with_size(gpui_kit::component::Size::Size(LIST_ROW))
+                    .header_row_height(LIST_HEADER),
             )
             .into_any_element()
     };
-    v_flex().size_full().gap_3().child(toolbar(view, cx)).child(list).into_any_element()
+    v_flex().w_full().gap_3().child(toolbar(view, cx)).child(list).into_any_element()
 }
 
 // ---------------------------------------------------------------- the drawer
@@ -808,4 +848,18 @@ pub fn drawer(view: &DeckardView, cx: &mut Context<DeckardView>) -> Option<State
         )
         .child(detail(&a, now, cx));
     Some(div().id("drawer-layer").absolute().inset_0().child(scrim).child(panel))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ::core::prelude::v1::test;
+
+    #[test]
+    fn attention_folds_past_three_items() {
+        assert_eq!(fold(2, false), (2, None));
+        assert_eq!(fold(3, false), (3, None));
+        assert_eq!(fold(7, false), (3, Some("Show 4 more".into())));
+        assert_eq!(fold(7, true), (7, Some("Show fewer".into())));
+    }
 }

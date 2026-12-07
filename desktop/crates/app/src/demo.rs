@@ -229,7 +229,7 @@ fn config(sample: &Sample) -> Value {
 }
 
 /// Fill a fresh data folder with the sample, as if Deckard had been running for weeks.
-fn fill(paths: &Paths, now: DateTime<Utc>) -> Result<()> {
+pub(crate) fn fill(paths: &Paths, now: DateTime<Utc>) -> Result<()> {
     let sample = sample();
     std::fs::write(paths.config(), serde_json::to_vec_pretty(&config(&sample))?).context("writing the demo's sources")?;
     let mut store = Store::open(&paths.database()).context("opening the demo's inventory")?;
@@ -296,6 +296,7 @@ mod tests {
         let gone = sample.sources.iter().flat_map(|s| &s.agents).filter(|a| a.life == Life::Gone).count();
         assert_eq!(s.gone, gone);
         assert!(o.sources.iter().any(|s| s.last_scan.as_ref().is_some_and(|l| !l.denied_scopes.is_empty())));
+        assert!(o.attention(None).len() > 3, "enough to fold \"Needs attention\"");
     }
 
     #[test]

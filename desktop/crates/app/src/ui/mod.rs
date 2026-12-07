@@ -31,6 +31,7 @@ use gpui_kit::component::{
     tooltip::Tooltip,
     notification::Notification,
     select::{SelectEvent, SelectState},
+    scroll::ScrollableElement as _,
     table::{TableEvent, TableState},
     *,
 };
@@ -344,6 +345,8 @@ pub struct DeckardView {
     pub(crate) last_local: Option<LocalScanRecord>,
     pub(crate) table: Entity<TableState<AgentsTable>>,
     pub(crate) selected: Option<(String, String)>,
+    /// Whether "Needs attention" shows all its items, not just the first few.
+    pub(crate) attention_open: bool,
     pub(crate) sources: Entity<SourcesPanel>,
     pub(crate) destination: Entity<DestinationPanel>,
     pub(crate) settings: Settings,
@@ -412,6 +415,7 @@ impl DeckardView {
             last_local: None,
             table,
             selected: None,
+            attention_open: false,
             sources,
             destination,
             settings,
@@ -853,7 +857,7 @@ impl DeckardView {
     fn main(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let body = match self.tab {
             Page::Agents => agents::view(self, window, cx).into_any_element(),
-            Page::Sources => div().size_full().child(self.sources.clone()).into_any_element(),
+            Page::Sources => div().w_full().child(self.sources.clone()).into_any_element(),
             Page::Settings => settings::view(self, cx).into_any_element(),
         };
         let stats = agents::stats(self, cx);
@@ -861,19 +865,29 @@ impl DeckardView {
         let column = v_flex()
             .w_full()
             .max_w(px(1280.))
-            .h_full()
             .px_6()
             .pt_5()
+            .pb_6()
             .gap_4()
             .children(stats)
             .children(attention)
             .child(self.tabs(cx))
-            .child(div().flex_1().min_h_0().pb_4().child(body));
+            .child(body);
+        // The whole page scrolls under the header, and the list is as tall as its rows, so
+        // one scroll moves everything (a list scrolling inside a scrolling page would move
+        // both at once).
         v_flex()
             .size_full()
             .child(self.cta_bar(cx))
             .child(self.header(cx))
-            .child(h_flex().flex_1().min_h_0().justify_center().child(column))
+            .child(
+                div()
+                    .id("page")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scrollbar()
+                    .child(h_flex().flex_none().w_full().justify_center().child(column)),
+            )
     }
 }
 
