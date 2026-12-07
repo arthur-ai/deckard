@@ -570,6 +570,38 @@ fn toolbar(view: &DeckardView, cx: &mut Context<DeckardView>) -> impl IntoElemen
         .child(div().w(px(180.)).child(Select::new(&view.source_filter).bg(p.surface)))
 }
 
+/// Hand vertical scrolls over the list to the page. The list's own scroller takes every
+/// vertical scroll over it once it thinks it has anything to scroll (even a pixel), and then
+/// keeps it at its end, so a swipe down the page stuck when it reached the list. This acts
+/// first, as it is painted before the list; sideways scrolls still go to the list, for its
+/// columns in a narrow window.
+fn scroll_page_over_list(page: ScrollHandle, view: EntityId) -> impl IntoElement {
+    canvas(
+        |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+        move |_, hitbox, window, _| {
+            window.on_mouse_event(move |e: &ScrollEvent, phase, window, cx| {
+                if phase != DispatchPhase::Capture || !hitbox.should_handle_scroll(window) {
+                    return;
+                }
+                let delta = e.delta.pixel_delta(window.line_height());
+                if delta.y.abs() < delta.x.abs() {
+                    return;
+                }
+                let mut offset = page.offset();
+                let max = page.max_offset();
+                offset.y = (offset.y + delta.y).clamp(-max.y, px(0.));
+                if offset != page.offset() {
+                    page.set_offset(offset);
+                    cx.notify(view);
+                }
+                cx.stop_propagation();
+            });
+        },
+    )
+    .absolute()
+    .size_full()
+}
+
 const LIST_ROW: Pixels = px(58.);
 const LIST_HEADER: Pixels = px(38.);
 
@@ -610,7 +642,9 @@ pub fn view(view: &mut DeckardView, window: &mut Window, cx: &mut Context<Deckar
             // Every row's height, plus its border and a little slack, so the list never
             // scrolls by itself: the page does.
             .h(LIST_HEADER + LIST_ROW * shown as f32 + px(4.))
+            .relative()
             .overflow_hidden()
+            .child(scroll_page_over_list(view.page_scroll.clone(), cx.entity_id()))
             .child(
                 DataTable::new(&view.table)
                     .stripe(false)
@@ -809,6 +843,7 @@ pub fn drawer(view: &DeckardView, cx: &mut Context<DeckardView>) -> Option<State
         .id("drawer-scrim")
         .absolute()
         .inset_0()
+        .occlude()
         .bg(cx.theme().overlay)
         .on_click(cx.listener(|this, _, window, cx| this.close_agent(window, cx)));
     let panel = v_flex()

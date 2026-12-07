@@ -347,6 +347,8 @@ pub struct DeckardView {
     pub(crate) selected: Option<(String, String)>,
     /// Whether "Needs attention" shows all its items, not just the first few.
     pub(crate) attention_open: bool,
+    /// The page below the header, which scrolls as one.
+    pub(crate) page_scroll: ScrollHandle,
     pub(crate) sources: Entity<SourcesPanel>,
     pub(crate) destination: Entity<DestinationPanel>,
     pub(crate) settings: Settings,
@@ -416,6 +418,7 @@ impl DeckardView {
             table,
             selected: None,
             attention_open: false,
+            page_scroll: ScrollHandle::new(),
             sources,
             destination,
             settings,
@@ -881,11 +884,13 @@ impl DeckardView {
             .child(self.cta_bar(cx))
             .child(self.header(cx))
             .child(
-                div()
+                v_flex()
                     .id("page")
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scrollbar()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.page_scroll)
+                    .vertical_scrollbar(&self.page_scroll)
                     .child(h_flex().flex_none().w_full().justify_center().child(column)),
             )
     }
@@ -1144,12 +1149,21 @@ pub(crate) mod tests {
         sources: Arc<dyn Sources>,
         cx: &mut TestAppContext,
     ) -> (AnyWindowHandle, Entity<DeckardView>) {
+        open_sized(paths, sources, size(px(1240.), px(800.)), cx)
+    }
+
+    fn open_sized(
+        paths: Paths,
+        sources: Arc<dyn Sources>,
+        window_size: gpui_kit::Size<Pixels>,
+        cx: &mut TestAppContext,
+    ) -> (AnyWindowHandle, Entity<DeckardView>) {
         cx.update(|cx| {
             gpui_kit::init(cx);
             theme::install(cx);
             cx.set_app_identity(APP_ID, "Deckard");
             cx.set_global(AppState::detached(paths, sources));
-            let bounds = Bounds { origin: Point::default(), size: size(px(1240.), px(800.)) };
+            let bounds = Bounds { origin: Point::default(), size: window_size };
             let (handle, view) = gpui_kit::open_window(
                 WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
                 cx,
@@ -1260,6 +1274,37 @@ pub(crate) mod tests {
         })
         .unwrap();
         cx.update(|cx| assert_eq!(view.read(cx).selected, None, "Esc closes the drawer"));
+    }
+
+    #[gpui_kit::test]
+    fn scrolling_over_the_list_scrolls_the_page_to_its_end(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = onboarded(dir.path());
+        Store::open(&paths.database()).unwrap().publish(&fixture()).unwrap();
+        // A short window, so the page is taller than it.
+        let fake = Arc::new(sources::tests::FakeSources::default());
+        let (window, view) = open_sized(paths, fake, size(px(1240.), px(420.)), cx);
+        let page = cx.update(|cx| view.read(cx).page_scroll.clone());
+        // Low in the window: the list, under the figures and filters.
+        let over_list = point(px(600.), px(405.));
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            for _ in 0..40 {
+                window.dispatch_event(
+                    PlatformInput::Scroll(ScrollEvent {
+                        position: over_list,
+                        delta: ScrollDelta::Pixels(point(px(0.), px(-120.))),
+                        ..Default::default()
+                    }),
+                    cx,
+                );
+                window.render_frame(cx);
+            }
+        })
+        .unwrap();
+        let (offset, max) = (page.offset().y, page.max_offset().y);
+        assert!(max > px(50.), "the page is taller than the window: {max:?}");
+        assert_eq!(offset, -max, "the swipe went on down the page over the list");
     }
 
     /// The fixture's scan, re-dated, with one agent the first scan didn't have.
