@@ -38,7 +38,9 @@ esac
 mkdir -p download resources/osquery
 [ -f "download/$asset" ] || curl -fsSL -o "download/$asset" \
   "https://github.com/osquery/osquery/releases/download/$VERSION/$asset"
-echo "$sha  download/$asset" | sha256sum -c --quiet
+# macOS's sha256sum is BSD's, without --quiet; its shasum (Perl) takes it.
+if [ "$(uname -s)" = Darwin ]; then sha256check() { shasum -a 256 -c --quiet; }; else sha256check() { sha256sum -c --quiet; }; fi
+echo "$sha  download/$asset" | sha256check
 
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 case "$target" in
