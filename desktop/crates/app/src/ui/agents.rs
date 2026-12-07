@@ -311,12 +311,7 @@ fn stat(id: &'static str, value: String, label: String, tone: Option<Hsla>, cx: 
         .px_4()
         .py(px(14.))
         .child(
-            div()
-                .text_size(px(28.))
-                .line_height(px(34.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(tone.unwrap_or(cx.theme().foreground))
-                .child(value),
+            theme::heading(value, 40.).text_color(tone.unwrap_or(cx.theme().foreground)),
         )
         .child(div().text_size(px(12.5)).text_color(cx.theme().muted_foreground).child(label))
 }
@@ -517,7 +512,7 @@ pub fn attention(view: &DeckardView, cx: &mut Context<DeckardView>) -> Option<St
                     .gap_2()
                     .items_center()
                     .mb_2()
-                    .child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child("Needs attention"))
+                    .child(theme::heading("Needs attention", 22.))
                     .when(total > ATTENTION_SHOWN, |h| h.child(badge(total.to_string(), Tone::Plain, cx))),
             )
             .children(lines)
@@ -679,7 +674,7 @@ fn kv(rows: Vec<(&'static str, Option<String>)>, mono: &[&str], cx: &App) -> Div
 }
 
 fn section(title: &str, body: impl IntoElement) -> Div {
-    v_flex().gap_2().child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child(title.to_string())).child(body)
+    v_flex().gap_2().child(theme::heading(title.to_string(), 20.)).child(body)
 }
 
 fn detail(a: &AgentSummary, now: DateTime<Utc>, cx: &mut Context<DeckardView>) -> impl IntoElement {
@@ -872,7 +867,7 @@ pub fn drawer(view: &DeckardView, cx: &mut Context<DeckardView>) -> Option<State
                 .child(
                     v_flex()
                         .min_w_0()
-                        .child(div().id("detail-name").text_size(px(18.)).font_weight(FontWeight::BOLD).child(a.name.clone()))
+                        .child(theme::heading(a.name.clone(), 28.).id("detail-name"))
                         .child(badges),
                 )
                 .child(

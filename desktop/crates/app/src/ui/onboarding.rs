@@ -14,7 +14,7 @@ fn panel(cx: &App) -> Div {
 }
 
 fn title(text: impl Into<SharedString>) -> Div {
-    div().text_2xl().font_weight(FontWeight::SEMIBOLD).child(text.into())
+    super::theme::heading(text, 40.)
 }
 
 fn para(text: impl Into<SharedString>, cx: &App) -> Div {
@@ -30,7 +30,7 @@ fn mark(_cx: &App) -> Div {
         .gap_2()
         .items_center()
         .child(super::theme::owl(px(30.)))
-        .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child("Deckard"))
+        .child(super::theme::heading("Deckard", 26.))
 }
 
 fn centered(content: impl IntoElement) -> Div {

@@ -652,7 +652,7 @@ impl SourcesPanel {
             .bg(theme::palette(cx).surface)
             .border_1()
             .border_color(cx.theme().border)
-            .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child(title))
+            .child(theme::heading(title, 24.))
             .when(e.ty.ambient_credentials, |c| {
                 c.child(
                     Switch::new("use-login")
@@ -721,7 +721,7 @@ impl Render for SourcesPanel {
                     .child(
                         v_flex()
                             .flex_1()
-                            .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child("Sources"))
+                            .child(theme::heading("Sources", 28.))
                             .child(
                                 div()
                                     .text_sm()

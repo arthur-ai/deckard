@@ -714,18 +714,23 @@ impl DeckardView {
             .gap_1()
             .px_6()
             .py(px(9.))
-            .bg(p.accent_soft)
-            .border_b_1()
-            .border_color(cx.theme().primary.opacity(0.25))
+            .items_center()
+            .gap_3()
+            .bg(p.brand)
+            .text_color(p.on_brand)
             .text_size(px(13.))
             .child("Found agents you didn't expect? Arthur is how you govern them, with enforced policy and automated response.")
             .child(
                 div()
                     .id("cta-link")
-                    .text_color(cx.theme().primary)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .underline()
+                    .px(px(10.))
+                    .py(px(3.))
+                    .rounded(px(6.))
+                    .bg(p.sky)
+                    .text_color(gpui_kit::white())
+                    .font_weight(FontWeight::MEDIUM)
                     .cursor_pointer()
+                    .hover(|s| s.opacity(0.9))
                     .child("Talk to the Arthur Team")
                     .on_click(|_, _, cx| cx.open_url(CTA_URL)),
             )
@@ -768,7 +773,7 @@ impl DeckardView {
                             .child(
                                 h_flex()
                                     .gap_2()
-                                    .child(div().text_size(px(18.)).line_height(px(22.)).font_weight(FontWeight::BOLD).child("Deckard"))
+                                    .child(theme::heading("Deckard", 26.))
                                     .children(cx.global::<AppState>().demo.map(|d| {
                                         let (label, tip) = match d {
                                             Demo::Real => ("Demo", "A throwaway folder: everything here goes when Deckard quits."),
