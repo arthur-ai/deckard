@@ -5,12 +5,15 @@
 //!   deckard --self-check    no window: find the bundled scanner, scan this machine, match
 //!                           what it found, and print the result. Exits non-zero on any
 //!                           failure. Uses a throwaway data folder unless --data-dir is given.
+//!   deckard --demo-real     a first run as a new user gets it, in a throwaway folder
+//!   deckard --demo-sample   made-up agents from several connectors, nothing scanned
 //!   deckard --version
 //!
 //! `--data-dir DIR` (or DECKARD_DATA_DIR) keeps the app's data somewhere other than the
 //! platform's usual place; see `paths`.
 
 mod config_file;
+mod demo;
 mod engine;
 mod fmt;
 mod instance;
@@ -28,7 +31,11 @@ use deckard_store::Store;
 
 use crate::paths::Paths;
 
-const USAGE: &str = "usage: deckard [--background] [--self-check] [--data-dir DIR] [--version]";
+const USAGE: &str = "usage: deckard [--background] [--self-check] [--data-dir DIR] [--demo-real | --demo-sample] [--version]
+
+  --demo-real     start as a new user would, in a throwaway folder, and scan this computer
+  --demo-sample   open on made-up agents from several connectors; nothing is scanned
+                  Both leave nothing behind: no launch at login, keys kept in memory only.";
 
 /// What the rest of the process asks of the app: the tray, other launches, the
 /// scheduler's threads and notification clicks all send one of these down one channel,
@@ -48,11 +55,20 @@ fn main() -> ExitCode {
     let mut self_check = false;
     let mut background = false;
     let mut data_dir: Option<std::path::PathBuf> = None;
+    let mut demo: Option<demo::Demo> = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
             "--self-check" => self_check = true,
             "--background" => background = true,
+            "--demo-real" | "--demo-sample" => {
+                let asked = if a == "--demo-real" { demo::Demo::Real } else { demo::Demo::Sample };
+                if demo.is_some_and(|d| d != asked) {
+                    eprintln!("deckard: choose one of --demo-real and --demo-sample\n{USAGE}");
+                    return ExitCode::from(2);
+                }
+                demo = Some(asked);
+            }
             "--data-dir" => match args.next() {
                 Some(d) => data_dir = Some(d.into()),
                 None => {
@@ -77,6 +93,13 @@ fn main() -> ExitCode {
 
     if self_check {
         return run_self_check(data_dir);
+    }
+    if let Some(d) = demo {
+        if data_dir.is_some() || background {
+            eprintln!("deckard: {} makes its own throwaway folder and opens a window: leave out --data-dir and --background", d.flag());
+            return ExitCode::from(2);
+        }
+        return run_demo(d);
     }
 
     let paths = match data_dir.map(Paths::at).map(Ok).unwrap_or_else(Paths::default_location) {
@@ -108,7 +131,45 @@ fn main() -> ExitCode {
     deckard_core::ambient::allow_own_identity(true);
     deckard_connectors::register();
     let secrets = std::sync::Arc::new(deckard_secrets::OsSecrets::open(paths.root()));
-    ui::run(ui::Launch { paths, guard, secrets, background });
+    let keychain = Keychain { description: secrets.describe(), warning: secrets.warning(), store: secrets };
+    ui::run(ui::Launch { paths, guard, keychain, background, demo: None });
+    ExitCode::SUCCESS
+}
+
+/// Where the app keeps source credentials, and how the Settings screen describes it.
+pub struct Keychain {
+    pub store: std::sync::Arc<dyn deckard_core::secrets::SecretStore>,
+    pub description: String,
+    pub warning: Option<String>,
+}
+
+fn run_demo(which: demo::Demo) -> ExitCode {
+    let (paths, folder) = match demo::prepare(which) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("deckard: could not set up the demo: {e:#}");
+            return ExitCode::FAILURE;
+        }
+    };
+    eprintln!("[deckard] {}: a throwaway folder at {}, deleted when Deckard quits", which.flag(), folder.path().display());
+    #[cfg(unix)]
+    demo::remove_on_signal(folder.path());
+    let guard = match instance::claim(paths.root(), None) {
+        Ok(instance::Launch::First(guard)) => guard,
+        Ok(instance::Launch::HandedOff) => return ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("deckard: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    deckard_core::ambient::allow_own_identity(true);
+    deckard_connectors::register();
+    let keychain = Keychain {
+        store: std::sync::Arc::new(deckard_core::secrets::MemorySecrets::default()),
+        description: "memory only, for this demo".into(),
+        warning: None,
+    };
+    ui::run(ui::Launch { paths, guard, keychain, background: false, demo: Some((which, folder)) });
     ExitCode::SUCCESS
 }
 

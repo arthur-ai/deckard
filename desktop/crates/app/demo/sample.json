@@ -1,0 +1,1986 @@
+{
+ "sources": [
+  {
+   "agents": [
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "00000000-0000-4000-8000-00000000a001",
+        "resource_id": "@anthropic-ai/claude-code",
+        "resource_kind": "npm"
+       },
+       "observations": {
+        "classification": "Coding agent",
+        "host_name": "acme-laptop",
+        "install_path": "/usr/lib/node_modules/@anthropic-ai/claude-code",
+        "occurrences": [
+         {
+          "kind": "proc",
+          "path": "~/.local/share/claude/versions/2.1.300",
+          "version": "2.1.300"
+         },
+         {
+          "kind": "proc",
+          "path": "~/.local/share/claude/versions/2.1.314",
+          "version": "2.1.314"
+         },
+         {
+          "kind": "file",
+          "path": "~/.claude"
+         },
+         {
+          "kind": "npm",
+          "path": "/usr/lib/node_modules/@anthropic-ai/claude-code",
+          "version": "2.1.290"
+         },
+         {
+          "kind": "vscodeext",
+          "path": "~/.vscode/extensions/anthropic.claude-code-2.1.314",
+          "version": "2.1.314"
+         }
+        ],
+        "os_version": "Fixture Linux 24.04",
+        "permissions": [],
+        "service_names": [],
+        "version": "2.1.290"
+       },
+       "type": "ENDPOINT",
+       "vendor": "local"
+      },
+      "external_id": "00000000-0000-4000-8000-00000000a001:claude-code",
+      "last_seen": "2026-01-01T00:00:00Z",
+      "name": "Claude Code",
+      "platform": "linux",
+      "runs_on": "endpoint"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "00000000-0000-4000-8000-00000000a001",
+        "resource_id": "@openai/codex",
+        "resource_kind": "npm"
+       },
+       "observations": {
+        "classification": "Coding agent",
+        "host_name": "acme-laptop",
+        "install_path": "~/.npm-global/lib/node_modules/@openai/codex",
+        "occurrences": [],
+        "os_version": "Fixture Linux 24.04",
+        "permissions": [],
+        "service_names": [],
+        "version": "0.9.1"
+       },
+       "type": "ENDPOINT",
+       "vendor": "local"
+      },
+      "external_id": "00000000-0000-4000-8000-00000000a001:codex-cli",
+      "last_seen": "2026-01-01T00:00:00Z",
+      "name": "Codex CLI",
+      "platform": "linux",
+      "runs_on": "endpoint"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "00000000-0000-4000-8000-00000000a001",
+        "resource_id": "cursor",
+        "resource_kind": "deb"
+       },
+       "observations": {
+        "classification": "Coding agent",
+        "host_name": "acme-laptop",
+        "occurrences": [
+         {
+          "kind": "deb",
+          "version": "1.2.3"
+         },
+         {
+          "kind": "desktop",
+          "path": "/usr/share/applications/cursor.desktop"
+         }
+        ],
+        "os_version": "Fixture Linux 24.04",
+        "permissions": [],
+        "service_names": [],
+        "version": "1.2.3"
+       },
+       "type": "ENDPOINT",
+       "vendor": "local"
+      },
+      "external_id": "00000000-0000-4000-8000-00000000a001:cursor",
+      "last_seen": "2026-01-01T00:00:00Z",
+      "name": "Cursor",
+      "platform": "linux",
+      "runs_on": "endpoint"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "00000000-0000-4000-8000-00000000a001",
+        "resource_id": "/home/alice/.local/share/uv/tools/aider-chat/",
+        "resource_kind": "file"
+       },
+       "observations": {
+        "classification": "Coding agent",
+        "host_name": "acme-laptop",
+        "install_path": "~/.local/share/uv/tools/aider-chat/",
+        "occurrences": [
+         {
+          "kind": "file",
+          "path": "~/.local/share/uv/tools/aider-chat/"
+         },
+         {
+          "kind": "image",
+          "version": "v0.80.0"
+         }
+        ],
+        "os_version": "Fixture Linux 24.04",
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "ENDPOINT",
+       "vendor": "local"
+      },
+      "external_id": "00000000-0000-4000-8000-00000000a001:aider",
+      "last_seen": "2026-01-01T00:00:00Z",
+      "name": "aider",
+      "platform": "linux",
+      "runs_on": "endpoint"
+     },
+     "life": "new"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "00000000-0000-4000-8000-00000000a001",
+        "resource_id": "/home/alice/.local/bin/goose",
+        "resource_kind": "file"
+       },
+       "observations": {
+        "classification": "Coding agent",
+        "host_name": "acme-laptop",
+        "install_path": "~/.local/bin/goose",
+        "occurrences": [
+         {
+          "kind": "container",
+          "version": "1.2.0"
+         },
+         {
+          "kind": "image",
+          "version": "1.2.0"
+         },
+         {
+          "kind": "file",
+          "path": "~/.local/bin/goose",
+          "version": "1.2.0"
+         }
+        ],
+        "os_version": "Fixture Linux 24.04",
+        "permissions": [],
+        "service_names": [],
+        "version": "1.2.0"
+       },
+       "type": "ENDPOINT",
+       "vendor": "local"
+      },
+      "external_id": "00000000-0000-4000-8000-00000000a001:goose",
+      "last_seen": "2026-01-01T00:00:00Z",
+      "name": "goose",
+      "platform": "linux",
+      "runs_on": "endpoint"
+     },
+     "life": "gone"
+    }
+   ],
+   "config": {
+    "lookback_window_seconds": 0,
+    "name": "inventory",
+    "query": "",
+    "query_language": "none"
+   },
+   "config_name": "inventory",
+   "fields": [],
+   "name": "this-machine",
+   "outcome": {
+    "batches_published": 1,
+    "denied_scopes": [],
+    "device_coverage": {
+     "devices_decoded": 1,
+     "devices_excluded": 0,
+     "devices_in_scope": 1,
+     "devices_outside_included_groups": 0,
+     "devices_read": 1,
+     "devices_unreadable": 0,
+     "excluded_by_group": {},
+     "included_by_group": {},
+     "unreadable_by_reason": {},
+     "unreadable_devices": [],
+     "unreadable_devices_truncated": 0
+    },
+    "discovery_source_config_id": "c140d6aa-2627-585f-8f6b-bdb538c5d1ab",
+    "discovery_source_config_name": "vendored-catalog",
+    "discovery_source_id": "c9c8e75b-4ad7-549b-b837-e66fd2933304",
+    "error": null,
+    "error_code": null,
+    "error_count": 0,
+    "event": "discovery_scan_outcome",
+    "failed_records": [],
+    "lookback_hours": 0,
+    "mcp_servers_published": 0,
+    "output_column_check": {
+     "missing_columns": [],
+     "outcome": "pass",
+     "unmapped_columns": []
+    },
+    "records_failed": 0,
+    "records_published": 5,
+    "succeeded": true,
+    "vendor": "local"
+   },
+   "vendor": "local"
+  },
+  {
+   "agents": [
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "123456789012",
+        "resource_id": "arn:aws:iam::123456789012:role/report-writer",
+        "resource_kind": "iam_role",
+        "scope": "us-east-1"
+       },
+       "observations": {
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "aws_bedrock"
+      },
+      "external_id": "123456789012/us-east-1/iam_role/arn:aws:iam::123456789012:role/report-writer",
+      "last_seen": "2026-12-03T16:00:00Z",
+      "name": "report-writer calling Bedrock",
+      "runs_on": "aws"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "123456789012",
+        "resource_id": "arn:aws:iam::123456789012:user/batch-job",
+        "resource_kind": "iam_user",
+        "scope": "us-east-1"
+       },
+       "observations": {
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "aws_bedrock"
+      },
+      "external_id": "123456789012/us-east-1/iam_user/arn:aws:iam::123456789012:user/batch-job",
+      "last_seen": "2026-12-03T08:00:00Z",
+      "llm_models": [
+       {
+        "name": "cohere.command-r-v1:0"
+       }
+      ],
+      "name": "batch-job calling cohere.command-r-v1:0",
+      "runs_on": "aws"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "123456789012",
+        "resource_id": "AGT0000001",
+        "resource_kind": "bedrock_agent",
+        "scope": "us-east-1"
+       },
+       "observations": {
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "aws_bedrock"
+      },
+      "external_id": "arn:aws:bedrock:us-east-1:123456789012:agent/AGT0000001",
+      "last_seen": "2026-11-02T08:30:00Z",
+      "name": "support-agent-1",
+      "runs_on": "aws"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "123456789012",
+        "resource_id": "AGT0000002",
+        "resource_kind": "bedrock_agent",
+        "scope": "us-east-1"
+       },
+       "observations": {
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "aws_bedrock"
+      },
+      "external_id": "arn:aws:bedrock:us-east-1:123456789012:agent/AGT0000002",
+      "last_seen": "2026-11-03T08:30:00Z",
+      "name": "support-agent-2",
+      "runs_on": "aws"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "123456789012",
+        "resource_id": "AGT0000003",
+        "resource_kind": "bedrock_agent",
+        "scope": "us-east-1"
+       },
+       "observations": {
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "aws_bedrock"
+      },
+      "external_id": "arn:aws:bedrock:us-east-1:123456789012:agent/AGT0000003",
+      "last_seen": "2026-11-04T08:30:00Z",
+      "name": "support-agent-3",
+      "runs_on": "aws"
+     },
+     "life": "new"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "123456789012",
+        "resource_id": "AGT0000010",
+        "resource_kind": "bedrock_agent",
+        "scope": "us-east-1"
+       },
+       "observations": {
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "aws_bedrock"
+      },
+      "external_id": "arn:aws:bedrock:us-east-1:123456789012:agent/AGT0000010",
+      "last_seen": "2026-11-11T08:30:00Z",
+      "name": "support-agent-10",
+      "runs_on": "aws"
+     },
+     "life": "gone"
+    }
+   ],
+   "config": {
+    "lookback_window_seconds": 0,
+    "name": "agents-and-callers",
+    "query": "",
+    "query_language": "none"
+   },
+   "config_name": "agents-and-callers",
+   "fields": [
+    {
+     "key": "regions",
+     "value": "us-east-1, us-west-2"
+    }
+   ],
+   "name": "aws-prod",
+   "outcome": {
+    "batches_published": 2,
+    "denied_scopes": [],
+    "device_coverage": null,
+    "discovery_source_config_id": "d9c0ab5d-6c43-57f2-b4e2-27396f2160b5",
+    "discovery_source_config_name": "agents-and-callers",
+    "discovery_source_id": "6d5d92ea-8f59-5bf9-b9a2-bb59d52b6b68",
+    "error": null,
+    "error_code": null,
+    "error_count": 0,
+    "event": "discovery_scan_outcome",
+    "failed_records": [],
+    "lookback_hours": 6,
+    "mcp_servers_published": 3,
+    "output_column_check": {
+     "missing_columns": [],
+     "outcome": "pass",
+     "unmapped_columns": []
+    },
+    "records_failed": 0,
+    "records_published": 124,
+    "succeeded": true,
+    "vendor": "aws_bedrock"
+   },
+   "vendor": "aws_bedrock"
+  },
+  {
+   "agents": [
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "acme-ml-prod",
+        "resource_id": "batch-job@acme-ml-prod.iam.gserviceaccount.com",
+        "resource_kind": "service_account",
+        "scope": "europe-west4"
+       },
+       "observations": {
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "gcp_vertex"
+      },
+      "external_id": "projects/acme-ml-prod/locations/europe-west4/serviceAccounts/batch-job@acme-ml-prod.iam.gserviceaccount.com",
+      "last_seen": "2026-11-28T09:00:00.500000Z",
+      "llm_models": [
+       {
+        "name": "gemini-2.5-flash"
+       }
+      ],
+      "name": "batch-job calling gemini-2.5-flash",
+      "runs_on": "gcp"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "acme-ml-prod",
+        "resource_id": "batch-job@acme-ml-prod.iam.gserviceaccount.com",
+        "resource_kind": "service_account",
+        "scope": "us-central1"
+       },
+       "observations": {
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "gcp_vertex"
+      },
+      "external_id": "projects/acme-ml-prod/locations/us-central1/serviceAccounts/batch-job@acme-ml-prod.iam.gserviceaccount.com",
+      "last_seen": "2026-11-30T10:00:00.123456Z",
+      "llm_models": [
+       {
+        "name": "gemini-2.5-flash"
+       },
+       {
+        "name": "gemini-2.5-pro"
+       }
+      ],
+      "name": "batch-job calling gemini-2.5-flash, gemini-2.5-pro",
+      "runs_on": "gcp"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "acme-ml-prod",
+        "resource_id": "7000000000000000000",
+        "scope": "us-central1"
+       },
+       "observations": {
+        "occurrences": [],
+        "permissions": [],
+        "service_names": [
+         "projects/100000000001/locations/us-central1/reasoningEngines/7000000000000000000"
+        ]
+       },
+       "type": "CLOUD",
+       "vendor": "gcp_vertex"
+      },
+      "external_id": "projects/100000000001/locations/us-central1/reasoningEngines/7000000000000000000",
+      "last_seen": "2025-10-01T12:00:00Z",
+      "name": "support-agent-000",
+      "runs_on": "gcp"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "acme-ml-prod",
+        "resource_id": "7000000000000000001",
+        "scope": "us-central1"
+       },
+       "observations": {
+        "occurrences": [],
+        "permissions": [],
+        "service_names": [
+         "projects/100000000001/locations/us-central1/reasoningEngines/7000000000000000001"
+        ]
+       },
+       "type": "CLOUD",
+       "vendor": "gcp_vertex"
+      },
+      "external_id": "projects/100000000001/locations/us-central1/reasoningEngines/7000000000000000001",
+      "last_seen": "2025-11-02T12:00:01.104729Z",
+      "name": "support-agent-001",
+      "runs_on": "gcp"
+     },
+     "life": "new"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "acme-ml-prod",
+        "resource_id": "7000000000000000002",
+        "scope": "us-central1"
+       },
+       "observations": {
+        "occurrences": [],
+        "permissions": [],
+        "service_names": [
+         "projects/100000000001/locations/us-central1/reasoningEngines/7000000000000000002"
+        ]
+       },
+       "type": "CLOUD",
+       "vendor": "gcp_vertex"
+      },
+      "external_id": "projects/100000000001/locations/us-central1/reasoningEngines/7000000000000000002",
+      "last_seen": "2025-12-03T12:00:02.209458Z",
+      "name": "support-agent-002",
+      "runs_on": "gcp"
+     },
+     "life": "always"
+    }
+   ],
+   "config": {
+    "lookback_window_seconds": 0,
+    "name": "agent-engines",
+    "query": "",
+    "query_language": "none"
+   },
+   "config_name": "agent-engines",
+   "fields": [
+    {
+     "key": "project_id",
+     "value": "acme-ml-prod"
+    },
+    {
+     "key": "location",
+     "value": "us-central1"
+    }
+   ],
+   "name": "gcp-ml",
+   "outcome": {
+    "batches_published": 2,
+    "denied_scopes": [],
+    "device_coverage": null,
+    "discovery_source_config_id": "2bd809e7-06b9-5506-be6e-7bb84b27b4a1",
+    "discovery_source_config_name": "agent-engines",
+    "discovery_source_id": "203defb4-69c4-512b-b505-760839ce6e07",
+    "error": null,
+    "error_code": null,
+    "error_count": 0,
+    "event": "discovery_scan_outcome",
+    "failed_records": [],
+    "lookback_hours": 0,
+    "mcp_servers_published": 0,
+    "output_column_check": {
+     "missing_columns": [],
+     "outcome": "pass",
+     "unmapped_columns": []
+    },
+    "records_failed": 0,
+    "records_published": 126,
+    "succeeded": true,
+    "vendor": "gcp_vertex"
+   },
+   "vendor": "gcp_vertex"
+  },
+  {
+   "agents": [
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "a0000000-0000-4000-8000-000000000008",
+        "resource_id": "@anthropic-ai/claude-code",
+        "resource_kind": "npm"
+       },
+       "observations": {
+        "classification": "Coding agent",
+        "host_name": "win-in-jamf",
+        "install_path": "/usr/lib/node_modules/@anthropic-ai/claude-code",
+        "occurrences": [
+         {
+          "kind": "proc",
+          "path": "~/.local/share/claude/versions/2.1.300",
+          "version": "2.1.300"
+         },
+         {
+          "kind": "proc",
+          "path": "~/.local/share/claude/versions/2.1.314",
+          "version": "2.1.314"
+         },
+         {
+          "kind": "file",
+          "path": "~/.claude"
+         },
+         {
+          "kind": "npm",
+          "path": "/usr/lib/node_modules/@anthropic-ai/claude-code",
+          "version": "2.1.290"
+         },
+         {
+          "kind": "vscodeext",
+          "path": "~/.vscode/extensions/anthropic.claude-code-2.1.314",
+          "version": "2.1.314"
+         }
+        ],
+        "os_version": "26.1",
+        "permissions": [],
+        "service_names": [],
+        "version": "2.1.290"
+       },
+       "type": "ENDPOINT",
+       "vendor": "jamf_pro"
+      },
+      "external_id": "a0000000-0000-4000-8000-000000000008:claude-code",
+      "last_seen": "2026-01-01T00:00:00Z",
+      "name": "Claude Code",
+      "runs_on": "endpoint"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "a0000000-0000-4000-8000-000000000001",
+        "resource_id": "codex",
+        "resource_kind": "brew"
+       },
+       "observations": {
+        "assigned_user": "dana",
+        "classification": "Coding agent",
+        "host_group": "Engineering",
+        "host_name": "mac-dana",
+        "install_path": "/opt/homebrew/Cellar/codex/0.9.0",
+        "occurrences": [],
+        "os_version": "26.1",
+        "permissions": [],
+        "service_names": [],
+        "version": "0.9.0"
+       },
+       "type": "ENDPOINT",
+       "vendor": "jamf_pro"
+      },
+      "external_id": "a0000000-0000-4000-8000-000000000001:codex-cli",
+      "last_seen": "2026-01-01T00:00:00Z",
+      "name": "Codex CLI",
+      "platform": "darwin",
+      "runs_on": "endpoint"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "a0000000-0000-4000-8000-000000000001",
+        "resource_id": "com.todesktop.230313mzl4w4u92",
+        "resource_kind": "app"
+       },
+       "observations": {
+        "assigned_user": "dana",
+        "classification": "Coding agent",
+        "host_group": "Engineering",
+        "host_name": "mac-dana",
+        "install_path": "/Applications/Cursor.app",
+        "occurrences": [
+         {
+          "kind": "app",
+          "path": "/Applications/Cursor.app",
+          "version": "1.4.0"
+         },
+         {
+          "kind": "proc",
+          "path": "/Applications/Cursor.app/Contents/MacOS/Cursor",
+          "version": "1.4.0"
+         }
+        ],
+        "os_version": "26.1",
+        "permissions": [],
+        "service_names": [],
+        "version": "1.4.0"
+       },
+       "type": "ENDPOINT",
+       "vendor": "jamf_pro"
+      },
+      "external_id": "a0000000-0000-4000-8000-000000000001:cursor",
+      "last_seen": "2026-01-01T00:00:00Z",
+      "name": "Cursor",
+      "platform": "darwin",
+      "runs_on": "endpoint"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "a0000000-0000-4000-8000-000000000001",
+        "resource_id": "openclaw",
+        "resource_kind": "npm"
+       },
+       "observations": {
+        "assigned_user": "dana",
+        "classification": "Personal agent",
+        "host_group": "Engineering",
+        "host_name": "mac-dana",
+        "install_path": "/opt/homebrew/lib/node_modules/openclaw",
+        "occurrences": [
+         {
+          "kind": "daemon",
+          "path": "~/Library/LaunchAgents/ai.openclaw.gateway.plist"
+         },
+         {
+          "kind": "file",
+          "path": "~/.openclaw"
+         },
+         {
+          "kind": "file",
+          "path": "/Users/Shared/.openclaw"
+         },
+         {
+          "kind": "npm",
+          "path": "/opt/homebrew/lib/node_modules/openclaw",
+          "version": "2026.1.5"
+         }
+        ],
+        "os_version": "26.1",
+        "permissions": [],
+        "service_names": [],
+        "version": "2026.1.5"
+       },
+       "type": "ENDPOINT",
+       "vendor": "jamf_pro"
+      },
+      "external_id": "a0000000-0000-4000-8000-000000000001:openclaw",
+      "last_seen": "2026-01-01T00:00:00Z",
+      "name": "OpenClaw",
+      "platform": "darwin",
+      "runs_on": "endpoint"
+     },
+     "life": "new"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "a0000000-0000-4000-8000-000000000008",
+        "resource_id": "/home/alice/.local/share/uv/tools/aider-chat/",
+        "resource_kind": "file"
+       },
+       "observations": {
+        "classification": "Coding agent",
+        "host_name": "win-in-jamf",
+        "install_path": "~/.local/share/uv/tools/aider-chat/",
+        "occurrences": [
+         {
+          "kind": "file",
+          "path": "~/.local/share/uv/tools/aider-chat/"
+         },
+         {
+          "kind": "image",
+          "version": "v0.80.0"
+         }
+        ],
+        "os_version": "26.1",
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "ENDPOINT",
+       "vendor": "jamf_pro"
+      },
+      "external_id": "a0000000-0000-4000-8000-000000000008:aider",
+      "last_seen": "2026-01-01T00:00:00Z",
+      "name": "aider",
+      "runs_on": "endpoint"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "a0000000-0000-4000-8000-000000000008",
+        "resource_id": "/home/alice/.local/bin/goose",
+        "resource_kind": "file"
+       },
+       "observations": {
+        "classification": "Coding agent",
+        "host_name": "win-in-jamf",
+        "install_path": "~/.local/bin/goose",
+        "occurrences": [
+         {
+          "kind": "container",
+          "version": "1.2.0"
+         },
+         {
+          "kind": "image",
+          "version": "1.2.0"
+         },
+         {
+          "kind": "file",
+          "path": "~/.local/bin/goose",
+          "version": "1.2.0"
+         }
+        ],
+        "os_version": "26.1",
+        "permissions": [],
+        "service_names": [],
+        "version": "1.2.0"
+       },
+       "type": "ENDPOINT",
+       "vendor": "jamf_pro"
+      },
+      "external_id": "a0000000-0000-4000-8000-000000000008:goose",
+      "last_seen": "2026-01-01T00:00:00Z",
+      "name": "goose",
+      "runs_on": "endpoint"
+     },
+     "life": "gone"
+    }
+   ],
+   "config": {
+    "lookback_window_seconds": 0,
+    "name": "extension-attribute",
+    "query": "",
+    "query_language": "none"
+   },
+   "config_name": "extension-attribute",
+   "fields": [
+    {
+     "key": "base_url",
+     "value": "https://acme.jamfcloud.com"
+    },
+    {
+     "key": "client_id",
+     "value": {
+      "secret": "demo-jamf-client-id"
+     }
+    },
+    {
+     "key": "client_secret",
+     "value": {
+      "secret": "demo-jamf-client-secret"
+     }
+    }
+   ],
+   "name": "jamf-macs",
+   "outcome": {
+    "batches_published": 5,
+    "denied_scopes": [],
+    "device_coverage": {
+     "devices_decoded": 211,
+     "devices_excluded": 0,
+     "devices_in_scope": 214,
+     "devices_outside_included_groups": 0,
+     "devices_read": 214,
+     "devices_unreadable": 3,
+     "excluded_by_group": {},
+     "included_by_group": {},
+     "unreadable_by_reason": {
+      "never-reported": 2,
+      "no-cache": 1
+     },
+     "unreadable_devices": [
+      {
+       "device_key": "a0000000-0000-4000-8000-000000000002",
+       "last_reported": "2026-11-29T08:00:00Z",
+       "location": null,
+       "name": "mac-never",
+       "reason": "never-reported"
+      },
+      {
+       "device_key": "a0000000-0000-4000-8000-000000000003",
+       "last_reported": "2026-11-29T09:00:00Z",
+       "location": null,
+       "name": "mac-no-cache",
+       "reason": "no-cache"
+      },
+      {
+       "device_key": "a0000000-0000-4000-8000-000000000010",
+       "last_reported": "2026-11-11T06:00:00Z",
+       "location": null,
+       "name": "mac-010",
+       "reason": "never-reported"
+      }
+     ],
+     "unreadable_devices_truncated": 0
+    },
+    "discovery_source_config_id": "013fede0-94cd-54f8-a242-c920d5ca8b34",
+    "discovery_source_config_name": "extension-attribute",
+    "discovery_source_id": "0a0c7770-9a1b-502d-b8bc-48b660a5616f",
+    "error": null,
+    "error_code": null,
+    "error_count": 0,
+    "event": "discovery_scan_outcome",
+    "failed_records": [],
+    "lookback_hours": 0,
+    "mcp_servers_published": 0,
+    "output_column_check": {
+     "missing_columns": [],
+     "outcome": "pass",
+     "unmapped_columns": []
+    },
+    "records_failed": 0,
+    "records_published": 17,
+    "succeeded": true,
+    "vendor": "jamf_pro"
+   },
+   "vendor": "jamf_pro"
+  },
+  {
+   "agents": [
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "111122223333",
+        "resource_id": "prod-ecs/agent-web",
+        "resource_kind": "ecs_service",
+        "scope": "us-east-1"
+       },
+       "observations": {
+        "classification": "Coding agent",
+        "host_group": "prod-ecs",
+        "install_path": "ghcr.io/openhands/openhands:0.9@sha256:aaa111, public.ecr.aws/aws-observability/aws-otel-collector:v0.40",
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "aws_containers"
+      },
+      "external_id": "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/agent-web",
+      "last_seen": "2026-11-19T14:53:20Z",
+      "llm_models": [
+       {
+        "name": "amazon.nova-pro-v1:0"
+       },
+       {
+        "name": "anthropic.claude-sonnet-4-5-v1:0"
+       }
+      ],
+      "name": "prod-ecs/agent-web [OpenHands] (runs as agent-task-role, shared by 2 workloads)",
+      "runs_on": "aws"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "111122223333",
+        "resource_id": "prod-ecs/family:hermes",
+        "resource_kind": "ecs_task_group",
+        "scope": "us-east-1"
+       },
+       "observations": {
+        "classification": "Personal agent",
+        "host_group": "prod-ecs",
+        "install_path": "nousresearch/hermes-agent:latest",
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "aws_containers"
+      },
+      "external_id": "111122223333/us-east-1/ecs_task_group/prod-ecs/family:hermes",
+      "last_seen": "2026-12-01T21:20:00Z",
+      "name": "prod-ecs/family:hermes [Hermes Agent] (runs as ecs-instance-role, node role, shared by 3 workloads)",
+      "runs_on": "aws"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "111122223333",
+        "resource_id": "prod-ecs/family:nightly-agent",
+        "resource_kind": "ecs_task_group",
+        "scope": "us-east-1"
+       },
+       "observations": {
+        "classification": "Coding agent",
+        "host_group": "prod-ecs",
+        "install_path": "letta/letta:0.6",
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "aws_containers"
+      },
+      "external_id": "111122223333/us-east-1/ecs_task_group/prod-ecs/family:nightly-agent",
+      "last_seen": "2026-12-02T08:26:40Z",
+      "llm_models": [
+       {
+        "name": "cohere.command-r-v1:0"
+       }
+      ],
+      "name": "prod-ecs/family:nightly-agent [Letta] (runs as override-role)",
+      "runs_on": "aws"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "111122223333",
+        "resource_id": "prod-ecs/rollout",
+        "resource_kind": "ecs_service",
+        "scope": "us-east-1"
+       },
+       "observations": {
+        "classification": "Desktop assistant",
+        "host_group": "prod-ecs",
+        "install_path": "ghcr.io/open-webui/open-webui:v0.6@sha256:ccc333, ghcr.io/open-webui/open-webui:v0.5@sha256:ddd444",
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "aws_containers"
+      },
+      "external_id": "arn:aws:ecs:us-east-1:111122223333:service/prod-ecs/rollout",
+      "last_seen": "2026-11-30T00:58:20Z",
+      "name": "prod-ecs/rollout [Open WebUI] (runs as webui-role)",
+      "runs_on": "aws"
+     },
+     "life": "new"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "111122223333",
+        "resource_id": "prod-eks/team-a/deployment/agent",
+        "resource_kind": "eks_workload",
+        "scope": "us-east-1"
+       },
+       "observations": {
+        "classification": "Coding agent",
+        "host_group": "prod-eks",
+        "install_path": "ghcr.io/block/goose:1.0",
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "aws_containers"
+      },
+      "external_id": "arn:aws:eks:us-east-1:111122223333:cluster/prod-eks/k8s/namespaces/team-a/apps/deployments/agent",
+      "last_seen": "2026-12-02T08:00:00.123456Z",
+      "llm_models": [
+       {
+        "name": "amazon.nova-pro-v1:0"
+       },
+       {
+        "name": "anthropic.claude-sonnet-4-5-v1:0"
+       }
+      ],
+      "name": "prod-eks/team-a/agent [goose] (runs as agent-task-role, shared by 2 workloads)",
+      "runs_on": "aws"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "111122223333",
+        "resource_id": "prod-eks/team-b/cronjob/nightly",
+        "resource_kind": "eks_workload",
+        "scope": "us-east-1"
+       },
+       "observations": {
+        "classification": "Personal agent",
+        "host_group": "prod-eks",
+        "install_path": "nousresearch/hermes-agent:v2",
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "aws_containers"
+      },
+      "external_id": "arn:aws:eks:us-east-1:111122223333:cluster/prod-eks/k8s/namespaces/team-b/batch/cronjobs/nightly",
+      "last_seen": "2026-12-04T02:00:00Z",
+      "llm_models": [
+       {
+        "name": "meta.llama3-70b-instruct-v1:0"
+       }
+      ],
+      "name": "prod-eks/team-b/nightly [Hermes Agent] (runs as eks-node-role, node role, shared by 6 workloads; gpu-node-role, node role, shared by 6 workloads)",
+      "runs_on": "aws"
+     },
+     "life": "always"
+    }
+   ],
+   "config": {
+    "lookback_window_seconds": 0,
+    "name": "workloads",
+    "query": "",
+    "query_language": "none"
+   },
+   "config_name": "workloads",
+   "fields": [
+    {
+     "key": "regions",
+     "value": "us-east-1, us-west-2"
+    }
+   ],
+   "name": "aws-containers",
+   "outcome": {
+    "batches_published": 1,
+    "denied_scopes": [
+     {
+      "reason": "permission_denied",
+      "scope": "111122223333/us-east-1/ecs/batch-ecs"
+     },
+     {
+      "reason": "permission_denied",
+      "scope": "111122223333/us-east-1/eks/noaccess-eks"
+     }
+    ],
+    "device_coverage": null,
+    "discovery_source_config_id": "c39eec13-e5ee-5ab1-a747-998631261356",
+    "discovery_source_config_name": "workloads",
+    "discovery_source_id": "bd999e59-5630-5772-a656-87c2092c2b73",
+    "error": null,
+    "error_code": null,
+    "error_count": 0,
+    "event": "discovery_scan_outcome",
+    "failed_records": [],
+    "lookback_hours": 0,
+    "mcp_servers_published": 0,
+    "output_column_check": {
+     "missing_columns": [],
+     "outcome": "pass",
+     "unmapped_columns": []
+    },
+    "records_failed": 0,
+    "records_published": 12,
+    "succeeded": true,
+    "vendor": "aws_containers"
+   },
+   "vendor": "aws_containers"
+  },
+  {
+   "agents": [
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "ctr-prod",
+        "resource_id": "gke-prod/sandbox/pod/scratch",
+        "resource_kind": "gke_workload",
+        "scope": "us-central1"
+       },
+       "observations": {
+        "classification": "Coding agent",
+        "host_group": "gke-prod",
+        "install_path": "sweagent/swe-agent:1.0",
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "gcp_containers"
+      },
+      "external_id": "projects/ctr-prod/locations/us-central1/clusters/gke-prod/k8s/namespaces/sandbox/pods/scratch",
+      "last_seen": "2026-12-04T05:00:01.500000Z",
+      "llm_models": [],
+      "name": "gke-prod/sandbox/scratch [SWE-agent] (runs as 123456789012-compute@developer.gserviceaccount.com, node account, shared by 7 workloads)",
+      "runs_on": "gcp"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "ctr-prod",
+        "resource_id": "gke-prod/team/deployment/agent",
+        "resource_kind": "gke_workload",
+        "scope": "us-central1"
+       },
+       "observations": {
+        "classification": "Coding agent",
+        "host_group": "gke-prod",
+        "install_path": "ghcr.io/block/goose:1.2",
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "gcp_containers"
+      },
+      "external_id": "projects/ctr-prod/locations/us-central1/clusters/gke-prod/k8s/namespaces/team/apps/deployments/agent",
+      "last_seen": "2026-12-02T00:00:00Z",
+      "llm_models": [
+       {
+        "name": "gemini-2.5-flash"
+       },
+       {
+        "name": "text-embedding-005"
+       }
+      ],
+      "name": "gke-prod/team/agent [goose] (runs as agent-sa@ctr-prod.iam.gserviceaccount.com, 123456789012-compute@developer.gserviceaccount.com, node account, shared by 7 workloads)",
+      "runs_on": "gcp"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "ctr-prod",
+        "resource_id": "gke-prod/team/cronjob/digest",
+        "resource_kind": "gke_workload",
+        "scope": "us-central1"
+       },
+       "observations": {
+        "classification": "Personal agent",
+        "host_group": "gke-prod",
+        "install_path": "nousresearch/hermes-agent:v2",
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "gcp_containers"
+      },
+      "external_id": "projects/ctr-prod/locations/us-central1/clusters/gke-prod/k8s/namespaces/team/batch/cronjobs/digest",
+      "last_seen": "2026-11-01T00:00:00Z",
+      "llm_models": [
+       {
+        "name": "gemini-2.5-flash"
+       },
+       {
+        "name": "text-embedding-005"
+       }
+      ],
+      "name": "gke-prod/team/digest [Hermes Agent] (runs as agent-sa@ctr-prod.iam.gserviceaccount.com, 123456789012-compute@developer.gserviceaccount.com, node account, shared by 7 workloads)",
+      "runs_on": "gcp"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "ctr-prod",
+        "resource_id": "nightly",
+        "resource_kind": "cloud_run_job",
+        "scope": "us-central1"
+       },
+       "observations": {
+        "classification": "Coding agent",
+        "install_path": "paulgauthier/aider:v0.80",
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "gcp_containers"
+      },
+      "external_id": "projects/ctr-prod/locations/us-central1/jobs/nightly",
+      "last_seen": "2026-12-03T01:00:00Z",
+      "llm_models": [
+       {
+        "name": "gemini-2.5-pro"
+       }
+      ],
+      "name": "nightly [aider] (runs as AI-Batch@ctr-prod.iam.gserviceaccount.com)",
+      "runs_on": "gcp"
+     },
+     "life": "gone"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "ctr-prod",
+        "resource_id": "webui",
+        "resource_kind": "cloud_run_service",
+        "scope": "us-central1"
+       },
+       "observations": {
+        "classification": "Desktop assistant",
+        "install_path": "ghcr.io/open-webui/open-webui:main, gcr.io/cloud-sql-connectors/proxy:2",
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "gcp_containers"
+      },
+      "external_id": "projects/ctr-prod/locations/us-central1/services/webui",
+      "last_seen": "2026-12-01T10:00:00.123456Z",
+      "llm_models": [
+       {
+        "name": "gemini-2.5-flash"
+       },
+       {
+        "name": "text-embedding-005"
+       }
+      ],
+      "name": "webui [Open WebUI] (runs as agent-sa@ctr-prod.iam.gserviceaccount.com, shared by 3 workloads)",
+      "runs_on": "gcp"
+     },
+     "life": "always"
+    }
+   ],
+   "config": {
+    "lookback_window_seconds": 0,
+    "name": "workloads",
+    "query": "",
+    "query_language": "none"
+   },
+   "config_name": "workloads",
+   "fields": [
+    {
+     "key": "project_ids",
+     "value": "acme-apps-prod"
+    }
+   ],
+   "name": "gcp-containers",
+   "outcome": {
+    "batches_published": 1,
+    "denied_scopes": [
+     {
+      "reason": "permission_denied",
+      "scope": "projects/ctr-prod/locations/europe-west4/cloud-run-jobs"
+     },
+     {
+      "reason": "permission_denied",
+      "scope": "projects/ctr-prod/locations/us-east1-b/clusters/gke-forbidden"
+     },
+     {
+      "reason": "permission_denied",
+      "scope": "projects/ctr-second/cloud-run-services"
+     },
+     {
+      "reason": "permission_denied",
+      "scope": "projects/ctr-second/cloud-run-jobs"
+     },
+     {
+      "reason": "permission_denied",
+      "scope": "projects/ctr-second/vertex-ai-audit-log"
+     }
+    ],
+    "device_coverage": null,
+    "discovery_source_config_id": "c0e24d5e-bc89-5480-a401-93790408fd76",
+    "discovery_source_config_name": "workloads",
+    "discovery_source_id": "b098acfb-5ceb-5b62-8695-0c7c7c323678",
+    "error": null,
+    "error_code": null,
+    "error_count": 0,
+    "event": "discovery_scan_outcome",
+    "failed_records": [],
+    "lookback_hours": 0,
+    "mcp_servers_published": 0,
+    "output_column_check": {
+     "missing_columns": [],
+     "outcome": "pass",
+     "unmapped_columns": []
+    },
+    "records_failed": 0,
+    "records_published": 7,
+    "succeeded": true,
+    "vendor": "gcp_containers"
+   },
+   "vendor": "gcp_containers"
+  },
+  {
+   "agents": [
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "team_acme",
+        "resource_id": "prj_chat",
+        "scope": "global"
+       },
+       "observations": {
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "vercel_ai"
+      },
+      "external_id": "prj_chat",
+      "last_seen": "2025-11-24T16:00:05Z",
+      "name": "chat-app"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "team_acme",
+        "resource_id": "prj_tagged",
+        "scope": "global"
+       },
+       "observations": {
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "vercel_ai"
+      },
+      "external_id": "prj_tagged",
+      "last_seen": "2025-11-24T16:00:03.002000Z",
+      "name": "docs-search"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "team_acme",
+        "resource_id": "prj_runs",
+        "scope": "global"
+       },
+       "observations": {
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "vercel_ai"
+      },
+      "external_id": "prj_runs",
+      "last_seen": "2025-11-24T16:00:04.001000Z",
+      "name": "support-agent"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "team_acme",
+        "resource_id": "prj_integ",
+        "scope": "global"
+       },
+       "observations": {
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "vercel_ai"
+      },
+      "external_id": "prj_integ",
+      "last_seen": "2025-11-24T16:00:03.001000Z",
+      "name": "image-gen"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "team_acme",
+        "resource_id": "prj_gateway",
+        "scope": "global"
+       },
+       "observations": {
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "vercel_ai"
+      },
+      "external_id": "prj_gateway",
+      "last_seen": "2025-11-24T16:00:04.002000Z",
+      "llm_models": [
+       {
+        "name": "anthropic/claude-sonnet-4.5"
+       },
+       {
+        "name": "openai/gpt-5"
+       }
+      ],
+      "name": "gateway-app"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "team_acme",
+        "resource_id": "prj_preview",
+        "scope": "global"
+       },
+       "observations": {
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "CLOUD",
+       "vendor": "vercel_ai"
+      },
+      "external_id": "prj_preview",
+      "last_seen": "2025-11-24T16:00:09.123000Z",
+      "name": "preview-bot"
+     },
+     "life": "new"
+    }
+   ],
+   "config": {
+    "lookback_window_seconds": 0,
+    "name": "projects",
+    "query": "",
+    "query_language": "none"
+   },
+   "config_name": "projects",
+   "fields": [
+    {
+     "key": "team_id",
+     "value": "team_acme"
+    },
+    {
+     "key": "access_token",
+     "value": {
+      "secret": "demo-vercel-token"
+     }
+    }
+   ],
+   "name": "vercel-team",
+   "outcome": {
+    "batches_published": 1,
+    "denied_scopes": [],
+    "device_coverage": null,
+    "discovery_source_config_id": "a5fa2c5f-0972-5261-9687-73e43ebab7bf",
+    "discovery_source_config_name": "projects",
+    "discovery_source_id": "6a74b502-84f7-5bba-9ca9-50918782b751",
+    "error": null,
+    "error_code": null,
+    "error_count": 0,
+    "event": "discovery_scan_outcome",
+    "failed_records": [],
+    "lookback_hours": 24,
+    "mcp_servers_published": 0,
+    "output_column_check": {
+     "missing_columns": [],
+     "outcome": "pass",
+     "unmapped_columns": []
+    },
+    "records_failed": 0,
+    "records_published": 10,
+    "succeeded": true,
+    "vendor": "vercel_ai"
+   },
+   "vendor": "vercel_ai"
+  },
+  {
+   "agents": [
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "vpc-0a1b2c3d",
+        "resource_id": "10.0.2.20",
+        "resource_kind": "ip",
+        "scope": "111122223333/us-east-1"
+       },
+       "destinations": [
+        {
+         "host": "bedrock-runtime.us-east-1.amazonaws.com",
+         "provider": "Amazon Bedrock"
+        },
+        {
+         "host": "eastus.openai.azure.com",
+         "provider": "Azure OpenAI"
+        }
+       ],
+       "observations": {
+        "host_group": "vpc-0a1b2c3d",
+        "host_name": "10.0.2.20",
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "NETWORK",
+       "vendor": "aws_network"
+      },
+      "external_id": "111122223333/us-east-1/ip/vpc-0a1b2c3d/10.0.2.20",
+      "last_seen": "2025-11-30T11:00:00.250000Z",
+      "name": "10.0.2.20 in vpc-0a1b2c3d calling Amazon Bedrock, Azure OpenAI",
+      "runs_on": "unknown"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "vpc-0a1b2c3d",
+        "resource_id": "10.0.2.21",
+        "resource_kind": "ip",
+        "scope": "111122223333/us-east-1"
+       },
+       "destinations": [
+        {
+         "host": "llm.gateway.corp.internal",
+         "provider": "llm.gateway.corp.internal"
+        }
+       ],
+       "observations": {
+        "host_group": "vpc-0a1b2c3d",
+        "host_name": "10.0.2.21",
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "NETWORK",
+       "vendor": "aws_network"
+      },
+      "external_id": "111122223333/us-east-1/ip/vpc-0a1b2c3d/10.0.2.21",
+      "last_seen": "2025-11-30T11:02:00Z",
+      "name": "10.0.2.21 in vpc-0a1b2c3d calling llm.gateway.corp.internal",
+      "runs_on": "unknown"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "i-0abc12345678def01",
+        "resource_id": "i-0abc12345678def01",
+        "resource_kind": "instance",
+        "scope": "111122223333/us-east-1"
+       },
+       "destinations": [
+        {
+         "host": "api.openai.com",
+         "provider": "OpenAI"
+        },
+        {
+         "host": "api.anthropic.com",
+         "provider": "Anthropic"
+        }
+       ],
+       "observations": {
+        "host_group": "vpc-0a1b2c3d",
+        "host_name": "i-0abc12345678def01",
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "NETWORK",
+       "vendor": "aws_network"
+      },
+      "external_id": "111122223333/us-east-1/instance/i-0abc12345678def01",
+      "last_seen": "2025-12-01T00:00:00Z",
+      "name": "i-0abc12345678def01 calling Anthropic, OpenAI",
+      "runs_on": "aws"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "mi-0123456789",
+        "resource_id": "mi-0123456789",
+        "resource_kind": "instance",
+        "scope": "111122223333/us-east-1"
+       },
+       "destinations": [
+        {
+         "host": "api.deepseek.com",
+         "provider": "DeepSeek"
+        },
+        {
+         "host": "api.groq.com",
+         "provider": "Groq"
+        },
+        {
+         "host": "api.mistral.ai",
+         "provider": "Mistral AI"
+        },
+        {
+         "host": "api.x.ai",
+         "provider": "xAI"
+        },
+        {
+         "host": "x.y.api.perplexity.ai",
+         "provider": "Perplexity"
+        }
+       ],
+       "observations": {
+        "host_group": "vpc-0a1b2c3d",
+        "host_name": "mi-0123456789",
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "NETWORK",
+       "vendor": "aws_network"
+      },
+      "external_id": "111122223333/us-east-1/instance/mi-0123456789",
+      "last_seen": "2025-11-30T13:00:00+02:00",
+      "name": "mi-0123456789 calling DeepSeek, Groq, Mistral AI and 2 more",
+      "runs_on": "unknown"
+     },
+     "life": "new"
+    }
+   ],
+   "config": {
+    "lookback_window_seconds": 86400,
+    "name": "day",
+    "query": "",
+    "query_language": "none"
+   },
+   "config_name": "day",
+   "fields": [
+    {
+     "key": "region",
+     "value": "us-east-1"
+    },
+    {
+     "key": "log_group_names",
+     "value": "/aws/route53/resolver-queries"
+    },
+    {
+     "key": "log_format",
+     "value": "route53_resolver_query_log"
+    }
+   ],
+   "name": "aws-dns-logs",
+   "outcome": {
+    "batches_published": 1,
+    "denied_scopes": [],
+    "device_coverage": null,
+    "discovery_source_config_id": "8e905ebb-bacf-5016-8260-a106bedb1f33",
+    "discovery_source_config_name": "day",
+    "discovery_source_id": "895e6dac-01f6-572b-a94a-92122c6463d8",
+    "error": null,
+    "error_code": null,
+    "error_count": 0,
+    "event": "discovery_scan_outcome",
+    "failed_records": [],
+    "lookback_hours": 24,
+    "mcp_servers_published": 0,
+    "output_column_check": {
+     "missing_columns": [],
+     "outcome": "pass",
+     "unmapped_columns": []
+    },
+    "records_failed": 0,
+    "records_published": 5,
+    "succeeded": true,
+    "vendor": "aws_network"
+   },
+   "vendor": "aws_network"
+  },
+  {
+   "agents": [
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "127.0.0.1:38375",
+        "query": "search index=proxy dest_host=*openai* | stats max(_time) as last_seen by external_id, name",
+        "resource_id": "host-a:python"
+       },
+       "observations": {
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "SIEM",
+       "vendor": "splunk_enterprise"
+      },
+      "external_id": "host-a:python",
+      "last_seen": "2025-11-30T10:00:00Z",
+      "llm_models": [
+       {
+        "name": "gpt-4o"
+       },
+       {
+        "name": "gpt-4o-mini"
+       }
+      ],
+      "name": "python on host-a",
+      "platform": "linux",
+      "runs_on": "aws",
+      "tools": [
+       {
+        "arguments": [],
+        "name": "web_search"
+       }
+      ]
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "127.0.0.1:38375",
+        "query": "search index=proxy dest_host=*openai* | stats max(_time) as last_seen by external_id, name",
+        "resource_id": "host-b:node"
+       },
+       "observations": {
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "SIEM",
+       "vendor": "splunk_enterprise"
+      },
+      "external_id": "host-b:node",
+      "last_seen": "2025-11-30T10:00:00Z",
+      "llm_models": [
+       {
+        "name": "claude-sonnet-4"
+       }
+      ],
+      "name": "node on host-b",
+      "platform": "darwin",
+      "runs_on": "endpoint"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "creation_source": {
+       "address": {
+        "instance": "127.0.0.1:38375",
+        "query": "search index=proxy dest_host=*openai* | stats max(_time) as last_seen by external_id, name",
+        "resource_id": "host-d:go"
+       },
+       "observations": {
+        "occurrences": [],
+        "permissions": [],
+        "service_names": []
+       },
+       "type": "SIEM",
+       "vendor": "splunk_enterprise"
+      },
+      "external_id": "host-d:go",
+      "last_seen": "2025-11-30T12:00:00.123000+05:30",
+      "name": "go on host-d",
+      "runs_on": "unknown",
+      "tools": [
+       {
+        "arguments": [],
+        "name": "shell"
+       },
+       {
+        "arguments": [],
+        "name": "fetch"
+       }
+      ]
+     },
+     "life": "always"
+    }
+   ],
+   "config": {
+    "lookback_window_seconds": 86400,
+    "name": "proxy-logs",
+    "query": "index=proxy dest_host=*openai* | stats max(_time) as last_seen by external_id, name",
+    "query_language": "spl"
+   },
+   "config_name": "proxy-logs",
+   "fields": [
+    {
+     "key": "base_url",
+     "value": "https://splunk.acme.example:8089"
+    },
+    {
+     "key": "auth_token",
+     "value": {
+      "secret": "demo-splunk-token"
+     }
+    }
+   ],
+   "last_scan_fails": {
+    "error": "SplunkError: the search API answered 401 Unauthorized: the token has expired",
+    "error_code": "authentication_failed"
+   },
+   "name": "splunk",
+   "outcome": {
+    "batches_published": 2,
+    "denied_scopes": [],
+    "device_coverage": null,
+    "discovery_source_config_id": "b1446c68-0640-508a-a610-89ec4c189baa",
+    "discovery_source_config_name": "proxy-logs",
+    "discovery_source_id": "6553d135-71a4-592d-9309-6ff960cec6cd",
+    "error": null,
+    "error_code": null,
+    "error_count": 0,
+    "event": "discovery_scan_outcome",
+    "failed_records": [],
+    "lookback_hours": 24,
+    "mcp_servers_published": 0,
+    "output_column_check": {
+     "missing_columns": [],
+     "outcome": "pass",
+     "unmapped_columns": []
+    },
+    "records_failed": 0,
+    "records_published": 3,
+    "succeeded": true,
+    "vendor": "splunk_enterprise"
+   },
+   "vendor": "splunk_enterprise"
+  }
+ ]
+}

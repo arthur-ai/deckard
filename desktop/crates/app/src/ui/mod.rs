@@ -43,6 +43,7 @@ use crate::instance::Guard;
 use crate::notify::{self, Click};
 use crate::paths::{Paths, Settings};
 use crate::tray::Tray;
+use crate::demo::{self, Demo};
 use crate::{Cmd, fmt, pipeline};
 
 use agents::AgentsTable;
@@ -62,9 +63,11 @@ pub const APP_ID: &str = "ai.arthur.deckard";
 pub struct Launch {
     pub paths: Paths,
     pub guard: Guard,
-    pub secrets: Arc<deckard_secrets::OsSecrets>,
+    pub keychain: crate::Keychain,
     /// Start with no window, as launch at login does.
     pub background: bool,
+    /// Running as a demo, in this throwaway folder.
+    pub demo: Option<(Demo, demo::Folder)>,
 }
 
 // ---------------------------------------------------------------- app-wide state
@@ -91,6 +94,9 @@ pub struct AppState {
     restarting: bool,
     /// How many times a scheduler has started, for tests.
     pub starts: u32,
+    /// Running as a demo; its folder is deleted on quit.
+    pub demo: Option<Demo>,
+    demo_folder: Option<demo::Folder>,
 }
 
 impl Global for AppState {}
@@ -116,6 +122,8 @@ impl AppState {
             guard: None,
             restarting: false,
             starts: 0,
+            demo: None,
+            demo_folder: None,
         }
     }
 }
@@ -128,6 +136,9 @@ fn ensure_scheduler(cx: &mut App) -> Result<(), String> {
     }
     if s.restarting {
         return Err("Deckard is restarting its scans for the changed destination; try again in a moment.".into());
+    }
+    if s.demo == Some(Demo::Sample) {
+        return Err("This is the sample demo: its sources are made up, so nothing scans. Run deckard --demo-real to scan this computer.".into());
     }
     let Some(notices) = s.notices.clone() else {
         return Err("Deckard's scheduler isn't running.".into());
@@ -160,7 +171,7 @@ pub fn restart_scheduler(cx: &mut App) {
     let stopped = cx.background_spawn(async move { old.shutdown() });
     cx.spawn(async move |cx| {
         stopped.await;
-        let _ = cx.update(|cx| {
+        cx.update(|cx| {
             cx.global_mut::<AppState>().restarting = false;
             if let Err(e) = ensure_scheduler(cx) {
                 eprintln!("[deckard] the scheduler did not restart: {e}");
@@ -747,7 +758,21 @@ impl DeckardView {
                     .child(theme::owl(px(31.)))
                     .child(
                         v_flex()
-                            .child(div().text_size(px(18.)).line_height(px(22.)).font_weight(FontWeight::BOLD).child("Deckard"))
+                            .child(
+                                h_flex()
+                                    .gap_2()
+                                    .child(div().text_size(px(18.)).line_height(px(22.)).font_weight(FontWeight::BOLD).child("Deckard"))
+                                    .children(cx.global::<AppState>().demo.map(|d| {
+                                        let (label, tip) = match d {
+                                            Demo::Real => ("Demo", "A throwaway folder: everything here goes when Deckard quits."),
+                                            Demo::Sample => ("Sample data", "Made-up agents and sources. Nothing is scanned, and it all goes when Deckard quits."),
+                                        };
+                                        div()
+                                            .id("demo-badge")
+                                            .child(theme::badge(label, theme::Tone::Warn, cx))
+                                            .tooltip(move |window, cx| Tooltip::new(tip).build(window, cx))
+                                    })),
+                            )
                             .child(
                                 div()
                                     .text_size(px(12.5))
@@ -958,10 +983,14 @@ fn quit(cx: &mut App) {
     let scheduler = s.scheduler.take();
     let guard = s.guard.take();
     s._tray = None;
+    let folder = s.demo_folder.take();
     if let Some(scheduler) = scheduler {
         scheduler.shutdown();
     }
     drop(guard);
+    if let Some(mut folder) = folder {
+        folder.remove();
+    }
     cx.quit();
 }
 
@@ -992,7 +1021,11 @@ async fn serve(rx: Receiver<Cmd>, cx: &mut AsyncApp) {
 }
 
 pub fn run(launch: Launch) {
-    let Launch { paths, mut guard, secrets, background } = launch;
+    let Launch { paths, mut guard, keychain, background, demo } = launch;
+    let (demo, demo_folder) = match demo {
+        Some((d, f)) => (Some(d), Some(f)),
+        None => (None, None),
+    };
     let (tx, rx) = smol::channel::unbounded();
 
     let open_tx = tx.clone();
@@ -1040,27 +1073,34 @@ pub fn run(launch: Launch) {
             let settings = paths.settings();
             cx.set_global(AppState {
                 paths: paths.clone(),
-                sources: Arc::new(engine::Core { config: paths.config(), secrets: secrets.clone() }),
-                secrets: secrets.clone(),
-                keychain: secrets.describe(),
-                keychain_warning: secrets.warning(),
+                sources: Arc::new(engine::Core { config: paths.config(), secrets: keychain.store.clone() }),
+                secrets: keychain.store.clone(),
+                keychain: keychain.description.clone(),
+                keychain_warning: keychain.warning.clone(),
                 notices: Some(notices),
                 scheduler: None,
                 scheduler_error: None,
                 statuses: Vec::new(),
-                autostart: true,
+                // A demo never writes this user's login items.
+                autostart: demo.is_none(),
                 window: None,
                 view: None,
                 _tray: Some(Tray::show(tx.clone())),
                 guard: Some(guard),
                 restarting: false,
                 starts: 0,
+                demo,
+                demo_folder,
             });
-            if let Err(e) = crate::login::apply_for_user(settings.launch_at_login && settings.keep_in_background) {
-                eprintln!("[deckard] launch at login: {e}");
+            if demo.is_none() {
+                if let Err(e) = crate::login::apply_for_user(settings.launch_at_login && settings.keep_in_background) {
+                    eprintln!("[deckard] launch at login: {e}");
+                }
             }
-            // Until the first run is done, the first scan starts the scheduler.
-            if settings.onboarded {
+            if demo == Some(Demo::Sample) {
+                cx.global_mut::<AppState>().statuses = demo::statuses(chrono::Utc::now());
+            } else if settings.onboarded {
+                // Until the first run is done, the first scan starts the scheduler.
                 let _ = ensure_scheduler(cx);
                 refresh_statuses(cx);
             }
