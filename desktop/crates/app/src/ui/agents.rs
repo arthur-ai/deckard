@@ -607,13 +607,16 @@ pub fn view(view: &mut DeckardView, window: &mut Window, cx: &mut Context<Deckar
     } else {
         card(cx)
             .id("agents-list")
-            // Every row's height, so the list never scrolls by itself: the page does.
-            .h(LIST_HEADER + LIST_ROW * shown as f32 + px(2.))
+            // Every row's height, plus its border and a little slack, so the list never
+            // scrolls by itself: the page does.
+            .h(LIST_HEADER + LIST_ROW * shown as f32 + px(4.))
             .overflow_hidden()
             .child(
                 DataTable::new(&view.table)
                     .stripe(false)
                     .bordered(false)
+                    // Only sideways, for a narrow window: the page scrolls it down.
+                    .scrollbar_visible(false, true)
                     .with_size(gpui_kit::component::Size::Size(LIST_ROW))
                     .header_row_height(LIST_HEADER),
             )
