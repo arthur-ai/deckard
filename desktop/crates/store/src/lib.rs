@@ -32,7 +32,7 @@ pub use overview::{
 };
 
 /// Bumped when the schema changes; `open` migrates older files forward.
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 
 #[derive(Debug)]
 pub enum StoreError {
@@ -141,6 +141,17 @@ impl Store {
                  COMMIT;",
             )?;
         }
+        if version < 2 {
+            conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE IF NOT EXISTS acknowledged (
+                     item_id  TEXT    PRIMARY KEY,
+                     at_ms    INTEGER NOT NULL
+                 );
+                 PRAGMA user_version = 2;
+                 COMMIT;",
+            )?;
+        }
         Ok(Self { conn })
     }
 
@@ -185,6 +196,44 @@ impl Store {
         }
         tx.commit()?;
         Ok(())
+    }
+
+    /// Mark Inbox items done, by the app's id for each.
+    pub fn acknowledge(&mut self, ids: &[String], at: DateTime<Utc>) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        {
+            let mut stmt = tx.prepare_cached("INSERT OR REPLACE INTO acknowledged (item_id, at_ms) VALUES (?1, ?2)")?;
+            for id in ids {
+                stmt.execute(params![id, at.timestamp_millis()])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Open Inbox items again.
+    pub fn reopen(&mut self, ids: &[String]) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        {
+            let mut stmt = tx.prepare_cached("DELETE FROM acknowledged WHERE item_id = ?1")?;
+            for id in ids {
+                stmt.execute([id])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Every Inbox item marked done, and when.
+    pub fn acknowledged(&self) -> Result<std::collections::HashMap<String, DateTime<Utc>>> {
+        let mut stmt = self.conn.prepare("SELECT item_id, at_ms FROM acknowledged")?;
+        let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
+        let mut out = std::collections::HashMap::new();
+        for row in rows {
+            let (id, ms) = row?;
+            out.insert(id, DateTime::from_timestamp_millis(ms).unwrap_or_default());
+        }
+        Ok(out)
     }
 
     /// How many events the store holds, of every kind.

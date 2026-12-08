@@ -7,7 +7,7 @@
 //! `assets/fonts`) so the app looks the same on every machine.
 //!
 //! gpui-kit's components read the theme below. What they have no slot for (the cards'
-//! surface, the soft badge backgrounds, the "new" blue, the brand band) comes from
+//! surface, the soft badge backgrounds, the "new" blue) comes from
 //! [`Palette`].
 
 use gpui_kit::component::theme::{Theme, ThemeMode, ThemeRegistry};
@@ -279,11 +279,6 @@ pub struct Palette {
     /// Warning and failure text on the soft backgrounds.
     pub warn: Hsla,
     pub bad: Hsla,
-    /// The rust-brown band behind the call to action, and the text on it.
-    pub brand: Hsla,
-    pub on_brand: Hsla,
-    /// The sky blue of the brand's call-to-action button.
-    pub sky: Hsla,
     /// "Scanning fine" and "Connected".
     pub ok: Hsla,
     pub ok_soft: Hsla,
@@ -307,9 +302,6 @@ pub fn palette(cx: &App) -> Palette {
             new_soft: hex(0x14304a),
             warn: hex(0xe9b85a),
             bad: hex(0xf08a7e),
-            brand: hex(0x601f11),
-            on_brand: hex(0xf8f7f4),
-            sky: hex(0x2c95e3),
             ok: hex(0x6ccb93),
             ok_soft: hex(0x16301f),
             ink_soft: hex(0xcbbeba),
@@ -325,9 +317,6 @@ pub fn palette(cx: &App) -> Palette {
             new_soft: hex(0xe3f0fb),
             warn: hex(0x8a5a00),
             bad: hex(0xb3261e),
-            brand: hex(0x601f11),
-            on_brand: hex(0xf8f7f4),
-            sky: hex(0x2c95e3),
             ok: hex(0x0f7340),
             ok_soft: hex(0xe3f5ea),
             ink_soft: hex(0x5c4a48),

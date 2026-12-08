@@ -3,7 +3,7 @@
 //! Looks and reads like the Compose viewer's page (`viewer/public/app.js`: `renderStats`,
 //! `renderAttention`, `visibleAgents`, `renderAgents`, `renderDrawer`): the figures, then
 //! what needs attention, then the list with its search and filters; a row opens the agent
-//! in a drawer from the right.
+//! in a dialog, and Govern on a row or in the dialog says what Arthur would do about it.
 
 use chrono::{DateTime, Utc};
 use deckard_store::{AgentStatus, AgentSummary, Attention, Overview};
@@ -18,6 +18,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::theme::{self, Tone, badge, card, palette};
+use super::govern::{self, Govern};
 use super::{DeckardView, Page};
 use crate::fmt;
 
@@ -82,6 +83,8 @@ pub struct AgentsTable {
     columns: Vec<Column>,
     pub filter: Filter,
     sort: Option<(usize, ColumnSort)>,
+    /// The window's view, for a row's Govern button.
+    pub view: Option<WeakEntity<DeckardView>>,
 }
 
 impl Default for AgentsTable {
@@ -97,9 +100,11 @@ impl Default for AgentsTable {
                 Column::new("source", "Source").width(px(150.)).sortable(),
                 Column::new("first_seen", "First seen").width(px(120.)).sortable(),
                 Column::new("last_seen", "Last seen").width(px(120.)).sortable(),
+                Column::new("govern", "").width(px(104.)).resizable(false),
             ],
             filter: Filter::default(),
             sort: None,
+            view: None,
         }
     }
 }
@@ -262,6 +267,10 @@ impl TableDelegate for AgentsTable {
         self.sort_rows(col_ix, sort);
     }
 
+    fn render_tr(&mut self, row_ix: usize, _: &mut Window, _: &mut Context<TableState<Self>>) -> Stateful<Div> {
+        div().id(("row", row_ix)).group("agent-row")
+    }
+
     fn render_td(&mut self, row_ix: usize, col_ix: usize, _: &mut Window, cx: &mut Context<TableState<Self>>) -> impl IntoElement {
         let r = &self.rows[row_ix];
         let now = Utc::now();
@@ -296,7 +305,23 @@ impl TableDelegate for AgentsTable {
             3 => two_lines(text(r.runs_on.clone().unwrap_or_else(|| "—".into())), r.platform.clone(), cx).into_any_element(),
             4 => two_lines(text(r.source.clone()), r.vendor.clone(), cx).into_any_element(),
             5 => text(fmt::ago(r.first_seen, now).into()).into_any_element(),
-            _ => text(fmt::ago(r.last_seen, now).into()).into_any_element(),
+            6 => text(fmt::ago(r.last_seen, now).into()).into_any_element(),
+            _ => {
+                let view = self.view.clone();
+                let name = r.name.to_string();
+                h_flex()
+                    .w_full()
+                    .justify_end()
+                    .opacity(0.)
+                    .group_hover("agent-row", |s| s.opacity(1.))
+                    .child(govern::button(("govern-row", row_ix), cx).on_click(move |_, _, cx| {
+                        cx.stop_propagation();
+                        if let Some(v) = view.as_ref().and_then(WeakEntity::upgrade) {
+                            v.update(cx, |v, cx| v.open_govern(Govern::agent(name.clone(), "agents-row"), cx));
+                        }
+                    }))
+                    .into_any_element()
+            }
         }
     }
 }
@@ -619,7 +644,7 @@ pub fn view(view: &mut DeckardView, window: &mut Window, cx: &mut Context<Deckar
         } else if view.scanning.is_some() {
             "Scanning…"
         } else if view.last_local.is_none() {
-            "This computer hasn't been scanned yet. Scan now to see its AI agents."
+            "This computer hasn't been scanned yet. Refresh to see its AI agents."
         } else {
             "Deckard's scans haven't found any AI agents yet."
         };
@@ -677,7 +702,7 @@ fn section(title: &str, body: impl IntoElement) -> Div {
     v_flex().gap_2().child(theme::heading(title.to_string(), 20.)).child(body)
 }
 
-fn detail(a: &AgentSummary, now: DateTime<Utc>, cx: &mut Context<DeckardView>) -> impl IntoElement {
+fn detail(a: &AgentSummary, json_open: bool, now: DateTime<Utc>, cx: &mut Context<DeckardView>) -> impl IntoElement {
     let f = a.facts();
     let join = |v: &[String]| (!v.is_empty()).then(|| v.join(", "));
     let raw = serde_json::to_string_pretty(&a.agent).unwrap_or_default();
@@ -710,9 +735,9 @@ fn detail(a: &AgentSummary, now: DateTime<Utc>, cx: &mut Context<DeckardView>) -
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
-        .px_5()
+        .px(px(22.))
         .pt_4()
-        .pb_8()
+        .pb_6()
         .gap_5()
         .child(section(
             "Where it is",
@@ -782,41 +807,65 @@ fn detail(a: &AgentSummary, now: DateTime<Utc>, cx: &mut Context<DeckardView>) -
                     div()
                         .text_sm()
                         .text_color(cx.theme().muted_foreground)
-                        .child(format!("Reported in {}.", fmt::plural(a.sightings as usize, "scan", "scans"))),
+                        .child(format!(
+                            "Reported in {}. Deckard calls it gone once its source stops reporting it.",
+                            fmt::plural(a.sightings as usize, "scan", "scans")
+                        )),
                 ),
         ))
-        .child(section(
-            "Everything the source reported",
+        .child(
             v_flex()
                 .gap_2()
                 .child(
-                    div()
-                        .p_3()
-                        .rounded(px(8.))
-                        .bg(p.surface_2)
-                        .font_family(theme::mono(cx))
-                        .text_size(px(12.))
-                        .child(raw),
+                    h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(
+                            h_flex()
+                                .id("toggle-json")
+                                .gap_1()
+                                .items_center()
+                                .cursor_pointer()
+                                .text_size(px(13.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(Icon::new(if json_open { IconName::ChevronDown } else { IconName::ChevronRight }).size_3p5())
+                                .child("Everything the source reported")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.json_open = !this.json_open;
+                                    cx.notify();
+                                })),
+                        )
+                        .child(div().flex_1())
+                        .child(
+                            Button::new("copy-json")
+                                .outline()
+                                .small()
+                                .label("Copy JSON")
+                                .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()))),
+                        ),
                 )
-                .child(
-                    h_flex().child(
-                        Button::new("copy-json")
-                            .outline()
-                            .small()
-                            .label("Copy JSON")
-                            .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()))),
-                    ),
-                ),
-        ))
+                .when(json_open, |c| {
+                    c.child(
+                        div()
+                            .id("agent-json")
+                            .p_3()
+                            .rounded(px(8.))
+                            .bg(p.surface_2)
+                            .font_family(theme::mono(cx))
+                            .text_size(px(12.))
+                            .child(raw),
+                    )
+                }),
+        )
 }
 
 /// The selected agent, in a drawer over the right of the window: the viewer's `renderDrawer`.
+/// One agent, in a dialog over the list.
 pub fn drawer(view: &DeckardView, cx: &mut Context<DeckardView>) -> Option<Stateful<Div>> {
     let o = view.overview.as_ref()?;
     let a = view.selected.as_ref().and_then(|k| o.agents.iter().find(|a| &a.key() == k))?.clone();
     let now = Utc::now();
     let f = a.facts();
-    let p = palette(cx);
 
     let mut badges = h_flex().gap(px(6.)).flex_wrap().mt(px(6.));
     match a.status {
@@ -834,53 +883,44 @@ pub fn drawer(view: &DeckardView, cx: &mut Context<DeckardView>) -> Option<State
         badges = badges.child(badge(r, Tone::Plain, cx));
     }
 
-    let scrim = div()
-        .id("drawer-scrim")
-        .absolute()
-        .inset_0()
-        .occlude()
-        .bg(cx.theme().overlay)
-        .on_click(cx.listener(|this, _, window, cx| this.close_agent(window, cx)));
-    let panel = v_flex()
+    let name = a.name.clone();
+    let actions = h_flex()
+        .gap_2()
+        .child(govern::button("govern-agent", cx).on_click(cx.listener(move |this, _, _, cx| {
+            this.open_govern(Govern::agent(name.clone(), "agent-detail"), cx)
+        })))
+        .child(
+            Button::new("drawer-close")
+                .outline()
+                .small()
+                .icon(IconName::Close)
+                .tooltip("Close (Esc)")
+                .on_click(cx.listener(|this, _, window, cx| this.close_agent(window, cx))),
+        );
+    let card = theme::dialog_card(680., cx)
         .id("drawer")
-        .absolute()
-        .top_0()
-        .right_0()
-        .bottom_0()
-        .w(px(560.))
-        .max_w_full()
-        .bg(p.surface)
-        .border_l_1()
-        .border_color(cx.theme().border)
-        .shadow_lg()
-        .occlude()
+        .max_h(px(760.))
         .child(
             h_flex()
                 .items_start()
                 .justify_between()
                 .gap_3()
-                .px_5()
-                .pt(px(18.))
+                .px(px(22.))
+                .pt(px(20.))
                 .pb(px(14.))
                 .border_b_1()
-                .border_color(cx.theme().border)
+                .border_color(cx.theme().table_row_border)
                 .child(
                     v_flex()
                         .min_w_0()
                         .child(theme::heading(a.name.clone(), 28.).id("detail-name"))
                         .child(badges),
                 )
-                .child(
-                    Button::new("drawer-close")
-                        .outline()
-                        .small()
-                        .label("✕")
-                        .tooltip("Close (Esc)")
-                        .on_click(cx.listener(|this, _, window, cx| this.close_agent(window, cx))),
-                ),
+                .child(actions),
         )
-        .child(detail(&a, now, cx));
-    Some(div().id("drawer-layer").absolute().inset_0().child(scrim).child(panel))
+        .child(detail(&a, view.json_open, now, cx));
+    let scrim = theme::scrim("drawer-scrim", cx).on_click(cx.listener(|this, _, window, cx| this.close_agent(window, cx)));
+    Some(theme::centred("drawer-layer", scrim, card))
 }
 
 #[cfg(test)]

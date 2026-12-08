@@ -10,6 +10,7 @@
 //! open, and reconnects to open one (GPUI's headless windowing mode).
 
 mod agents;
+mod govern;
 mod onboarding;
 mod destination;
 mod settings;
@@ -366,6 +367,10 @@ pub struct DeckardView {
     pub(crate) source_filter: Entity<SelectState<Vec<String>>>,
     /// What the two filters offer now: kinds, and sources as (id, label).
     filter_choices: (Vec<String>, Vec<(String, String)>),
+    /// Whether the agent dialog shows the raw JSON.
+    pub(crate) json_open: bool,
+    /// The Govern dialog, when open.
+    pub(crate) govern: Option<govern::Govern>,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -374,7 +379,12 @@ impl DeckardView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let paths = cx.global::<AppState>().paths.clone();
         let store = Store::open(&paths.database()).map_err(|e| e.to_string());
-        let table = cx.new(|cx| TableState::new(AgentsTable::default(), window, cx));
+        let weak = cx.weak_entity();
+        let table = cx.new(|cx| {
+            let mut t = AgentsTable::default();
+            t.view = Some(weak);
+            TableState::new(t, window, cx)
+        });
         let sources = cx.new(|cx| SourcesPanel::new(window, cx));
         let destination = cx.new(|cx| DestinationPanel::new(window, cx));
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search name, path, host, ID…"));
@@ -432,6 +442,8 @@ impl DeckardView {
             kind_filter,
             source_filter,
             filter_choices: (Vec::new(), Vec::new()),
+            json_open: false,
+            govern: None,
             focus,
             _subscriptions: subscriptions,
         };
@@ -636,6 +648,16 @@ impl DeckardView {
         cx.notify();
     }
 
+    pub(crate) fn open_govern(&mut self, g: govern::Govern, cx: &mut Context<Self>) {
+        self.govern = Some(g);
+        cx.notify();
+    }
+
+    pub(crate) fn close_govern(&mut self, cx: &mut Context<Self>) {
+        self.govern = None;
+        cx.notify();
+    }
+
     pub(crate) fn close_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.selected = None;
         self.table.update(cx, |t, cx| t.clear_selection(cx));
@@ -674,7 +696,13 @@ impl DeckardView {
 
     /// Ctrl+1/2/3 (Cmd on macOS) switch pages, whatever has focus.
     fn on_shortcut(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        // Esc closes the source dialog, then the agent's drawer, whatever has focus under it.
+        // Esc closes the topmost dialog: Govern, the source's, then the agent's, whatever has
+        // focus under it.
+        if event.keystroke.key == "escape" && self.govern.is_some() {
+            self.close_govern(cx);
+            cx.stop_propagation();
+            return;
+        }
         if event.keystroke.key == "escape" && self.sources.read(cx).editor.is_some() {
             self.sources.update(cx, |p, cx| p.cancel(cx));
             cx.stop_propagation();
@@ -731,21 +759,23 @@ impl DeckardView {
             .flex_wrap()
             .gap_1()
             .px_6()
-            .py(px(9.))
+            .py(px(8.))
             .items_center()
             .gap_3()
-            .bg(p.brand)
-            .text_color(p.on_brand)
+            .bg(p.accent_soft)
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .text_color(cx.theme().foreground)
             .text_size(px(13.))
             .child("Found agents you didn't expect? Arthur is how you govern them, with enforced policy and automated response.")
             .child(
                 div()
                     .id("cta-link")
-                    .px(px(10.))
-                    .py(px(3.))
-                    .rounded(px(6.))
-                    .bg(p.sky)
-                    .text_color(gpui_kit::white())
+                    .px(px(12.))
+                    .py(px(4.))
+                    .rounded(px(8.))
+                    .bg(cx.theme().primary)
+                    .text_color(cx.theme().primary_foreground)
                     .font_weight(FontWeight::MEDIUM)
                     .cursor_pointer()
                     .hover(|s| s.opacity(0.9))
@@ -760,7 +790,7 @@ impl DeckardView {
         let status = match (scanning, &self.last_local) {
             (Some(s), _) => format!("Scanning… {} s", (now - s).num_seconds().max(0)),
             (None, Some(l)) if l.error.is_some() => format!("Last scan {} failed", fmt::ago(l.finished_at, now)),
-            (None, Some(l)) => format!("Last scan {}", fmt::ago(l.finished_at, now)),
+            (None, Some(l)) => format!("Updated {}", fmt::ago(l.finished_at, now)),
             (None, None) => "Not scanned yet".into(),
         };
         let exact = self.last_local.as_ref().map(|l| {
@@ -791,7 +821,7 @@ impl DeckardView {
                             .child(
                                 h_flex()
                                     .gap_2()
-                                    .child(theme::heading("Deckard", 26.))
+                                    .child(theme::heading("Deckard", 30.))
                                     .children(cx.global::<AppState>().demo.map(|d| {
                                         let (label, tip) = match d {
                                             Demo::Real => ("Demo", "A throwaway folder: everything here goes when Deckard quits."),
@@ -822,7 +852,9 @@ impl DeckardView {
                     .child(
                         Button::new("scan-now")
                             .outline()
-                            .label(if scanning.is_some() { "Scanning…" } else { "Scan now" })
+                            .icon(IconName::RefreshCw)
+                            .tooltip("Scan every source now")
+                            .label(if scanning.is_some() { "Refreshing…" } else { "Refresh" })
                             .loading(scanning.is_some())
                             .disabled(scanning.is_some())
                             .on_click(cx.listener(|this, _, window, cx| this.scan_all(window, cx))),
@@ -950,6 +982,7 @@ impl Render for DeckardView {
             .when(matches!(self.screen, Screen::Main | Screen::Connect), |d| {
                 d.children(self.sources.update(cx, |p, cx| p.dialog(cx)))
             })
+            .children(self.govern.clone().map(|g| govern::dialog(&g, cx)))
     }
 }
 
@@ -1309,6 +1342,43 @@ pub(crate) mod tests {
             let k = view.read(cx).selected.clone().unwrap();
             assert!(k.1.ends_with(":claude-in-chrome"), "{k:?}");
         });
+    }
+
+    #[gpui_kit::test]
+    fn govern_opens_over_the_agent_and_escape_closes_the_top_dialog_first(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = onboarded(dir.path());
+        Store::open(&paths.database()).unwrap().publish(&fixture()).unwrap();
+        let (window, view) = open(paths, cx);
+        let key = cx.update(|cx| view.read(cx).table.read(cx).delegate().key_at(0).unwrap());
+        cx.update_window(window, |_, window, cx| {
+            view.update(cx, |v, cx| {
+                v.open_agent(key.clone(), window, cx);
+                v.open_govern(govern::Govern::agent("Claude Code", "agent-detail"), cx);
+            });
+            window.render_frame(cx);
+        })
+        .unwrap();
+        cx.update(|cx| {
+            let g = view.read(cx).govern.clone().unwrap();
+            assert!(g.url().ends_with("utm_content=agent-detail"), "{}", g.url());
+        });
+        cx.update_window(window, |_, window, cx| {
+            window.press("escape", cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+        cx.update(|cx| {
+            let v = view.read(cx);
+            assert!(v.govern.is_none());
+            assert!(v.selected.is_some(), "the agent stays open under Govern");
+        });
+        cx.update_window(window, |_, window, cx| {
+            window.press("escape", cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+        cx.update(|cx| assert!(view.read(cx).selected.is_none()));
     }
 
     #[gpui_kit::test]
