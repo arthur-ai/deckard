@@ -321,3 +321,50 @@ fn a_cloud_agent_is_where_its_account_and_region_are() {
     assert_eq!(f.account.as_deref(), Some("acme-prod"));
     assert_eq!(f.runs_on_label().as_deref(), Some("GCP"));
 }
+
+#[test]
+fn mcp_servers_are_summarized_like_agents_and_say_what_their_records_say() {
+    let mut store = Store::open_in_memory().unwrap();
+    let t0 = t("2026-12-01T09:00:00Z");
+    let server = |at: DateTime<Utc>, record: Value| {
+        json!({
+            "event_type": "arthur.discovery.mcp_server",
+            "schema_version": 1,
+            "observed_at": iso(at),
+            "source": source(),
+            "mcp_server": record,
+        })
+    };
+    store.publish(&[outcome(t0, true, 1)]).unwrap();
+    store
+        .publish(&[
+            server(t0 + Duration::milliseconds(200), json!({"external_id": "gh", "name": "github", "detection": "registered"})),
+            outcome(t0 + Duration::days(1), true, 2),
+            server(
+                t0 + Duration::days(1) + Duration::milliseconds(200),
+                json!({
+                    "external_id": "gh", "name": "github", "transport": "HTTP",
+                    "url": "https://api.githubcopilot.com/mcp/", "tools": [{"name": "create_issue"}, "search_code"],
+                    "used_by": ["dev:claude"]
+                }),
+            ),
+            server(
+                t0 + Duration::days(1) + Duration::milliseconds(200),
+                json!({"external_id": "fs", "name": "filesystem", "command": "npx", "args": ["-y", "server-filesystem", "/tmp"]}),
+            ),
+        ])
+        .unwrap();
+    let o = store.overview(t0 + Duration::days(1) + Duration::hours(1)).unwrap();
+    assert_eq!(o.mcp_servers.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(), ["filesystem", "github"]);
+    let gh = &o.mcp_servers[1];
+    assert_eq!((gh.sightings, gh.status, gh.is_new), (2, AgentStatus::Current, false));
+    assert_eq!(gh.transport().as_deref(), Some("http"));
+    assert!(gh.is_remote());
+    assert_eq!(gh.tools(), ["create_issue", "search_code"]);
+    assert_eq!(gh.used_by(), ["dev:claude"]);
+    let fs = &o.mcp_servers[0];
+    assert!(fs.is_new, "the second scan found it");
+    assert!(!fs.is_remote());
+    assert_eq!(fs.target().as_deref(), Some("npx -y server-filesystem /tmp"));
+    assert!(o.agents.is_empty(), "servers aren't agents");
+}

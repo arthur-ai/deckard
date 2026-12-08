@@ -10,7 +10,7 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, Duration, Utc};
-use deckard_core::{AGENT_EVENT, SCAN_OUTCOME_EVENT};
+use deckard_core::{AGENT_EVENT, MCP_SERVER_EVENT, SCAN_OUTCOME_EVENT};
 use rusqlite::{params, Connection};
 use serde::Serialize;
 use serde_json::Value;
@@ -36,6 +36,8 @@ pub struct Overview {
     /// One per agent: the same `agent.external_id` from the same `source.id`, however many
     /// scans reported it. Sorted by name.
     pub agents: Vec<AgentSummary>,
+    /// One per MCP server, grouped the same way. Sorted by name.
+    pub mcp_servers: Vec<McpServerSummary>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
@@ -145,6 +147,94 @@ impl AgentSummary {
     }
 }
 
+/// An MCP server a source reported, with what its record says when it says it.
+#[derive(Debug, Clone, Serialize)]
+pub struct McpServerSummary {
+    pub external_id: String,
+    pub name: String,
+    pub source: SourceRef,
+    pub first_seen: DateTime<Utc>,
+    pub last_seen: DateTime<Utc>,
+    pub sightings: u64,
+    pub status: AgentStatus,
+    pub is_new: bool,
+    /// The `mcp_server` object of the latest event, as the source sent it.
+    pub record: Value,
+}
+
+impl McpServerSummary {
+    pub fn key(&self) -> (String, String) {
+        (self.source.id.clone(), self.external_id.clone())
+    }
+
+    pub fn is_current(&self) -> bool {
+        self.status != AgentStatus::Gone
+    }
+
+    fn text(&self, k: &str) -> Option<String> {
+        self.record.get(k).and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string)
+    }
+
+    /// `stdio`, `http` or `sse`, when the record says.
+    pub fn transport(&self) -> Option<String> {
+        self.text("transport").map(|t| t.to_lowercase())
+    }
+
+    pub fn is_remote(&self) -> bool {
+        matches!(self.transport().as_deref(), Some("http" | "sse" | "streamable-http" | "streamable_http"))
+            || (self.transport().is_none() && self.text("url").is_some())
+    }
+
+    /// The command it runs, or the URL it's reached at.
+    pub fn target(&self) -> Option<String> {
+        self.text("url").or_else(|| {
+            let cmd = self.text("command")?;
+            let args: Vec<String> = self
+                .record
+                .get("args")
+                .and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                .unwrap_or_default();
+            Some(std::iter::once(cmd).chain(args).collect::<Vec<_>>().join(" "))
+        })
+    }
+
+    pub fn auth(&self) -> Option<String> {
+        self.text("auth")
+    }
+
+    /// How the source knew of it: `registered`, `configured`, `observed`…
+    pub fn detection(&self) -> Option<String> {
+        self.text("detection")
+    }
+
+    pub fn runs_on(&self) -> Option<String> {
+        self.text("runs_on")
+    }
+
+    /// The names of the tools it offers.
+    pub fn tools(&self) -> Vec<String> {
+        self.record
+            .get("tools")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|t| t.as_str().map(str::to_string).or_else(|| t.get("name")?.as_str().map(str::to_string)))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// The `external_id`s of the agents that use it, from the same source.
+    pub fn used_by(&self) -> Vec<String> {
+        self.record
+            .get("used_by")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+            .unwrap_or_default()
+    }
+}
+
 /// The figures across the top of the agents view.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Stats {
@@ -179,6 +269,7 @@ impl Overview {
     pub fn retain_sources(&mut self, configured: &std::collections::HashSet<String>) {
         self.sources.retain(|s| configured.contains(&s.id));
         self.agents.retain(|a| configured.contains(&a.source.id));
+        self.mcp_servers.retain(|m| configured.contains(&m.source.id));
     }
 
     pub fn stats(&self) -> Stats {
@@ -252,7 +343,24 @@ type SourceKey = (String, Option<String>);
 
 pub(crate) fn build(conn: &Connection, now: DateTime<Utc>) -> Result<Overview> {
     let mut sources = shape_sources(conn)?;
-    let mut agents = shape_agents(conn, &sources, now)?;
+    let mut agents = shape_agents(conn, &sources, now, AGENT_EVENT, "agent")?;
+    let mut mcp_servers: Vec<McpServerSummary> = shape_agents(conn, &sources, now, MCP_SERVER_EVENT, "mcp_server")?
+        .into_iter()
+        .map(|a| McpServerSummary {
+            external_id: a.external_id,
+            name: a.name,
+            source: a.source,
+            first_seen: a.first_seen,
+            last_seen: a.last_seen,
+            sightings: a.sightings,
+            status: a.status,
+            is_new: a.is_new,
+            record: a.agent,
+        })
+        .collect();
+    mcp_servers.sort_by(|x, y| {
+        x.name.to_lowercase().cmp(&y.name.to_lowercase()).then_with(|| x.source.id.cmp(&y.source.id))
+    });
 
     // Sources that sent agents but never a scan outcome still belong in the list.
     let mut known: Vec<SourceKey> = sources.iter().map(|s| (s.id.clone(), s.config_name.clone())).collect();
@@ -283,7 +391,7 @@ pub(crate) fn build(conn: &Connection, now: DateTime<Utc>) -> Result<Overview> {
             .then_with(|| x.source.id.cmp(&y.source.id))
             .then_with(|| x.external_id.cmp(&y.external_id))
     });
-    Ok(Overview { generated_at: now, sources, agents })
+    Ok(Overview { generated_at: now, sources, agents, mcp_servers })
 }
 
 fn shape_sources(conn: &Connection) -> Result<Vec<SourceSummary>> {
@@ -368,7 +476,15 @@ fn shape_sources(conn: &Connection) -> Result<Vec<SourceSummary>> {
     Ok(out)
 }
 
-fn shape_agents(conn: &Connection, sources: &[SourceSummary], now: DateTime<Utc>) -> Result<Vec<AgentSummary>> {
+/// One summary per thing (agent or MCP server) each source reported, from events of
+/// `event_type` whose record is under `body_key`.
+fn shape_agents(
+    conn: &Connection,
+    sources: &[SourceSummary],
+    now: DateTime<Utc>,
+    event_type: &str,
+    body_key: &str,
+) -> Result<Vec<AgentSummary>> {
     let last_ok: HashMap<SourceKey, Option<i64>> = sources
         .iter()
         .map(|s| ((s.id.clone(), s.config_name.clone()), s.last_success_at.map(|t| t.timestamp_millis())))
@@ -387,7 +503,7 @@ fn shape_agents(conn: &Connection, sources: &[SourceSummary], now: DateTime<Utc>
          WHERE e.event_type = ?1 AND e.source_id IS NOT NULL AND e.external_id IS NOT NULL
          GROUP BY e.source_id, e.external_id",
     )?;
-    let rows = stmt.query_map([AGENT_EVENT], |r| {
+    let rows = stmt.query_map([event_type], |r| {
         Ok((
             r.get::<_, String>(0)?,
             r.get::<_, String>(1)?,
@@ -402,7 +518,7 @@ fn shape_agents(conn: &Connection, sources: &[SourceSummary], now: DateTime<Utc>
     for row in rows {
         let (source_id, external_id, first, last, count, body) = row?;
         let hit: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
-        let agent = hit.get("agent").cloned().unwrap_or(Value::Null);
+        let agent = hit.get(body_key).cloned().unwrap_or(Value::Null);
         let src = hit.get("source").cloned().unwrap_or(Value::Null);
         let text = |k: &str| src.get(k).and_then(Value::as_str).map(str::to_string);
         let source = SourceRef { id: source_id, name: text("name"), vendor: text("vendor"), config_name: text("config_name") };

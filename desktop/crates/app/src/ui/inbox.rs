@@ -33,6 +33,7 @@ pub enum Category {
 pub enum Action {
     Source(String),
     Agent((String, String)),
+    Mcp((String, String)),
 }
 
 #[derive(Clone, Debug)]
@@ -172,6 +173,40 @@ pub fn items(o: &Overview, local: Option<&LocalScanRecord>) -> Vec<Item> {
             govern: Some(Govern::agent(a.name.clone(), "inbox")),
         });
     }
+    for m in o.mcp_servers.iter().filter(|m| m.is_current()) {
+        let source = m.source.name.clone().unwrap_or_else(|| m.source.id.clone());
+        let detail = [m.transport(), m.target(), Some(format!("via {source}"))]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" · ");
+        if m.is_remote() && m.auth().as_deref() == Some("none") {
+            out.push(Item {
+                id: format!("mcp-no-auth:{}:{}", m.source.id, m.external_id),
+                category: Category::Mcp,
+                tone: Tone::Warn,
+                label: "No auth",
+                title: format!("{} takes requests with no authentication", m.name),
+                detail: detail.clone(),
+                at: Some(m.last_seen),
+                action: Some(Action::Mcp(m.key())),
+                govern: Some(Govern::mcp(m.name.clone(), "inbox")),
+            });
+        }
+        if m.is_new {
+            out.push(Item {
+                id: format!("mcp-new:{}:{}", m.source.id, m.external_id),
+                category: Category::Mcp,
+                tone: Tone::New,
+                label: "New MCP server",
+                title: format!("{} found", m.name),
+                detail,
+                at: Some(m.first_seen),
+                action: Some(Action::Mcp(m.key())),
+                govern: Some(Govern::mcp(m.name.clone(), "inbox")),
+            });
+        }
+    }
     out.sort_by(|x, y| x.rank().cmp(&y.rank()).then(y.at.cmp(&x.at)));
     out
 }
@@ -259,6 +294,7 @@ impl DeckardView {
                 self.set_tab(Page::Agents, window, cx);
                 self.open_agent(key.clone(), window, cx);
             }
+            Action::Mcp(key) => self.open_mcp(key.clone(), window, cx),
         }
     }
 }
@@ -385,6 +421,7 @@ pub fn view(view: &DeckardView, cx: &mut Context<DeckardView>) -> impl IntoEleme
                 let open_label = match &item.action {
                     Some(Action::Source(_)) => "Open source",
                     Some(Action::Agent(_)) => "View agent",
+                    Some(Action::Mcp(_)) => "View server",
                     None => "",
                 };
                 let action = item.action.clone();

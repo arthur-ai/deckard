@@ -51,6 +51,18 @@ def agents(ev, names):
     return [by_name[n] for n in names]
 
 
+def mcp_servers(ev, lives):
+    """The source's MCP servers, in the order the engine sent them, one life each."""
+    by_id = {}
+    for e in ev:
+        if e.get("event_type") == "arthur.discovery.mcp_server":
+            by_id.setdefault(e["mcp_server"]["external_id"], e["mcp_server"])
+    servers = list(by_id.values())
+    if len(servers) != len(lives):
+        sys.exit(f"expected {len(lives)} MCP servers, the harness output has {len(servers)}")
+    return [{"life": life, "agent": s} for s, life in zip(servers, lives)]
+
+
 def outcome(ev):
     for e in ev:
         if e.get("event_type") == "arthur.discovery.scan_outcome" and e["outcome"].get("succeeded"):
@@ -101,6 +113,7 @@ sources.append(
         agents(ev, names),
         ["always", "always", "always", "always", "new", "gone"],
         outcome(ev),
+        mcp_servers=mcp_servers(ev, ["always", "always", "new"]),
     )
 )
 

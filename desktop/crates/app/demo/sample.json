@@ -415,6 +415,37 @@
      "value": "us-east-1, us-west-2"
     }
    ],
+   "mcp_servers": [
+    {
+     "agent": {
+      "detection": "registered",
+      "external_id": "arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/gw-alpha-0001",
+      "last_seen": "2026-11-20T10:00:00Z",
+      "name": "tools-gateway",
+      "runs_on": "aws"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "detection": "registered",
+      "external_id": "arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/gw-alpha-0001/target/tgt-mcp-1",
+      "last_seen": "2026-11-22T10:00:00Z",
+      "name": "github-mcp"
+     },
+     "life": "always"
+    },
+    {
+     "agent": {
+      "detection": "registered",
+      "external_id": "arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/gw-beta-0002",
+      "last_seen": "2026-11-21T10:00:00Z",
+      "name": "gw-beta-0002",
+      "runs_on": "aws"
+     },
+     "life": "new"
+    }
+   ],
    "name": "aws-prod",
    "outcome": {
     "batches_published": 2,

@@ -12,6 +12,7 @@
 mod agents;
 mod govern;
 mod inbox;
+mod mcp;
 mod onboarding;
 mod destination;
 mod settings;
@@ -339,6 +340,7 @@ pub enum Screen {
 pub enum Page {
     Inbox,
     Agents,
+    Mcp,
     Sources,
     Settings,
 }
@@ -354,6 +356,9 @@ pub struct DeckardView {
     pub(crate) selected: Option<(String, String)>,
     /// What the Inbox shows, and what has been marked done.
     pub(crate) inbox: inbox::State,
+    /// The MCP tab: its filter, its search, and the server open in a dialog.
+    pub(crate) mcp: mcp::State,
+    pub(crate) mcp_search: Entity<InputState>,
     /// The page below the header, which scrolls as one.
     pub(crate) page_scroll: ScrollHandle,
     pub(crate) sources: Entity<SourcesPanel>,
@@ -390,6 +395,7 @@ impl DeckardView {
         let sources = cx.new(|cx| SourcesPanel::new(window, cx));
         let destination = cx.new(|cx| DestinationPanel::new(window, cx));
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search name, path, host, ID…"));
+        let mcp_search = cx.new(|cx| InputState::new(window, cx).placeholder("Search server, command, URL, host…"));
         let kind_filter = cx.new(|cx| SelectState::new(vec![EVERY_KIND.to_string()], Some(IndexPath::new(0)), window, cx));
         let source_filter = cx.new(|cx| SelectState::new(vec![EVERY_SOURCE.to_string()], Some(IndexPath::new(0)), window, cx));
         let subscriptions = vec![
@@ -418,6 +424,11 @@ impl DeckardView {
                     .map(|(id, _)| id.clone());
                 this.change_filter(|f| f.source = id, cx);
             }),
+            cx.subscribe_in(&mcp_search, window, |_, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.notify();
+                }
+            }),
             theme::follow_appearance(window, cx),
         ];
         let settings = paths.settings();
@@ -434,6 +445,8 @@ impl DeckardView {
             table,
             selected: None,
             inbox: inbox::State::default(),
+            mcp: mcp::State::default(),
+            mcp_search,
             page_scroll: ScrollHandle::new(),
             sources,
             destination,
@@ -712,6 +725,11 @@ impl DeckardView {
             cx.stop_propagation();
             return;
         }
+        if event.keystroke.key == "escape" && self.screen == Screen::Main && self.tab == Page::Mcp && self.mcp.selected.is_some() {
+            self.close_mcp(cx);
+            cx.stop_propagation();
+            return;
+        }
         if event.keystroke.key == "escape" && self.screen == Screen::Main && self.tab == Page::Agents && self.selected.is_some() {
             self.close_agent(window, cx);
             cx.stop_propagation();
@@ -721,8 +739,9 @@ impl DeckardView {
             let page = match event.keystroke.key.as_str() {
                 "1" => Some(Page::Inbox),
                 "2" => Some(Page::Agents),
-                "3" => Some(Page::Sources),
-                "4" => Some(Page::Settings),
+                "3" => Some(Page::Mcp),
+                "4" => Some(Page::Sources),
+                "5" => Some(Page::Settings),
                 // Ctrl+N: add a source.
                 "n" => {
                     self.set_tab(Page::Sources, window, cx);
@@ -883,11 +902,12 @@ impl DeckardView {
             }))
     }
 
-    /// Inbox, Agents, Sources and Settings, as the viewer's underlined tabs.
+    /// Inbox, Agents, MCP Servers, Sources and Settings, as underlined tabs.
     fn tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let agents = self.overview.as_ref().map_or(0, |o| o.agents.iter().filter(|a| a.is_current()).count());
         let sources = configured_ids(cx).len();
         let open = self.inbox_open();
+        let mcp_count = self.overview.as_ref().map_or(0, |o| o.mcp_servers.iter().filter(|m| m.is_current()).count());
         let tab = |id: &'static str, label: &'static str, count: Option<usize>, page: Page, cx: &mut Context<Self>| {
             let on = self.tab == page;
             h_flex()
@@ -927,6 +947,7 @@ impl DeckardView {
                 )
             }))
             .child(tab("tab-agents", "Agents", Some(agents), Page::Agents, cx))
+            .child(tab("tab-mcp", "MCP Servers", Some(mcp_count), Page::Mcp, cx))
             .child(tab("tab-sources", "Sources", Some(sources), Page::Sources, cx))
             .child(tab("tab-settings", "Settings", None, Page::Settings, cx))
     }
@@ -935,6 +956,7 @@ impl DeckardView {
         let body = match self.tab {
             Page::Inbox => inbox::view(self, cx).into_any_element(),
             Page::Agents => agents::view(self, window, cx).into_any_element(),
+            Page::Mcp => mcp::view(self, cx).into_any_element(),
             Page::Sources => div().w_full().child(self.sources.clone()).into_any_element(),
             Page::Settings => settings::view(self, cx).into_any_element(),
         };
@@ -995,6 +1017,7 @@ impl Render for DeckardView {
             .text_color(cx.theme().foreground)
             .child(body)
             .when(self.screen == Screen::Main && self.tab == Page::Agents, |d| d.children(agents::drawer(self, cx)))
+            .when(self.screen == Screen::Main && self.tab == Page::Mcp, |d| d.children(mcp::dialog(self, cx)))
             .when(matches!(self.screen, Screen::Main | Screen::Connect), |d| {
                 d.children(self.sources.update(cx, |p, cx| p.dialog(cx)))
             })
@@ -1451,6 +1474,53 @@ pub(crate) mod tests {
         cx.update(|cx| assert_eq!(again.read(cx).inbox_open(), 0));
         cx.update(|cx| again.update(cx, |v, cx| v.reopen(vec![first.clone()], cx)));
         cx.update(|cx| assert_eq!(again.read(cx).inbox_open(), 1));
+    }
+
+    #[gpui_kit::test]
+    fn the_mcp_tab_lists_servers_and_a_new_one_reaches_the_inbox(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = onboarded(dir.path());
+        let (before, mut now) = two_scans_one_new();
+        let outcome = now.iter().find(|e| e["event_type"] == "arthur.discovery.scan_outcome").unwrap().clone();
+        let mut server = outcome.clone();
+        server["event_type"] = "arthur.discovery.mcp_server".into();
+        server.as_object_mut().unwrap().remove("outcome");
+        server["mcp_server"] = serde_json::json!({
+            "external_id": "gh", "name": "github", "transport": "http",
+            "url": "https://api.githubcopilot.com/mcp/", "auth": "none"
+        });
+        now.insert(0, server);
+        let mut store = Store::open(&paths.database()).unwrap();
+        store.publish(&before).unwrap();
+        store.publish(&now).unwrap();
+        drop(store);
+        let (window, view) = open(paths, cx);
+        let inbox = cx.update(|cx| {
+            let v = view.read(cx);
+            inbox::items(v.overview.as_ref().unwrap(), v.last_local.as_ref())
+        });
+        let mcp: Vec<&str> = inbox.iter().filter(|i| i.category == inbox::Category::Mcp).map(|i| i.label).collect();
+        assert_eq!(mcp, ["No auth", "New MCP server"], "a remote server without auth is a warning, and it's new");
+
+        let key = cx.update(|cx| view.read(cx).overview.as_ref().unwrap().mcp_servers[0].key());
+        cx.update_window(window, |_, window, cx| {
+            window.press("ctrl-3", cx);
+            window.render_frame(cx);
+            view.update(cx, |v, cx| v.open_mcp(key.clone(), window, cx));
+            window.render_frame(cx);
+        })
+        .unwrap();
+        cx.update(|cx| {
+            let v = view.read(cx);
+            assert_eq!(v.tab, Page::Mcp);
+            assert_eq!(v.mcp.selected.as_ref(), Some(&key));
+        });
+        cx.update_window(window, |_, window, cx| {
+            window.press("escape", cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+        cx.update(|cx| assert!(view.read(cx).mcp.selected.is_none(), "Esc closes the server"));
     }
 
     #[gpui_kit::test]

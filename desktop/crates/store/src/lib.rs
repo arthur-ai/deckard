@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 pub use facts::{tilde, Facts, Occurrence};
 pub use news::{rfc3339, NewAgent, ScanNews};
 pub use overview::{
-    AgentStatus, AgentSummary, Attention, LastScan, Overview, RecentScan, SourceRef, SourceSummary, Stats,
+    AgentStatus, AgentSummary, Attention, LastScan, McpServerSummary, Overview, RecentScan, SourceRef, SourceSummary, Stats,
     NEW_DAYS, NEW_SHOWN,
 };
 

@@ -118,6 +118,9 @@ struct SampleSource {
     config: Value,
     outcome: Value,
     agents: Vec<SampleAgent>,
+    /// MCP servers, as the engine reported them; each has a life like an agent's.
+    #[serde(default)]
+    mcp_servers: Vec<SampleAgent>,
     #[serde(default)]
     last_scan_fails: Option<Failure>,
 }
@@ -190,6 +193,19 @@ fn scan_events(s: &SampleSource, order: usize, now: DateTime<Utc>) -> Vec<Value>
                 "agent": agent,
             }));
         }
+        let servers: Vec<&SampleAgent> =
+            if fails { Vec::new() } else { s.mcp_servers.iter().filter(|m| m.life.in_scan(scan)).collect() };
+        for m in &servers {
+            let mut server = m.agent.clone();
+            server["last_seen"] = rfc3339(finished).into();
+            events.push(json!({
+                "event_type": deckard_core::MCP_SERVER_EVENT,
+                "schema_version": 1,
+                "observed_at": rfc3339(finished),
+                "source": source,
+                "mcp_server": server,
+            }));
+        }
         let mut outcome = s.outcome.clone();
         let scan_id = uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_OID, format!("deckard-demo:{id}:{scan}").as_bytes()).to_string();
         outcome["scan_id"] = scan_id.clone().into();
@@ -197,7 +213,7 @@ fn scan_events(s: &SampleSource, order: usize, now: DateTime<Utc>) -> Vec<Value>
         outcome["started_at"] = rfc3339(started).into();
         outcome["finished_at"] = rfc3339(finished).into();
         outcome["discovery_source_id"] = id.clone().into();
-        outcome["records_published"] = found.len().into();
+        outcome["records_published"] = (found.len() + servers.len()).into();
         if let (true, Some(f)) = (fails, &s.last_scan_fails) {
             outcome["succeeded"] = false.into();
             outcome["error_code"] = f.error_code.clone().into();
@@ -297,6 +313,7 @@ mod tests {
         assert_eq!(s.gone, gone);
         assert!(o.sources.iter().any(|s| s.last_scan.as_ref().is_some_and(|l| !l.denied_scopes.is_empty())));
         assert!(o.attention(None).len() > 3, "enough to fold \"Needs attention\"");
+        assert!(!o.mcp_servers.is_empty() && o.mcp_servers.iter().any(|m| m.is_new), "the MCP tab has servers, one new");
     }
 
     #[test]
