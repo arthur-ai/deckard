@@ -12,6 +12,7 @@
 
 use gpui_kit::component::theme::{Theme, ThemeMode, ThemeRegistry};
 use gpui_kit::component::*;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 const LIGHT: &str = "Deckard Light";
@@ -283,6 +284,11 @@ pub struct Palette {
     pub on_brand: Hsla,
     /// The sky blue of the brand's call-to-action button.
     pub sky: Hsla,
+    /// "Scanning fine" and "Connected".
+    pub ok: Hsla,
+    pub ok_soft: Hsla,
+    /// Secondary text on a card, a step darker than muted.
+    pub ink_soft: Hsla,
 }
 
 fn hex(c: u32) -> Hsla {
@@ -304,6 +310,9 @@ pub fn palette(cx: &App) -> Palette {
             brand: hex(0x601f11),
             on_brand: hex(0xf8f7f4),
             sky: hex(0x2c95e3),
+            ok: hex(0x6ccb93),
+            ok_soft: hex(0x16301f),
+            ink_soft: hex(0xcbbeba),
         }
     } else {
         Palette {
@@ -319,6 +328,9 @@ pub fn palette(cx: &App) -> Palette {
             brand: hex(0x601f11),
             on_brand: hex(0xf8f7f4),
             sky: hex(0x2c95e3),
+            ok: hex(0x0f7340),
+            ok_soft: hex(0xe3f5ea),
+            ink_soft: hex(0x5c4a48),
         }
     }
 }
@@ -336,6 +348,7 @@ pub enum Tone {
     Warn,
     New,
     Accent,
+    Ok,
 }
 
 pub fn badge(label: impl Into<SharedString>, tone: Tone, cx: &App) -> Div {
@@ -346,6 +359,7 @@ pub fn badge(label: impl Into<SharedString>, tone: Tone, cx: &App) -> Div {
         Tone::Warn => (p.warn_soft, p.warn),
         Tone::New => (p.new_soft, p.new),
         Tone::Accent => (p.accent_soft, cx.theme().primary),
+        Tone::Ok => (p.ok_soft, p.ok),
     };
     div()
         .flex_none()
@@ -372,4 +386,166 @@ pub fn owl(size: Pixels) -> Img {
         })
         .clone();
     img(image).w(size).h(size * (95. / 91.))
+}
+
+// ---------------------------------------------------------------- shared pieces
+
+/// Icons the bundled set lacks, drawn from the design's own paths.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Glyph {
+    /// Privacy: what stays on this computer.
+    Lock,
+    /// Govern with Arthur.
+    Shield,
+    /// An MCP server.
+    Plug,
+}
+
+impl Glyph {
+    fn body(self) -> &'static str {
+        match self {
+            Glyph::Lock => r#"<rect x="4" y="9" width="12" height="8.5" rx="2"/><path d="M6.8 9V6.5a3.2 3.2 0 0 1 6.4 0V9"/><path d="M10 12.4v1.8"/>"#,
+            Glyph::Shield => r#"<path d="M10 2l6.2 2.5v5c0 4-2.8 7.1-6.2 8.7-3.4-1.6-6.2-4.7-6.2-8.7v-5L10 2z"/>"#,
+            Glyph::Plug => r#"<path d="M7.5 2v4.4M12.5 2v4.4M5.6 6.3h8.8v3.1a4.4 4.4 0 0 1-8.8 0V6.3zM10 13.8v4.4"/>"#,
+        }
+    }
+}
+
+/// `glyph` in `color`, `size` square. Each colour is drawn once and kept.
+pub fn glyph(g: Glyph, color: Hsla, size: Pixels) -> Img {
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<HashMap<(Glyph, u32), Arc<Image>>>> = OnceLock::new();
+    let rgba = color.to_rgb();
+    let hex = (((rgba.r * 255.) as u32) << 16) | (((rgba.g * 255.) as u32) << 8) | ((rgba.b * 255.) as u32);
+    let image = CACHE
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap()
+        .entry((g, hex))
+        .or_insert_with(|| {
+            let svg = format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 20 20" fill="none" stroke="#{hex:06x}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{}</svg>"##,
+                g.body()
+            );
+            Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes()))
+        })
+        .clone();
+    img(image).flex_none().w(size).h(size)
+}
+
+/// The dark layer under a dialog. Give it a click handler that closes the dialog.
+pub fn scrim(id: &'static str, cx: &App) -> Stateful<Div> {
+    div().id(id).absolute().inset_0().occlude().bg(cx.theme().overlay)
+}
+
+/// A dialog's card, centred over everything by [`centred`].
+pub fn dialog_card(width: f32, cx: &App) -> Div {
+    v_flex()
+        .w(px(width))
+        .max_w(relative(0.94))
+        .max_h(relative(0.92))
+        .bg(palette(cx).surface)
+        .border_1()
+        .border_color(cx.theme().border)
+        .rounded(px(16.))
+        .shadow_lg()
+        .occlude()
+        .overflow_hidden()
+}
+
+/// Centre `content` over the window, above `scrim`.
+pub fn centred(id: &'static str, scrim: impl IntoElement, content: impl IntoElement) -> Stateful<Div> {
+    div()
+        .id(id)
+        .absolute()
+        .inset_0()
+        .child(scrim)
+        .child(div().absolute().inset_0().flex().items_center().justify_center().child(content))
+}
+
+/// A dialog's head: an optional small label over the title, a line under it, and the
+/// actions on the right (Govern, Close).
+pub fn dialog_head(eyebrow: Option<&str>, title: impl Into<SharedString>, sub: Option<Div>, actions: impl IntoElement, cx: &App) -> Div {
+    h_flex()
+        .items_start()
+        .justify_between()
+        .gap_3()
+        .px(px(22.))
+        .pt(px(20.))
+        .pb(px(14.))
+        .border_b_1()
+        .border_color(cx.theme().table_row_border)
+        .child(
+            v_flex()
+                .min_w_0()
+                .flex_1()
+                .children(eyebrow.map(|e| {
+                    div().mb_1().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(cx.theme().muted_foreground).child(e.to_string())
+                }))
+                .child(heading(title, 28.))
+                .children(sub),
+        )
+        .child(h_flex().flex_none().gap_2().child(actions))
+}
+
+/// The note that says what stays on this computer, with its lock.
+pub fn privacy_note(title: &str, body: &str, large: bool, cx: &App) -> Div {
+    let p = palette(cx);
+    let ring = if large { px(40.) } else { px(36.) };
+    h_flex()
+        .items_start()
+        .gap(px(14.))
+        .px(px(if large { 18. } else { 16. }))
+        .py(px(if large { 16. } else { 14. }))
+        .bg(p.surface)
+        .border_1()
+        .border_color(cx.theme().border)
+        .rounded(px(16.))
+        .child(
+            div()
+                .flex_none()
+                .size(ring)
+                .rounded_full()
+                .bg(p.new_soft)
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(glyph(Glyph::Lock, p.new, px(20.))),
+        )
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .gap_1()
+                .child(div().text_size(px(if large { 16. } else { 15. })).font_weight(FontWeight::SEMIBOLD).child(title.to_string()))
+                .child(div().text_size(px(if large { 15. } else { 14. })).line_height(rems(1.5)).text_color(p.ink_soft).child(body.to_string())),
+        )
+}
+
+/// A source's state as a pill: scanning, fine with how many agents, or failed.
+pub fn status_pill(text: impl Into<SharedString>, tone: Tone, spinning: bool, cx: &App) -> Div {
+    let p = palette(cx);
+    let (bg, fg) = match tone {
+        Tone::Plain => (p.surface_2, cx.theme().muted_foreground),
+        Tone::Bad => (p.bad_soft, p.bad),
+        Tone::Warn => (p.warn_soft, p.warn),
+        Tone::New => (p.new_soft, p.new),
+        Tone::Accent => (p.accent_soft, cx.theme().primary),
+        Tone::Ok => (p.ok_soft, p.ok),
+    };
+    h_flex()
+        .flex_none()
+        .gap(px(6.))
+        .items_center()
+        .px(px(10.))
+        .py(px(2.))
+        .rounded_full()
+        .bg(bg)
+        .text_color(fg)
+        .text_size(px(12.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .whitespace_nowrap()
+        .when(spinning, |d| d.child(gpui_kit::component::spinner::Spinner::new().xsmall().color(fg)))
+        .child(text.into())
 }

@@ -326,6 +326,10 @@ pub enum Screen {
     Permissions,
     /// The first run's scan: progress, then the list, or what went wrong.
     FirstScan,
+    /// After the first scan: connect more sources now, or go to the dashboard.
+    ConnectAsk,
+    /// Connecting other sources, still in the first run.
+    Connect,
     Main,
 }
 
@@ -509,7 +513,7 @@ impl DeckardView {
                 if let Err(e) = self.paths.save_settings(&self.settings) {
                     eprintln!("[deckard] could not save settings: {e}");
                 }
-                self.go(Screen::Main, window, cx);
+                self.go(Screen::ConnectAsk, window, cx);
             } else {
                 // The first run stays on the scan screen with the reason and a way to try again.
                 self.scan_error = Some(news.error.clone().unwrap_or_else(|| "The scan failed.".into()));
@@ -528,6 +532,12 @@ impl DeckardView {
         self.screen = screen;
         if screen == Screen::FirstScan {
             self.start_first_scan(cx);
+        }
+        if matches!(screen, Screen::Connect | Screen::Main) {
+            self.sources.update(cx, |p, cx| p.refresh(cx));
+        }
+        if screen == Screen::Main {
+            self.reload(cx);
         }
         if screen == Screen::Main && self.tab == Page::Agents {
             let focus = self.table.read(cx).focus_handle(cx);
@@ -664,7 +674,12 @@ impl DeckardView {
 
     /// Ctrl+1/2/3 (Cmd on macOS) switch pages, whatever has focus.
     fn on_shortcut(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        // Esc closes the agent's drawer, whatever has focus under it.
+        // Esc closes the source dialog, then the agent's drawer, whatever has focus under it.
+        if event.keystroke.key == "escape" && self.sources.read(cx).editor.is_some() {
+            self.sources.update(cx, |p, cx| p.cancel(cx));
+            cx.stop_propagation();
+            return;
+        }
         if event.keystroke.key == "escape" && self.screen == Screen::Main && self.tab == Page::Agents && self.selected.is_some() {
             self.close_agent(window, cx);
             cx.stop_propagation();
@@ -678,7 +693,7 @@ impl DeckardView {
                 // Ctrl+N: add a source.
                 "n" => {
                     self.set_tab(Page::Sources, window, cx);
-                    self.sources.update(cx, |p, cx| p.start_picking(window, cx));
+                    self.sources.update(cx, |p, cx| p.start_add_any(window, cx));
                     cx.stop_propagation();
                     None
                 }
@@ -700,6 +715,9 @@ impl DeckardView {
             Screen::Welcome => self.go(Screen::Permissions, window, cx),
             Screen::Permissions => self.go(Screen::FirstScan, window, cx),
             Screen::FirstScan if self.scanning.is_none() && self.scan_error.is_some() => self.start_first_scan(cx),
+            Screen::ConnectAsk => self.go(Screen::Connect, window, cx),
+            // Enter in the source dialog saves it; on the page it moves on.
+            Screen::Connect if self.sources.read(cx).editor.is_none() => self.go(Screen::Main, window, cx),
             _ => {}
         }
     }
@@ -913,6 +931,8 @@ impl Render for DeckardView {
             (Ok(_), Screen::Welcome) => onboarding::welcome(cx).into_any_element(),
             (Ok(_), Screen::Permissions) => onboarding::permissions(cx).into_any_element(),
             (Ok(_), Screen::FirstScan) => onboarding::first_scan(self, cx).into_any_element(),
+            (Ok(_), Screen::ConnectAsk) => onboarding::connect_ask(self, cx).into_any_element(),
+            (Ok(_), Screen::Connect) => onboarding::connect(self, cx).into_any_element(),
             (Ok(_), Screen::Main) => self.main(window, cx).into_any_element(),
         };
         div()
@@ -927,6 +947,9 @@ impl Render for DeckardView {
             .text_color(cx.theme().foreground)
             .child(body)
             .when(self.screen == Screen::Main && self.tab == Page::Agents, |d| d.children(agents::drawer(self, cx)))
+            .when(matches!(self.screen, Screen::Main | Screen::Connect), |d| {
+                d.children(self.sources.update(cx, |p, cx| p.dialog(cx)))
+            })
     }
 }
 
@@ -1220,6 +1243,46 @@ pub(crate) mod tests {
             assert_eq!(v.screen, Screen::FirstScan);
             assert!(v.scan_error.as_deref().unwrap_or("").contains("scheduler"), "{:?}", v.scan_error);
         });
+    }
+
+    #[gpui_kit::test]
+    fn after_the_first_scan_enter_connects_sources_and_then_opens_the_dashboard(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        let (window, view) = open(Paths::at(dir.path()), cx);
+        let screen = |cx: &mut TestAppContext| cx.update(|cx| view.read(cx).screen);
+        cx.update_window(window, |_, window, cx| {
+            view.update(cx, |v, cx| v.go(Screen::ConnectAsk, window, cx));
+            window.render_frame(cx);
+            window.press("enter", cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+        assert_eq!(screen(cx), Screen::Connect);
+
+        // A kind opens the add dialog over the page; Enter there doesn't leave the page,
+        // and Esc closes the dialog.
+        let sources = cx.update(|cx| view.read(cx).sources.clone());
+        cx.update_window(window, |_, window, cx| {
+            sources.update(cx, |p, cx| p.start_add("aws_bedrock", window, cx));
+            window.render_frame(cx);
+        })
+        .unwrap();
+        cx.update(|cx| assert!(sources.read(cx).editor.as_ref().is_some_and(|e| e.kind.is_some()), "adding offers the kind"));
+        cx.update_window(window, |_, window, cx| {
+            window.press("escape", cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+        cx.update(|cx| assert!(sources.read(cx).editor.is_none()));
+        assert_eq!(screen(cx), Screen::Connect);
+
+        cx.update_window(window, |_, window, cx| {
+            window.focus(&view.read(cx).focus.clone(), cx);
+            window.press("enter", cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+        assert_eq!(screen(cx), Screen::Main);
     }
 
     #[gpui_kit::test]

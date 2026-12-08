@@ -65,6 +65,11 @@ pub struct SourceType {
     /// True when the source can run with no credential fields, as the user's own
     /// cloud login (AWS profile or SSO, Google ADC).
     pub ambient_credentials: bool,
+    /// What it scans, as the catalog groups sources: `cloud`, `endpoint`, `siem` or
+    /// `network`.
+    pub class: String,
+    /// Not generally available yet.
+    pub preview: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -205,6 +210,8 @@ pub fn source_types() -> Vec<SourceType> {
             label: entry["display_name"].as_str().unwrap_or(vendor).to_string(),
             fields: entry["fields"].as_array().into_iter().flatten().map(field_of).collect(),
             ambient_credentials: AMBIENT_VENDORS.contains(&vendor.as_str()),
+            class: entry["source_class"].as_str().unwrap_or("cloud").to_string(),
+            preview: entry["availability"].as_str() == Some("preview"),
         })
         .collect();
     types.sort_by_key(|t| t.label.to_lowercase());

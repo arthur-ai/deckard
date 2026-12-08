@@ -18,7 +18,7 @@ use gpui_kit::component::{
     form::{field, v_form},
     input::{Input, InputEvent, InputState},
     notification::Notification,
-    select::{Select, SelectState},
+    select::{Select, SelectEvent, SelectState},
     spinner::Spinner,
     switch::Switch,
     tag::Tag,
@@ -50,6 +50,8 @@ pub struct Editor {
     /// The id of the source being edited; `None` for a new one.
     pub existing: Option<String>,
     pub ty: SourceType,
+    /// Adding: which kind of source, changeable. The vendors in the select's order.
+    pub kind: Option<(Entity<SelectState<Vec<String>>>, Vec<String>)>,
     pub name: Entity<InputState>,
     pub inputs: Vec<(Field, FieldInput)>,
     /// Scan as the user's own cloud login instead of keys typed here.
@@ -63,21 +65,18 @@ pub struct SourcesPanel {
     sources: Arc<dyn Sources>,
     pub types: Vec<SourceType>,
     pub list: Result<Vec<SourceDraft>, String>,
-    /// Choosing what kind of source to add.
-    pub picking: bool,
+    /// The add or edit dialog, when open.
     pub editor: Option<Editor>,
     /// A source whose Remove was clicked once and waits for the confirming click.
     pub confirm_remove: Option<String>,
     pub highlighted: Option<String>,
-    /// The picker's first choice, focused when it opens.
-    picker_focus: FocusHandle,
 }
 
-fn is_local(d: &SourceDraft) -> bool {
+pub(crate) fn is_local(d: &SourceDraft) -> bool {
     d.vendor == pipeline::VENDOR
 }
 
-fn id_of(d: &SourceDraft) -> String {
+pub(crate) fn id_of(d: &SourceDraft) -> String {
     engine::source_id(&d.vendor, &d.name)
 }
 
@@ -162,6 +161,45 @@ fn outcome_text(statuses: &[&ScanStatus], now: DateTime<Utc>) -> Option<(bool, S
     })
 }
 
+/// A source's state in one pill: scanning, fine with how many agents it sent, failed, or
+/// not scanned yet.
+pub fn state_pill(source_id: &str, cx: &App) -> Div {
+    let state = cx.global::<AppState>();
+    let statuses: Vec<&ScanStatus> = engine::statuses_of(&state.statuses, source_id).collect();
+    if statuses.iter().any(|s| matches!(s.state, ScanState::Running { .. })) {
+        return theme::status_pill("Scanning…", theme::Tone::New, true, cx);
+    }
+    match outcome_text(&statuses, Utc::now()) {
+        None => theme::status_pill("Starting…", theme::Tone::Plain, false, cx),
+        Some((false, _)) => theme::status_pill("Failed", theme::Tone::Bad, false, cx),
+        Some((true, _)) => {
+            let n = statuses
+                .iter()
+                .filter_map(|s| s.last_outcome.as_ref())
+                .filter_map(|e| e.pointer("/outcome/records_published").and_then(Value::as_u64))
+                .sum::<u64>();
+            theme::status_pill(format!("OK · {}", fmt::plural(n as usize, "agent", "agents")), theme::Tone::Ok, false, cx)
+        }
+    }
+}
+
+/// The groups the catalog sorts sources into, in the order the app shows them.
+pub const CLASSES: [(&str, &str); 4] =
+    [("cloud", "Cloud"), ("endpoint", "Endpoints (MDM)"), ("siem", "SIEM"), ("network", "Network logs")];
+
+/// The kinds a user can add (not this computer), grouped by class, then by name.
+pub fn kind_choices(types: &[SourceType]) -> Vec<SourceType> {
+    let rank = |c: &str| CLASSES.iter().position(|(k, _)| *k == c).unwrap_or(CLASSES.len());
+    let mut v: Vec<SourceType> = types.iter().filter(|t| t.vendor != pipeline::VENDOR).cloned().collect();
+    v.sort_by(|a, b| rank(&a.class).cmp(&rank(&b.class)).then(a.label.to_lowercase().cmp(&b.label.to_lowercase())));
+    v
+}
+
+/// A kind's name, marked when it's a preview.
+pub fn kind_label(t: &SourceType) -> String {
+    if t.preview { format!("{} (preview)", t.label) } else { t.label.clone() }
+}
+
 /// What a successful test saw: the first agents' names.
 fn preview(r: &TestResult) -> Option<String> {
     if !r.ok || r.rows.is_empty() {
@@ -182,7 +220,15 @@ fn preview(r: &TestResult) -> Option<String> {
 }
 
 impl Editor {
-    fn new(existing: Option<String>, ty: SourceType, draft: &SourceDraft, keychain: &str, window: &mut Window, cx: &mut Context<SourcesPanel>) -> Self {
+    fn new(
+        existing: Option<String>,
+        ty: SourceType,
+        types: &[SourceType],
+        draft: &SourceDraft,
+        keychain: &str,
+        window: &mut Window,
+        cx: &mut Context<SourcesPanel>,
+    ) -> Self {
         let name = cx.new(|cx| {
             let mut s = InputState::new(window, cx).placeholder("e.g. aws-prod");
             s.set_value(draft.name.clone(), window, cx);
@@ -234,7 +280,7 @@ impl Editor {
             FieldInput::Text(s) => Some(s.clone()),
             _ => None,
         }));
-        let subscriptions = texts
+        let subscriptions: Vec<Subscription> = texts
             .iter()
             .map(|input| {
                 cx.subscribe_in(input, window, |p: &mut SourcesPanel, _, event: &InputEvent, window, cx| {
@@ -244,7 +290,23 @@ impl Editor {
                 })
             })
             .collect();
-        Self { existing, ty, name, inputs, use_login, testing: Testing::Idle, error: None, _subscriptions: subscriptions }
+        let mut subscriptions = subscriptions;
+        let kind = existing.is_none().then(|| {
+            let choices = kind_choices(types);
+            let labels: Vec<String> = choices.iter().map(kind_label).collect();
+            let vendors: Vec<String> = choices.iter().map(|t| t.vendor.clone()).collect();
+            let ix = vendors.iter().position(|v| *v == ty.vendor).unwrap_or(0);
+            let state = cx.new(|cx| SelectState::new(labels, Some(IndexPath::new(ix)), window, cx));
+            subscriptions.push(cx.subscribe_in(&state, window, |p: &mut SourcesPanel, _, event: &SelectEvent<Vec<String>>, window, cx| {
+                let SelectEvent::Confirm(Some(label)) = event else { return };
+                let vendor = p.types.iter().find(|t| kind_label(t) == *label).map(|t| t.vendor.clone());
+                if let Some(vendor) = vendor {
+                    p.switch_kind(&vendor, window, cx);
+                }
+            }));
+            (state, vendors)
+        });
+        Self { existing, ty, kind, name, inputs, use_login, testing: Testing::Idle, error: None, _subscriptions: subscriptions }
     }
 
     fn hidden(&self, f: &Field) -> bool {
@@ -306,11 +368,9 @@ impl SourcesPanel {
             sources,
             types,
             list: Ok(Vec::new()),
-            picking: false,
             editor: None,
             confirm_remove: None,
             highlighted: None,
-            picker_focus: cx.focus_handle(),
         };
         this.refresh(cx);
         this
@@ -333,10 +393,31 @@ impl SourcesPanel {
     pub fn start_add(&mut self, vendor: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(ty) = self.type_of(vendor) else { return };
         let keychain = cx.global::<AppState>().keychain.clone();
-        self.picking = false;
-        self.editor = Some(Editor::new(None, ty, &SourceDraft::default(), &keychain, window, cx));
+        let types = self.types.clone();
+        self.confirm_remove = None;
+        self.editor = Some(Editor::new(None, ty, &types, &SourceDraft::default(), &keychain, window, cx));
         self.focus_name(window, cx);
         cx.notify();
+    }
+
+    /// Open the add dialog on the first kind there is.
+    pub fn start_add_any(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(t) = kind_choices(&self.types).first() {
+            let vendor = t.vendor.clone();
+            self.start_add(&vendor, window, cx);
+        }
+    }
+
+    /// Change the kind being added, keeping the name typed so far.
+    fn switch_kind(&mut self, vendor: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.editor.as_ref().is_some_and(|e| e.ty.vendor == vendor) {
+            return;
+        }
+        let name = self.editor.as_ref().map(|e| e.name.read(cx).value().to_string()).unwrap_or_default();
+        self.start_add(vendor, window, cx);
+        if let Some(e) = &self.editor {
+            e.name.update(cx, |s, cx| s.set_value(name, window, cx));
+        }
     }
 
     pub fn start_edit(&mut self, source_id: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -344,8 +425,9 @@ impl SourcesPanel {
         let Some(draft) = list.iter().find(|d| id_of(d) == source_id).cloned() else { return };
         let Some(ty) = self.type_of(&draft.vendor) else { return };
         let keychain = cx.global::<AppState>().keychain.clone();
-        self.picking = false;
-        self.editor = Some(Editor::new(Some(source_id.to_string()), ty, &draft, &keychain, window, cx));
+        let types = self.types.clone();
+        self.confirm_remove = None;
+        self.editor = Some(Editor::new(Some(source_id.to_string()), ty, &types, &draft, &keychain, window, cx));
         self.focus_name(window, cx);
         cx.notify();
     }
@@ -357,15 +439,9 @@ impl SourcesPanel {
         }
     }
 
-    pub fn start_picking(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.picking = true;
-        window.focus(&self.picker_focus, cx);
-        cx.notify();
-    }
-
     pub fn cancel(&mut self, cx: &mut Context<Self>) {
         self.editor = None;
-        self.picking = false;
+        self.confirm_remove = None;
         cx.notify();
     }
 
@@ -541,38 +617,16 @@ impl SourcesPanel {
             )
     }
 
-    fn picker(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let choices: Vec<SourceType> = self.types.iter().filter(|t| t.vendor != pipeline::VENDOR).cloned().collect();
-        let first = choices.first().map(|t| t.vendor.clone());
-        v_flex()
-            .id("source-picker")
-            .gap_2()
-            .p_4()
-            .rounded(px(12.))
-            .bg(theme::palette(cx).surface)
-            .border_1()
-            .border_color(cx.theme().border)
-            .child(div().font_weight(FontWeight::SEMIBOLD).child("What should Deckard scan?"))
-            .child(h_flex().gap_2().flex_wrap().children(choices.into_iter().map(|t| {
-                let vendor = t.vendor.clone();
-                Button::new(SharedString::from(format!("add-{}", t.vendor)))
-                    .when(first.as_deref() == Some(t.vendor.as_str()), |b| b.track_focus(&self.picker_focus))
-                    .label(t.label.clone())
-                    .on_click(cx.listener(move |p, _, window, cx| p.start_add(&vendor, window, cx)))
-            })))
-            .child(
-                h_flex().child(
-                    Button::new("cancel-pick").ghost().label("Cancel").on_click(cx.listener(|p, _, _, cx| p.cancel(cx))),
-                ),
-            )
-    }
-
-    fn form(&self, e: &Editor, cx: &mut Context<Self>) -> impl IntoElement {
+    /// The add or edit dialog, centred over the window, when one is open. Built here, in
+    /// the panel's context, and shown by the window over whatever screen it's on.
+    pub fn dialog(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let e = self.editor.as_ref()?;
         let keychain = cx.global::<AppState>().keychain.clone();
         let warning = cx.global::<AppState>().keychain_warning.clone();
+        let p = theme::palette(cx);
         let title = match &e.existing {
-            Some(_) => format!("Edit {}", e.ty.label),
-            None => format!("Add {}", e.ty.label),
+            Some(_) => format!("Edit {}", e.name.read(cx).value()),
+            None => "Add source".to_string(),
         };
         let fields_now: BTreeMap<String, String> = e
             .inputs
@@ -585,7 +639,17 @@ impl SourcesPanel {
         let who = identity(&e.ty.vendor, e.use_login, &fields_now, &keychain);
         let shows_secrets = e.inputs.iter().any(|(f, _)| matches!(f.kind, FieldKind::Secret) && !e.hidden(f));
 
-        let mut form = v_form().child(field().label("Name").child(Input::new(&e.name).id("source-name")));
+        let mut form = v_form();
+        if let Some((kind, _)) = &e.kind {
+            form = form.child(field().label("Kind").child(Select::new(kind).id("source-kind")));
+        } else {
+            form = form.child(field().label("Kind").child(div().text_sm().child(kind_label(&e.ty))));
+        }
+        let mut name = field().label("Name").child(Input::new(&e.name).id("source-name"));
+        if e.existing.is_none() {
+            name = name.description("How Deckard names it. It can't be changed later.");
+        }
+        form = form.child(name);
         for (ix, (f, input)) in e.inputs.iter().enumerate() {
             if e.hidden(f) {
                 continue;
@@ -630,29 +694,44 @@ impl SourcesPanel {
             Testing::Done(r) => Some(
                 h_flex()
                     .id("test-result")
-                    .p_3()
-                    .gap_2()
-                    .rounded_md()
-                    .border_1()
-                    .border_color(if r.ok { cx.theme().success } else { cx.theme().danger })
-                    .text_sm()
-                    .child(if r.ok { Tag::success().small().child("Connected") } else { Tag::danger().small().child("Failed") })
-                    .child(v_flex().flex_1().gap_1().child(r.message.clone()).children(preview(r).map(|p| {
-                        div().text_color(cx.theme().muted_foreground).child(p)
-                    }))),
+                    .px_3()
+                    .py(px(10.))
+                    .rounded(px(8.))
+                    .bg(if r.ok { p.ok_soft } else { p.bad_soft })
+                    .text_size(px(13.))
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .gap_1()
+                            .child(
+                                h_flex()
+                                    .gap_1()
+                                    .flex_wrap()
+                                    .child(
+                                        div()
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(if r.ok { p.ok } else { p.bad })
+                                            .child(if r.ok { "Connected." } else { "It didn't connect." }),
+                                    )
+                                    .child(r.message.clone()),
+                            )
+                            .children(preview(r).map(|t| div().text_color(p.ink_soft).child(t))),
+                    ),
             ),
         };
         let testing = matches!(e.testing, Testing::Running);
+        let editing = e.existing.clone();
+        let confirming = editing.is_some() && self.confirm_remove == editing;
 
-        v_flex()
+        let body = v_flex()
             .id("source-form")
-            .gap_4()
-            .p_4()
-            .rounded(px(12.))
-            .bg(theme::palette(cx).surface)
-            .border_1()
-            .border_color(cx.theme().border)
-            .child(theme::heading(title, 24.))
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .px(px(22.))
+            .pt_4()
+            .pb_1()
+            .gap(px(14.))
             .when(e.ty.ambient_credentials, |c| {
                 c.child(
                     Switch::new("use-login")
@@ -667,28 +746,64 @@ impl SourcesPanel {
                 c.child(div().text_xs().text_color(cx.theme().muted_foreground).child(format!(
                     "Keys are kept in {keychain}, never in Deckard's config file."
                 )))
-                .children(warning.map(|w| div().text_xs().text_color(cx.theme().warning).child(w)))
+                .children(warning.map(|w| div().text_xs().text_color(p.warn).child(w)))
             })
-            .children(e.error.clone().map(|why| div().id("form-error").text_sm().text_color(cx.theme().danger).child(why)))
-            .children(test_box)
+            .children(e.error.clone().map(|why| div().id("form-error").text_sm().text_color(p.bad).child(why)))
+            .children(test_box);
+
+        let foot = h_flex()
+            .gap_2()
+            .items_center()
+            .px(px(22.))
+            .pt(px(14.))
+            .pb(px(16.))
+            .mt_3()
+            .border_t_1()
+            .border_color(cx.theme().table_row_border)
+            .children(editing.map(|id| {
+                Button::new("remove-source")
+                    .ghost()
+                    .danger()
+                    .label(if confirming { "Click again to remove" } else { "Remove source" })
+                    .on_click(cx.listener(move |p, _, window, cx| p.remove(&id, window, cx)))
+            }))
+            .child(div().flex_1())
+            .child(Button::new("cancel-source").ghost().label("Cancel").on_click(cx.listener(|p, _, _, cx| p.cancel(cx))))
             .child(
-                h_flex()
-                    .gap_2()
-                    .child(
-                        Button::new("test-source")
-                            .label("Test connection")
-                            .loading(testing)
-                            .disabled(testing)
-                            .on_click(cx.listener(|p, _, _, cx| p.test(cx))),
-                    )
-                    .child(
-                        Button::new("save-source")
-                            .primary()
-                            .label(if e.existing.is_some() { "Save" } else { "Add source" })
-                            .on_click(cx.listener(|p, _, window, cx| p.save(window, cx))),
-                    )
-                    .child(Button::new("cancel-source").ghost().label("Cancel").on_click(cx.listener(|p, _, _, cx| p.cancel(cx)))),
+                Button::new("test-source")
+                    .outline()
+                    .label("Test connection")
+                    .loading(testing)
+                    .disabled(testing)
+                    .on_click(cx.listener(|p, _, _, cx| p.test(cx))),
             )
+            .child(
+                Button::new("save-source")
+                    .primary()
+                    .label(if e.existing.is_some() { "Save" } else { "Add source" })
+                    .on_click(cx.listener(|p, _, window, cx| p.save(window, cx))),
+            );
+
+        let card = theme::dialog_card(520., cx)
+            .id("source-dialog")
+            .child(theme::dialog_head(
+                None,
+                title,
+                Some(div().mt_1().text_size(px(12.5)).text_color(cx.theme().muted_foreground).child(format!(
+                    "Tested before it's saved. Credentials stay in {keychain}."
+                ))),
+                Button::new("close-source")
+                    .outline()
+                    .small()
+                    .icon(IconName::Close)
+                    .tooltip("Close (Esc)")
+                    .on_click(cx.listener(|p, _, _, cx| p.cancel(cx))),
+                cx,
+            ))
+            .child(body)
+            .child(foot);
+        let scrim = theme::scrim("source-scrim", cx).on_click(cx.listener(|p, _, _, cx| p.cancel(cx)));
+        Some(theme::centred("source-dialog-layer", scrim, card).into_any_element())
     }
 }
 
@@ -706,8 +821,6 @@ impl Render for SourcesPanel {
                 .child(format!("Deckard can't read its sources: {e}"))
                 .into_any_element()],
         };
-        let editor = self.editor.as_ref().map(|e| self.form(e, cx).into_any_element());
-        let picker = (self.picking && self.editor.is_none()).then(|| self.picker(cx).into_any_element());
         v_flex()
             .id("sources")
             .size_full()
@@ -729,14 +842,10 @@ impl Render for SourcesPanel {
                                     .child("Where Deckard looks for AI agents: this computer, and the cloud accounts you add."),
                             ),
                     )
-                    .when(self.editor.is_none() && !self.picking, |h| {
-                        h.child(Button::new("add-source").primary().label("Add source").on_click(cx.listener(|p, _, window, cx| {
-                            p.start_picking(window, cx)
-                        })))
-                    }),
+                    .child(Button::new("add-source").primary().label("Add source").on_click(cx.listener(|p, _, window, cx| {
+                        p.start_add_any(window, cx)
+                    }))),
             )
-            .children(picker)
-            .children(editor)
             .children(list)
     }
 }
@@ -766,7 +875,7 @@ pub(crate) mod tests {
     impl Sources for FakeSources {
         fn types(&self) -> Vec<SourceType> {
             vec![
-                SourceType { vendor: "local".into(), label: "This computer".into(), fields: vec![], ambient_credentials: true },
+                SourceType { vendor: "local".into(), label: "This computer".into(), fields: vec![], ambient_credentials: true, class: "endpoint".into(), preview: false },
                 SourceType {
                     vendor: "aws_bedrock".into(),
                     label: "AWS Bedrock".into(),
@@ -776,6 +885,8 @@ pub(crate) mod tests {
                         f("secret_access_key", "Secret access key", FieldKind::Secret, true),
                     ],
                     ambient_credentials: true,
+                    class: "cloud".into(),
+                    preview: true,
                 },
             ]
         }
