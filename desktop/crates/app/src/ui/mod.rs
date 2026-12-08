@@ -463,6 +463,7 @@ impl DeckardView {
                 if self.selected.as_ref().is_some_and(|k| !o.agents.iter().any(|a| &a.key() == k)) {
                     self.selected = None;
                 }
+                self.sources.update(cx, |p, cx| p.set_overview(&o, cx));
                 let rows = AgentsTable::rows(&o);
                 self.table.update(cx, |t, cx| {
                     t.delegate_mut().set_rows(rows);

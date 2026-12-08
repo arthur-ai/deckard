@@ -12,6 +12,7 @@ use std::sync::Arc;
 use chrono::{DateTime, Utc};
 use deckard_core::schedule::{ScanState, ScanStatus};
 use deckard_core::sources::{Field, FieldKind, SourceDraft, SourceType, TestResult};
+use deckard_store::{Overview, SourceSummary};
 use gpui_kit::component::{
     button::{Button, ButtonVariants as _},
     checkbox::Checkbox,
@@ -21,7 +22,7 @@ use gpui_kit::component::{
     select::{Select, SelectEvent, SelectState},
     spinner::Spinner,
     switch::Switch,
-    tag::Tag,
+    tooltip::Tooltip,
     *,
 };
 use gpui_kit::prelude::FluentBuilder as _;
@@ -70,6 +71,10 @@ pub struct SourcesPanel {
     /// A source whose Remove was clicked once and waits for the confirming click.
     pub confirm_remove: Option<String>,
     pub highlighted: Option<String>,
+    /// What the store knows of each source's scans, by source id, and how many agents
+    /// each reports now. The window keeps these current.
+    pub summaries: std::collections::HashMap<String, SourceSummary>,
+    pub agents_now: std::collections::HashMap<String, usize>,
 }
 
 pub(crate) fn is_local(d: &SourceDraft) -> bool {
@@ -371,6 +376,8 @@ impl SourcesPanel {
             editor: None,
             confirm_remove: None,
             highlighted: None,
+            summaries: Default::default(),
+            agents_now: Default::default(),
         };
         this.refresh(cx);
         this
@@ -548,6 +555,16 @@ impl SourcesPanel {
         cx.notify();
     }
 
+    /// Keep the store's view of each source, from the window's overview.
+    pub fn set_overview(&mut self, o: &Overview, cx: &mut Context<Self>) {
+        self.summaries = o.sources.iter().map(|s| (s.id.clone(), s.clone())).collect();
+        self.agents_now.clear();
+        for a in o.agents.iter().filter(|a| a.is_current()) {
+            *self.agents_now.entry(a.source.id.clone()).or_default() += 1;
+        }
+        cx.notify();
+    }
+
     fn row(&self, d: &SourceDraft, cx: &mut Context<Self>) -> impl IntoElement {
         let now = Utc::now();
         let id = id_of(d);
@@ -559,62 +576,247 @@ impl SourcesPanel {
         let kind = ty.as_ref().map(|t| t.label.clone()).unwrap_or_else(|| d.vendor.clone());
         let use_login = ty.as_ref().is_some_and(|t| t.ambient_credentials) && d.secrets.is_empty();
         let who = identity(&d.vendor, use_login, &d.fields, &state.keychain);
-        let state_line = state_text(&statuses, now);
-        let outcome = outcome_text(&statuses, now);
+        let next = state_text(&statuses, now);
         let running = statuses.iter().any(|s| matches!(s.state, ScanState::Running { .. }));
-        let confirming = self.confirm_remove.as_deref() == Some(id.as_str());
         let highlighted = self.highlighted.as_deref() == Some(id.as_str());
+        let summary = self.summaries.get(&id);
+        let last = summary.and_then(|s| s.last_scan.as_ref());
+        let p = theme::palette(cx);
+        let muted = cx.theme().muted_foreground;
 
-        let (scan_id, edit_id, remove_id) = (id.clone(), id.clone(), id.clone());
+        let pill = if running {
+            theme::status_pill("Scanning…", theme::Tone::New, true, cx)
+        } else {
+            match last.and_then(|l| l.succeeded) {
+                Some(true) => theme::status_pill("Scanning fine", theme::Tone::Ok, false, cx),
+                Some(false) => theme::status_pill("Last scan failed", theme::Tone::Bad, false, cx),
+                None => theme::status_pill("Not scanned yet", theme::Tone::Plain, false, cx),
+            }
+        };
+
+        let dash = || "—".to_string();
+        let took = last
+            .and_then(|l| Some((l.finished_at? - l.started_at?).to_std().ok()?))
+            .map(fmt::duration)
+            .unwrap_or_else(dash);
+        let machines = last
+            .and_then(|l| l.device_coverage.as_ref())
+            .and_then(|c| {
+                let read = c.get("devices_read")?.as_u64()?;
+                let scope = c.get("devices_in_scope").and_then(Value::as_u64).unwrap_or(read);
+                Some(format!("{read} of {scope}"))
+            })
+            .unwrap_or_else(dash);
+        let facts: Vec<(&str, String)> = vec![
+            ("Last scan", last.map(|l| fmt::ago(l.at, now)).unwrap_or_else(dash)),
+            ("Took", took),
+            ("Agents now", self.agents_now.get(&id).copied().unwrap_or(0).to_string()),
+            ("Sent last scan", last.and_then(|l| l.records_published).map(|n| n.to_string()).unwrap_or_else(dash)),
+            (
+                "Scans",
+                summary
+                    .map(|s| if s.failed_scans > 0 { format!("{} ({} failed)", s.scans, s.failed_scans) } else { s.scans.to_string() })
+                    .unwrap_or_else(|| "0".into()),
+            ),
+            ("Last success", summary.and_then(|s| s.last_success_at).map(|t| fmt::ago(t, now)).unwrap_or_else(dash)),
+            ("Next scan", next.map(|n| n.trim_start_matches("Next scan ").to_string()).unwrap_or_else(dash)),
+            ("Machines read", machines),
+        ];
+        let grid = h_flex().flex_wrap().gap_y_3().children(facts.into_iter().map(|(k, v)| {
+            v_flex()
+                .w(px(150.))
+                .pr_3()
+                .child(div().text_xs().text_color(muted).child(k))
+                .child(div().text_size(px(14.)).font_weight(FontWeight::MEDIUM).child(v))
+        }));
+
+        let block = |title: String, note: &str, body: AnyElement| {
+            v_flex()
+                .gap_1()
+                .child(
+                    h_flex()
+                        .gap_1()
+                        .text_size(px(13.))
+                        .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+                        .child(div().text_color(muted).child(note.to_string())),
+                )
+                .child(body)
+        };
+        let error = last.filter(|l| l.succeeded == Some(false)).map(|l| {
+            div()
+                .id(SharedString::from(format!("source-error-{id}")))
+                .px_3()
+                .py(px(10.))
+                .rounded(px(8.))
+                .bg(p.bad_soft)
+                .text_color(p.bad)
+                .text_size(px(13.))
+                .child(match (&l.error, &l.error_code) {
+                    (Some(e), Some(c)) => format!("{e} ({c})"),
+                    (Some(e), None) => e.clone(),
+                    (None, Some(c)) => c.clone(),
+                    (None, None) => "The last scan failed.".into(),
+                })
+        });
+        let unreadable: Vec<Value> = last
+            .and_then(|l| l.device_coverage.as_ref())
+            .and_then(|c| c.get("unreadable_devices"))
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let n_unreadable = last.map(|l| l.devices_unreadable()).unwrap_or(0);
+        let machines_block = (n_unreadable > 0).then(|| {
+            let cell = |w: f32, t: String| div().w(px(w)).flex_none().truncate().pr_2().child(t);
+            let s = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).unwrap_or("—").to_string();
+            block(
+                format!("{} unreadable", fmt::plural(n_unreadable as usize, "machine", "machines")),
+                "— where unmanaged AI could be.",
+                v_flex()
+                    .text_size(px(13.))
+                    .child(
+                        h_flex()
+                            .text_xs()
+                            .text_color(muted)
+                            .pb_1()
+                            .child(cell(180., "Machine".into()))
+                            .child(cell(180., "Where".into()))
+                            .child(cell(200., "Why".into()))
+                            .child(cell(130., "Last reported".into())),
+                    )
+                    .children(unreadable.iter().map(|v| {
+                        let name = v.get("name").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| s(v, "device_key"));
+                        let last_reported = v
+                            .get("last_reported")
+                            .and_then(Value::as_str)
+                            .and_then(|t| DateTime::parse_from_rfc3339(t).ok())
+                            .map(|t| fmt::ago(t.with_timezone(&Utc), now))
+                            .unwrap_or_else(|| "—".into());
+                        h_flex()
+                            .py(px(5.))
+                            .border_t_1()
+                            .border_color(cx.theme().table_row_border)
+                            .child(cell(180., name))
+                            .child(cell(180., s(v, "location")))
+                            .child(cell(200., s(v, "reason").replace('_', " ")))
+                            .child(cell(130., last_reported))
+                    }))
+                    .into_any_element(),
+            )
+        });
+        let scopes: Vec<String> = last
+            .map(|l| {
+                l.denied_scopes
+                    .iter()
+                    .map(|v| match (v.get("scope").and_then(Value::as_str), v.get("reason").and_then(Value::as_str)) {
+                        (Some(s), Some(r)) => format!("{s} · {}", r.replace('_', " ")),
+                        (Some(s), None) => s.to_string(),
+                        _ => v.to_string(),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let scopes_block = (!scopes.is_empty()).then(|| {
+            block(
+                format!("{} refused", fmt::plural(scopes.len(), "scope", "scopes")),
+                "— agents there are invisible to Deckard.",
+                v_flex()
+                    .gap_1()
+                    .children(scopes.into_iter().map(|t| div().font_family(theme::mono(cx)).text_size(px(12.5)).child(t)))
+                    .into_any_element(),
+            )
+        });
+        let failed = last.map(|l| l.records_failed).unwrap_or(0);
+        let failed_block = (failed > 0).then(|| {
+            block(
+                format!("{} not delivered", fmt::plural(failed as usize, "agent", "agents")),
+                "— the source found them, but they didn't reach the inventory.",
+                div().into_any_element(),
+            )
+        });
+        let history = summary.filter(|s| !s.recent.is_empty()).map(|s| {
+            let ticks: Vec<_> = s.recent.iter().rev().cloned().collect();
+            v_flex()
+                .gap_1()
+                .child(div().text_xs().text_color(muted).child(format!("Last {} scans, oldest first", ticks.len())))
+                .child(h_flex().gap(px(3.)).children(ticks.into_iter().enumerate().map(|(i, t)| {
+                    let ok = t.succeeded != Some(false);
+                    let tip = format!(
+                        "{} · {}",
+                        fmt::exact(t.at),
+                        if ok {
+                            fmt::plural(t.records_published.unwrap_or(0) as usize, "agent", "agents")
+                        } else {
+                            format!("failed{}", t.error_code.map(|c| format!(" ({c})")).unwrap_or_default())
+                        }
+                    );
+                    div()
+                        .id(SharedString::from(format!("tick-{id}-{i}")))
+                        .w(px(8.))
+                        .h(px(18.))
+                        .rounded(px(2.))
+                        .bg(if ok { p.ok } else { p.bad })
+                        .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
+                })))
+        });
+
+        let meta = [Some(kind), summary.and_then(|s| s.config_name.clone()).map(|c| format!("config {c}"))]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" · ");
+        let (scan_id, edit_id) = (id.clone(), id.clone());
         v_flex()
             .id(SharedString::from(format!("source-{id}")))
-            .p_4()
-            .gap_2()
-            .rounded(px(12.))
-            .bg(theme::palette(cx).surface)
+            .px(px(18.))
+            .py_4()
+            .gap(px(14.))
+            .rounded(px(16.))
+            .bg(p.surface)
             .border_1()
             .border_color(if highlighted { cx.theme().primary } else { cx.theme().border })
             .child(
                 h_flex()
-                    .gap_2()
-                    .items_center()
-                    .child(div().text_base().font_weight(FontWeight::SEMIBOLD).child(label))
-                    .child(Tag::secondary().small().child(kind))
-                    .child(div().flex_1())
-                    .child(
-                        Button::new(SharedString::from(format!("scan-{id}")))
-                            .small()
-                            .label(if running { "Scanning…" } else { "Scan now" })
-                            .loading(running)
-                            .disabled(running)
-                            .on_click(cx.listener(move |p, _, window, cx| p.scan_now(&scan_id, window, cx))),
-                    )
-                    .when(!local, |row| {
-                        row.child(
-                            Button::new(SharedString::from(format!("edit-{id}")))
-                                .small()
-                                .label("Edit")
-                                .on_click(cx.listener(move |p, _, window, cx| p.start_edit(&edit_id, window, cx))),
-                        )
-                        .child(
-                            Button::new(SharedString::from(format!("remove-{id}")))
-                                .small()
-                                .danger()
-                                .label(if confirming { "Click again to remove" } else { "Remove" })
-                                .on_click(cx.listener(move |p, _, window, cx| p.remove(&remove_id, window, cx))),
-                        )
-                    }),
-            )
-            .child(div().text_sm().text_color(cx.theme().muted_foreground).child(who))
-            .child(
-                h_flex()
                     .gap_3()
-                    .text_sm()
-                    .children(state_line.map(|s| div().child(s)))
-                    .children(outcome.map(|(ok, text)| {
-                        div().text_color(if ok { cx.theme().foreground } else { cx.theme().danger }).child(text)
-                    })),
+                    .items_start()
+                    .justify_between()
+                    .flex_wrap()
+                    .child(
+                        v_flex()
+                            .child(theme::heading(label, 22.))
+                            .child(div().mt(px(2.)).text_size(px(12.5)).text_color(muted).child(meta))
+                            .child(div().text_size(px(12.5)).text_color(muted).child(who)),
+                    )
+                    .child(
+                        h_flex()
+                            .gap(px(10.))
+                            .items_center()
+                            .child(pill)
+                            .child(
+                                Button::new(SharedString::from(format!("scan-{id}")))
+                                    .outline()
+                                    .small()
+                                    .label(if running { "Scanning…" } else { "Scan now" })
+                                    .loading(running)
+                                    .disabled(running)
+                                    .on_click(cx.listener(move |p, _, window, cx| p.scan_now(&scan_id, window, cx))),
+                            )
+                            .when(!local, |row| {
+                                row.child(
+                                    Button::new(SharedString::from(format!("edit-{id}")))
+                                        .outline()
+                                        .small()
+                                        .label("Edit")
+                                        .on_click(cx.listener(move |p, _, window, cx| p.start_edit(&edit_id, window, cx))),
+                                )
+                            }),
+                    ),
             )
+            .child(grid)
+            .children(error)
+            .children(machines_block)
+            .children(scopes_block)
+            .children(failed_block)
+            .children(history)
     }
 
     /// The add or edit dialog, centred over the window, when one is open. Built here, in
