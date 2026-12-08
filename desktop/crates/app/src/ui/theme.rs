@@ -330,7 +330,7 @@ pub fn card(cx: &App) -> Div {
 }
 
 /// A pill, in one of its tones.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tone {
     Plain,
     Bad,

@@ -11,6 +11,7 @@
 
 mod agents;
 mod govern;
+mod inbox;
 mod onboarding;
 mod destination;
 mod settings;
@@ -336,6 +337,7 @@ pub enum Screen {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
+    Inbox,
     Agents,
     Sources,
     Settings,
@@ -350,8 +352,8 @@ pub struct DeckardView {
     pub(crate) last_local: Option<LocalScanRecord>,
     pub(crate) table: Entity<TableState<AgentsTable>>,
     pub(crate) selected: Option<(String, String)>,
-    /// Whether "Needs attention" shows all its items, not just the first few.
-    pub(crate) attention_open: bool,
+    /// What the Inbox shows, and what has been marked done.
+    pub(crate) inbox: inbox::State,
     /// The page below the header, which scrolls as one.
     pub(crate) page_scroll: ScrollHandle,
     pub(crate) sources: Entity<SourcesPanel>,
@@ -431,7 +433,7 @@ impl DeckardView {
             last_local: None,
             table,
             selected: None,
-            attention_open: false,
+            inbox: inbox::State::default(),
             page_scroll: ScrollHandle::new(),
             sources,
             destination,
@@ -447,6 +449,7 @@ impl DeckardView {
             focus,
             _subscriptions: subscriptions,
         };
+        this.load_done();
         this.reload(cx);
         this.on_statuses(cx);
         this
@@ -716,9 +719,10 @@ impl DeckardView {
         }
         if self.screen == Screen::Main && event.keystroke.modifiers.secondary(cx) {
             let page = match event.keystroke.key.as_str() {
-                "1" => Some(Page::Agents),
-                "2" => Some(Page::Sources),
-                "3" => Some(Page::Settings),
+                "1" => Some(Page::Inbox),
+                "2" => Some(Page::Agents),
+                "3" => Some(Page::Sources),
+                "4" => Some(Page::Settings),
                 // Ctrl+N: add a source.
                 "n" => {
                     self.set_tab(Page::Sources, window, cx);
@@ -879,10 +883,11 @@ impl DeckardView {
             }))
     }
 
-    /// Agents, Sources and Settings, as the viewer's underlined tabs.
+    /// Inbox, Agents, Sources and Settings, as the viewer's underlined tabs.
     fn tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let agents = self.overview.as_ref().map_or(0, |o| o.agents.iter().filter(|a| a.is_current()).count());
         let sources = configured_ids(cx).len();
+        let open = self.inbox_open();
         let tab = |id: &'static str, label: &'static str, count: Option<usize>, page: Page, cx: &mut Context<Self>| {
             let on = self.tab == page;
             h_flex()
@@ -908,6 +913,19 @@ impl DeckardView {
             .gap_1()
             .border_b_1()
             .border_color(cx.theme().border)
+            .child(tab("tab-inbox", "Inbox", None, Page::Inbox, cx).when(open > 0, |t| {
+                t.child(
+                    div()
+                        .id("inbox-count")
+                        .px(px(7.))
+                        .rounded_full()
+                        .bg(cx.theme().primary)
+                        .text_color(cx.theme().primary_foreground)
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(open.to_string()),
+                )
+            }))
             .child(tab("tab-agents", "Agents", Some(agents), Page::Agents, cx))
             .child(tab("tab-sources", "Sources", Some(sources), Page::Sources, cx))
             .child(tab("tab-settings", "Settings", None, Page::Settings, cx))
@@ -915,12 +933,11 @@ impl DeckardView {
 
     fn main(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let body = match self.tab {
+            Page::Inbox => inbox::view(self, cx).into_any_element(),
             Page::Agents => agents::view(self, window, cx).into_any_element(),
             Page::Sources => div().w_full().child(self.sources.clone()).into_any_element(),
             Page::Settings => settings::view(self, cx).into_any_element(),
         };
-        let stats = agents::stats(self, cx);
-        let attention = agents::attention(self, cx);
         let column = v_flex()
             .w_full()
             .max_w(px(1280.))
@@ -928,8 +945,6 @@ impl DeckardView {
             .pt_5()
             .pb_6()
             .gap_4()
-            .children(stats)
-            .children(attention)
             .child(self.tabs(cx))
             .child(body);
         // The whole page scrolls under the header, and the list is as tall as its rows, so
@@ -983,6 +998,7 @@ impl Render for DeckardView {
             .when(matches!(self.screen, Screen::Main | Screen::Connect), |d| {
                 d.children(self.sources.update(cx, |p, cx| p.dialog(cx)))
             })
+            .when(self.screen == Screen::Main, |d| d.children(inbox::toast(self, cx)))
             .children(self.govern.clone().map(|g| govern::dialog(&g, cx)))
     }
 }
@@ -1382,6 +1398,61 @@ pub(crate) mod tests {
         cx.update(|cx| assert!(view.read(cx).selected.is_none()));
     }
 
+    /// The fixture scanned two days ago, then again now with one agent more: that one
+    /// is new.
+    fn two_scans_one_new() -> (Vec<serde_json::Value>, Vec<serde_json::Value>) {
+        let at = |t: chrono::DateTime<Utc>, events: &mut Vec<serde_json::Value>| {
+            for e in events.iter_mut() {
+                e["observed_at"] = t.to_rfc3339().into();
+                if e["event_type"] == "arthur.discovery.scan_outcome" {
+                    e["outcome"]["started_at"] = t.to_rfc3339().into();
+                    e["outcome"]["finished_at"] = t.to_rfc3339().into();
+                }
+            }
+        };
+        let mut before = fixture();
+        at(Utc::now() - chrono::Duration::days(2), &mut before);
+        let (mut now, _) = rescan_with_new_agent(&fixture());
+        at(Utc::now(), &mut now);
+        (before, now)
+    }
+
+    #[gpui_kit::test]
+    fn new_agents_wait_in_the_inbox_until_marked_done_and_stay_done(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = onboarded(dir.path());
+        let (before, now) = two_scans_one_new();
+        let mut store = Store::open(&paths.database()).unwrap();
+        store.publish(&before).unwrap();
+        store.publish(&now).unwrap();
+        drop(store);
+        let (window, view) = open(paths.clone(), cx);
+        let open_now = |cx: &mut TestAppContext| cx.update(|cx| view.read(cx).inbox_open());
+        assert_eq!(open_now(cx), 1, "the agent the second scan found is new");
+
+        let first = cx.update(|cx| {
+            let v = view.read(cx);
+            inbox::items(v.overview.as_ref().unwrap(), v.last_local.as_ref())[0].id.clone()
+        });
+        cx.update_window(window, |_, window, cx| {
+            view.update(cx, |v, cx| {
+                v.set_tab(Page::Inbox, window, cx);
+                v.mark_done(vec![first.clone()], cx);
+            });
+            window.render_frame(cx);
+        })
+        .unwrap();
+        assert_eq!(open_now(cx), 0);
+        cx.update(|cx| assert!(view.read(cx).inbox.undo.is_some(), "Undo is offered"));
+
+        // Done outlives the window.
+        drop(view);
+        let (_, again) = open(paths, cx);
+        cx.update(|cx| assert_eq!(again.read(cx).inbox_open(), 0));
+        cx.update(|cx| again.update(cx, |v, cx| v.reopen(vec![first.clone()], cx)));
+        cx.update(|cx| assert_eq!(again.read(cx).inbox_open(), 1));
+    }
+
     #[gpui_kit::test]
     fn search_and_filters_narrow_the_list_and_escape_closes_the_drawer(cx: &mut TestAppContext) {
         let dir = tempfile::tempdir().unwrap();
@@ -1422,10 +1493,10 @@ pub(crate) mod tests {
         Store::open(&paths.database()).unwrap().publish(&fixture()).unwrap();
         // A short window, so the page is taller than it.
         let fake = Arc::new(sources::tests::FakeSources::default());
-        let (window, view) = open_sized(paths, fake, size(px(1240.), px(420.)), cx);
+        let (window, view) = open_sized(paths, fake, size(px(1240.), px(300.)), cx);
         let page = cx.update(|cx| view.read(cx).page_scroll.clone());
-        // Low in the window: the list, under the figures and filters.
-        let over_list = point(px(600.), px(405.));
+        // Low in the window: the list, under the filters.
+        let over_list = point(px(600.), px(290.));
         cx.update_window(window, |_, window, cx| {
             window.render_frame(cx);
             for _ in 0..40 {

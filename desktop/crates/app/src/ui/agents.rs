@@ -1,12 +1,11 @@
-//! The agents view: what Deckard found, what needs attention, and one agent in detail.
+//! The agents view: what Deckard found, and one agent in detail.
 //!
-//! Looks and reads like the Compose viewer's page (`viewer/public/app.js`: `renderStats`,
-//! `renderAttention`, `visibleAgents`, `renderAgents`, `renderDrawer`): the figures, then
-//! what needs attention, then the list with its search and filters; a row opens the agent
+//! The list with its search and filters (the Compose viewer's `visibleAgents` and
+//! `renderAgents`, in `viewer/public/app.js`); a row opens the agent
 //! in a dialog, and Govern on a row or in the dialog says what Arthur would do about it.
 
 use chrono::{DateTime, Utc};
-use deckard_store::{AgentStatus, AgentSummary, Attention, Overview};
+use deckard_store::{AgentStatus, AgentSummary, Overview};
 use gpui_kit::component::{
     button::Button,
     input::Input,
@@ -19,7 +18,7 @@ use gpui_kit::*;
 
 use super::theme::{self, Tone, badge, card, palette};
 use super::govern::{self, Govern};
-use super::{DeckardView, Page};
+use super::DeckardView;
 use crate::fmt;
 
 /// Which agents the list shows, by status: the viewer's Current / No longer reported / All.
@@ -324,225 +323,6 @@ impl TableDelegate for AgentsTable {
             }
         }
     }
-}
-
-// ---------------------------------------------------------------- the figures and attention
-
-fn stat(id: &'static str, value: String, label: String, tone: Option<Hsla>, cx: &App) -> Stateful<Div> {
-    card(cx)
-        .id(id)
-        .flex_1()
-        .min_w(px(150.))
-        .px_4()
-        .py(px(14.))
-        .child(
-            theme::heading(value, 40.).text_color(tone.unwrap_or(cx.theme().foreground)),
-        )
-        .child(div().text_size(px(12.5)).text_color(cx.theme().muted_foreground).child(label))
-}
-
-/// The figures across the top: the viewer's `renderStats`.
-pub fn stats(view: &DeckardView, cx: &App) -> Option<Stateful<Div>> {
-    let o = view.overview.as_ref()?;
-    let s = o.stats();
-    let p = palette(cx);
-    let sources = super::configured_ids(cx).len().max(s.sources);
-    let sources_stat = if s.failing_sources > 0 {
-        stat("stat-sources", format!("{} of {sources}", s.failing_sources), "sources failing".into(), Some(p.bad), cx)
-    } else {
-        let label = match sources {
-            0 => "sources scanned yet",
-            1 => "source, scanning fine",
-            _ => "sources, all scanning fine",
-        };
-        stat("stat-sources", sources.to_string(), label.into(), None, cx)
-    };
-    Some(
-        h_flex()
-            .id("stats")
-            .items_stretch()
-            .gap_3()
-            .child(stat(
-                "stat-current",
-                s.current.to_string(),
-                if s.current == 1 { "AI agent found".into() } else { "AI agents found".into() },
-                None,
-                cx,
-            ))
-            .child(stat("stat-new", s.new.to_string(), "new in the last 7 days".into(), (s.new > 0).then_some(p.new), cx))
-            .child(stat("stat-gone", s.gone.to_string(), "no longer reported".into(), None, cx))
-            .child(sources_stat)
-            .children(s.unreadable_machines.map(|n| {
-                stat(
-                    "stat-unreadable",
-                    n.to_string(),
-                    if n == 1 { "machine Deckard can't read".into() } else { "machines Deckard can't read".into() },
-                    (n > 0).then_some(p.warn),
-                    cx,
-                )
-            })),
-    )
-}
-
-/// What a link in "Needs attention" does.
-type Go = Box<dyn Fn(&mut DeckardView, &mut Window, &mut Context<DeckardView>)>;
-
-fn attention_line(ix: usize, item: &Attention, o: &Overview, now: DateTime<Utc>, cx: &mut Context<DeckardView>) -> Option<Stateful<Div>> {
-    let muted = cx.theme().muted_foreground;
-    let link = |id: SharedString, label: String, cx: &mut Context<DeckardView>, go: Go| {
-        div()
-            .id(id)
-            .text_color(cx.theme().primary)
-            .cursor_pointer()
-            .underline()
-            .child(label)
-            .on_click(cx.listener(move |this, _, window, cx| go(this, window, cx)))
-    };
-    let to_sources = || -> Go {
-        Box::new(|this, window, cx| this.set_tab(Page::Sources, window, cx))
-    };
-    let id = |s: &str| SharedString::from(format!("attention-{ix}-{s}"));
-    let (tone, label, what): (Tone, &str, Div) = match item {
-        Attention::LocalScanFailed { error, at } => (
-            Tone::Bad,
-            "Scan failed",
-            div().child(format!("This computer's latest scan ({}) failed: {error}", fmt::ago(*at, now))),
-        ),
-        Attention::LocalBlindSpots { blind_spots } => (
-            Tone::Warn,
-            "Blind spots",
-            div().child(format!(
-                "The scan couldn't look at: {}",
-                blind_spots.iter().map(|(k, v)| format!("{k} ({v})")).collect::<Vec<_>>().join(", ")
-            )),
-        ),
-        Attention::ScanFailing { source, error_code, error, at } => (
-            Tone::Bad,
-            "Scan failing",
-            h_flex()
-                .flex_wrap()
-                .child(link(id("source"), source.clone(), cx, to_sources()))
-                .child(format!(
-                    ": {}{}",
-                    error_code.as_deref().unwrap_or("error"),
-                    error.as_deref().map(|e| format!(" — {e}")).unwrap_or_default()
-                ))
-                .child(div().text_color(muted).child(format!(" · {}", fmt::ago(*at, now)))),
-        ),
-        Attention::ScopesRefused { source, scopes } => (
-            Tone::Warn,
-            "Scopes refused",
-            h_flex().flex_wrap().child(link(id("source"), source.clone(), cx, to_sources())).child(format!(
-                ": {} it couldn't read, so their agents are invisible",
-                fmt::plural(*scopes, "scope", "scopes")
-            )),
-        ),
-        Attention::MachinesUnreadable { source, machines } => (
-            Tone::Warn,
-            "Machines unreadable",
-            h_flex()
-                .flex_wrap()
-                .child(link(id("source"), source.clone(), cx, to_sources()))
-                .child(format!(": {} the scan couldn't read", fmt::plural(*machines as usize, "machine", "machines"))),
-        ),
-        Attention::NotDelivered { source, records } => (
-            Tone::Warn,
-            "Not delivered",
-            h_flex()
-                .flex_wrap()
-                .child(link(id("source"), source.clone(), cx, to_sources()))
-                .child(format!(": {} the destination refused", fmt::plural(*records as usize, "agent", "agents"))),
-        ),
-        Attention::NewAgent { agent } => {
-            let a = o.agents.get(*agent)?;
-            let f = a.facts();
-            let key = a.key();
-            (
-                Tone::New,
-                "New agent",
-                h_flex()
-                    .flex_wrap()
-                    .child(link(
-                        id("agent"),
-                        a.name.clone(),
-                        cx,
-                        Box::new(move |this, window, cx| this.open_agent(key.clone(), window, cx)),
-                    ))
-                    .when(!f.where_.is_empty(), |d| d.child(format!(" at {}", f.where_)))
-                    .child(div().text_color(muted).child(format!(" · first seen {}", fmt::ago(a.first_seen, now)))),
-            )
-        }
-        Attention::MoreNew { count } => {
-            (Tone::New, "New agents", div().text_color(muted).child(format!("and {count} more in the last 7 days")))
-        }
-    };
-    Some(
-        h_flex()
-            .id(id("line"))
-            .gap(px(10.))
-            .items_start()
-            .py(px(6.))
-            .when(ix > 0, |d| d.border_t_1().border_color(cx.theme().border))
-            .child(badge(label.to_string(), tone, cx))
-            .child(what.flex_1().min_w_0().text_sm()),
-    )
-}
-
-/// "Needs attention": the viewer's `renderAttention`.
-/// How many items "Needs attention" shows before "Show more".
-const ATTENTION_SHOWN: usize = 3;
-
-/// Of `total` items, how many "Needs attention" shows, and its toggle's label if it has one.
-fn fold(total: usize, open: bool) -> (usize, Option<String>) {
-    let hidden = total.saturating_sub(ATTENTION_SHOWN);
-    match (hidden, open) {
-        (0, _) => (total, None),
-        (_, true) => (total, Some("Show fewer".into())),
-        (n, false) => (ATTENTION_SHOWN, Some(format!("Show {n} more"))),
-    }
-}
-
-pub fn attention(view: &DeckardView, cx: &mut Context<DeckardView>) -> Option<Stateful<Div>> {
-    let o = view.overview.clone()?;
-    let items = o.attention(view.last_local.as_ref());
-    if items.is_empty() {
-        return None;
-    }
-    let now = Utc::now();
-    let mut lines: Vec<_> = items.iter().enumerate().filter_map(|(ix, a)| attention_line(ix, a, &o, now, cx)).collect();
-    let total = lines.len();
-    let (shown, toggle) = fold(total, view.attention_open);
-    lines.truncate(shown);
-    let toggle = toggle.map(|label| {
-        div()
-            .id("attention-toggle")
-            .mt_1()
-            .text_sm()
-            .text_color(cx.theme().primary)
-            .cursor_pointer()
-            .hover(|s| s.underline())
-            .child(label)
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.attention_open = !this.attention_open;
-                cx.notify();
-            }))
-    });
-    Some(
-        card(cx)
-            .id("attention")
-            .px_4()
-            .py_3()
-            .child(
-                h_flex()
-                    .gap_2()
-                    .items_center()
-                    .mb_2()
-                    .child(theme::heading("Needs attention", 22.))
-                    .when(total > ATTENTION_SHOWN, |h| h.child(badge(total.to_string(), Tone::Plain, cx))),
-            )
-            .children(lines)
-            .children(toggle),
-    )
 }
 
 // ---------------------------------------------------------------- the list
@@ -921,18 +701,4 @@ pub fn drawer(view: &DeckardView, cx: &mut Context<DeckardView>) -> Option<State
         .child(detail(&a, view.json_open, now, cx));
     let scrim = theme::scrim("drawer-scrim", cx).on_click(cx.listener(|this, _, window, cx| this.close_agent(window, cx)));
     Some(theme::centred("drawer-layer", scrim, card))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use ::core::prelude::v1::test;
-
-    #[test]
-    fn attention_folds_past_three_items() {
-        assert_eq!(fold(2, false), (2, None));
-        assert_eq!(fold(3, false), (3, None));
-        assert_eq!(fold(7, false), (3, Some("Show 4 more".into())));
-        assert_eq!(fold(7, true), (7, Some("Show fewer".into())));
-    }
 }
