@@ -183,6 +183,12 @@ const DETECTION = {
 const detectionLabel = (d) => DETECTION[d]?.[0] ?? d ?? "—";
 const toolNames = (m) => (m.mcp_server.tools ?? []).map((t) => t?.name).filter(Boolean);
 const usedBy = (m) => m.mcp_server.used_by ?? [];
+// What an empty used_by means depends on the source. LiteLLM records who calls a server, so
+// none means nothing called it in the scan's lookback window, or every call to it failed.
+// The other sources record no callers at all, so none isn't the same as no agent using it.
+const noUsersNote = (m) => m.source.vendor === "litellm"
+  ? "No agents seen using it. This source records callers: nothing called it in the scan's lookback window, or every call to it failed."
+  : "No agents seen using it. This source doesn't record who calls a server, so that isn't the same as no agent using it.";
 // The agent an MCP server's used_by names: the same external ID, from the same source.
 const agentUsing = (m, externalId) => state.data.agents.find((a) => a.source.id === m.source.id && a.external_id === externalId);
 const serversUsedBy = (a) => servers().filter((m) => m.source.id === a.source.id && usedBy(m).includes(a.external_id));
@@ -414,7 +420,7 @@ function renderMcp() {
       h("td", {}, d ? h("span", { title: DETECTION[d]?.[1] }, detectionLabel(d)) : dash()),
       // Left out by a source that can't see them, which isn't the same as none.
       h("td", { class: "num" }, tools ? tools.toLocaleString() : h("span", { class: "muted", title: "This source didn't report any tools for it" }, "—")),
-      h("td", { class: "num" }, users ? plural(users, "agent") : h("span", { class: "muted", title: "This source can't tell which agents use it" }, "—")),
+      h("td", { class: "num" }, users ? plural(users, "agent") : h("span", { class: "muted", title: noUsersNote(m) }, "—")),
       h("td", {}, m.source.name ?? m.source.id, m.source.vendor ? h("div", { class: "sub" }, m.source.vendor) : null),
       h("td", { class: "when" }, when(m.first_seen)),
       h("td", { class: "when" }, when(m.last_seen)),
@@ -715,7 +721,7 @@ async function renderServerDrawer() {
             // from a source whose agents went elsewhere.
             return h("li", {}, a ? h("a", { onclick: () => openAgent(a.key) }, a.name) : h("span", { class: "mono" }, id));
           }))
-        : h("p", { class: "muted" }, "This source can't tell which agents use it. That isn't the same as no agent using it.")),
+        : h("p", { class: "muted" }, noUsersNote(m))),
     h("section", {}, h("h3", {}, `Tools${tools.length ? ` (${tools.length.toLocaleString()})` : ""}`),
       tools.length
         ? h("div", { class: "chips" }, tools.map((t) => h("span", { class: "badge" }, t)))

@@ -89,8 +89,17 @@ test("an MCP server has an agent's status and newness, and carries what the sour
   assert.equal(servers.github.status, "unknown", "its source sends no scan outcomes");
   assert.equal(servers.github.mcp_server.detection, "called");
   assert.deepEqual(servers.github.mcp_server.used_by, ["litellm:gw:virtual_key:9f3b"]);
-  assert.equal(servers.bigquery.mcp_server.used_by, undefined, "left out, not empty: the source can't tell");
+  assert.equal(servers.bigquery.mcp_server.used_by, undefined, "left out when none was seen");
   assert.equal(servers.github.agent, undefined);
+});
+
+test("an MCP server is new only after its source's first scan that could report servers", () => {
+  const [jamf, vertex] = shapeSources(sourceBuckets);
+  assert.equal(jamf.first_mcp_scan_at, null, "on a release that doesn't report them");
+  assert.equal(vertex.first_mcp_scan_at, "2026-11-05T00:00:00.000Z");
+  const servers = Object.fromEntries(shapeMcpServers(mcpServerBuckets, [jamf, vertex], NOW).map((m) => [m.name, m]));
+  assert.equal(servers.drive.is_new, false, "found by the first scan after the upgrade, though weeks after the source's first scan");
+  assert.equal(servers.bigquery.is_new, true);
 });
 
 test("a scan's outcome says how many MCP servers it sent, when the release reports them", () => {

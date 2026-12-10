@@ -154,6 +154,9 @@ export function sourcesQuery() {
         },
         aggs: {
           first: { min: { field: "@timestamp" } },
+          // The first scan from a release that reports MCP servers: its outcome carries
+          // mcp_servers_published, 0 included. Servers are new only after it.
+          first_mcp: { filter: { exists: { field: "outcome.mcp_servers_published" } }, aggs: { at: { min: { field: "@timestamp" } } } },
           latest: { top_hits: { size: 1, sort: [{ "@timestamp": "desc" }], _source: { includes: ["source", "outcome", "@timestamp"] } } },
           last_ok: {
             filter: { term: { "outcome.succeeded": true } },
@@ -234,6 +237,7 @@ export function shapeSources(buckets) {
       scans: b.doc_count,
       failed_scans: b.failed.doc_count,
       first_scan_at: b.first.value_as_string ?? null,
+      first_mcp_scan_at: b.first_mcp?.at.value_as_string ?? null,
       last_scan: {
         at: latest["@timestamp"] ?? null,
         succeeded: outcome.succeeded ?? null,
@@ -270,7 +274,9 @@ export function shapeSources(buckets) {
 //   unknown  no successful scan outcome to compare against (emit_scan_outcomes off, or
 //            every scan failed)
 // is_new: first reported in the last NEW_DAYS by a source that had already scanned before,
-// so a source's first scan doesn't call everything it finds new.
+// so a source's first scan doesn't call everything it finds new. For an MCP server, "scanned
+// before" means a scan that could report servers, so the first scan after an upgrade to a
+// release that sends them doesn't call every server new either.
 const NEW_DAYS = 7;
 
 export const shapeAgents = (buckets, sources, now = Date.now()) => shapeFound(buckets, sources, now, "agent");
@@ -282,7 +288,7 @@ export const shapeMcpServers = (buckets, sources, now = Date.now()) => shapeFoun
 
 function shapeFound(buckets, sources, now, field) {
   const lastOk = new Map(sources.map((s) => [s.key, time(s.last_success_at)]));
-  const firstScan = new Map(sources.map((s) => [s.key, time(s.first_scan_at)]));
+  const firstScan = new Map(sources.map((s) => [s.key, time(field === "mcp_server" ? s.first_mcp_scan_at : s.first_scan_at)]));
   return buckets.map((b) => {
     const hit = b.latest.hits.hits[0]?._source ?? {};
     const record = hit[field] ?? {};
@@ -338,6 +344,7 @@ export async function overview(cfg, call = es) {
       scans: 0,
       failed_scans: 0,
       first_scan_at: null,
+      first_mcp_scan_at: null,
       last_scan: null,
       last_success_at: null,
       recent: [],

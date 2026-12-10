@@ -19,6 +19,8 @@ export const sourceBuckets = [
     key: { source_id: "jamf-1", config_name: "all-macs" },
     doc_count: 40,
     first: t("2026-10-01T00:00:00.000Z"),
+    // On a release that doesn't report MCP servers.
+    first_mcp: { doc_count: 0, at: { value: null } },
     failed: { doc_count: 2 },
     latest: {
       hits: {
@@ -54,6 +56,8 @@ export const sourceBuckets = [
     key: { source_id: "vertex-1", config_name: "engines" },
     doc_count: 10,
     first: t("2026-11-01T00:00:00.000Z"),
+    // Upgraded to a release that reports MCP servers four days in.
+    first_mcp: { doc_count: 9, at: t("2026-11-05T00:00:00.000Z") },
     failed: { doc_count: 0 },
     latest: {
       hits: {
@@ -144,6 +148,10 @@ export const mcpServerBuckets = [
   // Registered, with nothing the source can say about its tools or who uses it; first
   // reported after Vertex's first scan, two days ago: new.
   server("vertex-1", "vertex-prod", "gcp_vertex", "engines", "projects/1/locations/global/mcpServers/bigquery", "bigquery", "2026-11-11T09:00:00.000Z", "2026-11-13T11:30:00.300Z", {
+    detection: "registered",
+  }),
+  // Reported by Vertex's first scan after its upgrade: there before, so not new.
+  server("vertex-1", "vertex-prod", "gcp_vertex", "engines", "projects/1/locations/global/mcpServers/drive", "drive", "2026-11-05T00:00:00.400Z", "2026-11-13T11:30:00.300Z", {
     detection: "registered",
   }),
   // Last reported before Vertex's last successful scan: gone.

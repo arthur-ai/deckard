@@ -56,8 +56,10 @@ An MCP server is never sent as an agent, so a search or an alert on
   it passed through a gateway the source reads.
 - `tools` lists the tools the source saw on it. It is left out when the source saw none.
 - `used_by` lists the `agent.external_id` of each agent from the same source seen using the
-  server. It is left out when the source cannot tell, which is not the same as no agent
-  using it.
+  server. It is left out when none was seen, and what that means depends on the source.
+  LiteLLM records who calls a server, so there it means nothing called the server in the
+  scan's lookback window, or every call to it failed. AgentCore, API Management, Agent
+  Registry and Kong record no callers, so there it is not the same as no agent using it.
 
 Dedupe on `mcp_server.external_id` and `source.id`. The same server seen through two
 gateways is two events.
