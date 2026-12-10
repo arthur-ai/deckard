@@ -30,8 +30,8 @@ $ProgressPreference = 'SilentlyContinue'
 # The collector, pinned to the commit of the engine release Deckard runs, so it writes the
 # scan that release reads, and checked against this hash. scripts/bump.sh moves both, with
 # scan-local.sh's pins.
-$CollectorRef = 'cbb4fc002b2d7fdae11a2d4d1003c17d7ec55b15'
-$CollectWindowsPs1Sha256 = '4b8c084de503961e8afb7e81284df71e1ee9e0ec5e558acef8efaac215ff2bd5'
+$CollectorRef = '9d5d86f2d4ec1c39346a4e6e2ed592b8389d6dbb'
+$CollectWindowsPs1Sha256 = 'ae65915b6272ec4c4ff573532bd66e3d0ceb6a456b979b27a25069ad805af790'
 $CollectorUrl = "https://raw.githubusercontent.com/arthur-ai/arthur-engine/$CollectorRef/integrations/endpoint-ai-discovery/dist/collect-windows.ps1"
 
 # Below 5.17.0 osquery's programs table has no MSIX packages, so the scan would miss every
