@@ -81,8 +81,10 @@ Open [localhost:7493](http://localhost:7493) to see every AI agent Deckard has f
 it is, when it was first and last seen, and whether the latest scan still reports it. The
 viewer also shows how each source's scans are going, and puts what needs attention at the top:
 new agents, failing scans, and cloud scopes or machines Deckard couldn't read. Click an agent
-for everything its source reported. While `./start.sh` runs, **Scan now** on this machine's source rescans it (or run
-`./start.sh` again); each cloud, MDM and SIEM source has a **Scan now** button on the Sources tab, and **Add source** there
+for everything its source reported. The **MCP servers** tab lists the MCP servers your
+sources report, with the tools seen on each and the agents using it. While `./start.sh` runs,
+**Scan now** on this machine's source rescans it (or run `./start.sh` again); each cloud, MDM
+and SIEM source has a **Scan now** button on the Sources tab, and **Add source** there
 adds one, with a connection test first.
 
 Next, add your cloud, MDM or SIEM sources to
