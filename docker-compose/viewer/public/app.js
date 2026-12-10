@@ -193,28 +193,27 @@ function renderAttention() {
   const { agents } = state.data;
   const sources = configuredSources();
   const items = [];
-  const goSource = () => setTab("sources");
 
   for (const s of sources) {
     const ls = s.last_scan;
     if (!ls) continue;
     if (ls.succeeded === false) {
       items.push([h("span", { class: "badge bad" }, "Scan failing"),
-        h("span", { class: "what" }, h("a", { onclick: goSource }, sourceLabel(s)), `: ${ls.error_code ?? "error"}`, ls.error ? ` — ${ls.error}` : "",
+        h("span", { class: "what" }, h("a", { onclick: () => showSource(s) }, sourceLabel(s)), `: ${ls.error_code ?? "error"}`, ls.error ? ` — ${ls.error}` : "",
           h("span", { class: "muted" }, ` · ${ago(ls.at)}`))]);
     }
     if (ls.denied_scopes?.length) {
       items.push([h("span", { class: "badge warn" }, "Scopes refused"),
-        h("span", { class: "what" }, h("a", { onclick: goSource }, sourceLabel(s)), `: ${plural(ls.denied_scopes.length, "scope")} it couldn't read, so their agents are invisible`)]);
+        h("span", { class: "what" }, h("a", { onclick: () => showSource(s) }, sourceLabel(s)), `: ${plural(ls.denied_scopes.length, "scope")} it couldn't read, so their agents are invisible`)]);
     }
     const unreadable = ls.device_coverage?.devices_unreadable ?? 0;
     if (unreadable) {
       items.push([h("span", { class: "badge warn" }, "Machines unreadable"),
-        h("span", { class: "what" }, h("a", { onclick: goSource }, sourceLabel(s)), `: ${plural(unreadable, "machine")} the scan couldn't read`)]);
+        h("span", { class: "what" }, h("a", { onclick: () => showSource(s) }, sourceLabel(s)), `: ${plural(unreadable, "machine")} the scan couldn't read`)]);
     }
     if (ls.records_failed) {
       items.push([h("span", { class: "badge warn" }, "Not delivered"),
-        h("span", { class: "what" }, h("a", { onclick: goSource }, sourceLabel(s)), `: ${plural(ls.records_failed, "agent")} the destination refused`)]);
+        h("span", { class: "what" }, h("a", { onclick: () => showSource(s) }, sourceLabel(s)), `: ${plural(ls.records_failed, "agent")} the destination refused`)]);
     }
   }
 
@@ -408,6 +407,31 @@ function sourceList() {
   return [...sources, ...unseen, ...pending];
 }
 
+// The source a Needs attention link last led to, by key, and for how long its card stays
+// outlined: among several cards, the tab alone doesn't say which one the link meant.
+let pointed = null;
+let pointedTimer = null;
+const POINTED_MS = 2500;
+
+// Opens the Sources tab at one source's card: scrolled to just under the page's header,
+// which stays on screen, and outlined for a moment.
+function showSource(s) {
+  pointed = s.key;
+  setTab("sources");
+  renderSources();
+  const card = document.querySelector(".source.pointed");
+  if (card) {
+    const header = document.querySelector(".top").getBoundingClientRect().height;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    scrollTo({ top: card.getBoundingClientRect().top + scrollY - header - 12, behavior: still ? "auto" : "smooth" });
+  }
+  clearTimeout(pointedTimer);
+  pointedTimer = setTimeout(() => {
+    pointed = null;
+    document.querySelector(".source.pointed")?.classList.remove("pointed");
+  }, POINTED_MS);
+}
+
 function renderSources() {
   if (!state.data) return;
   const sources = sourceList();
@@ -429,7 +453,7 @@ function renderSources() {
     const agentsHere = state.data.agents.filter((a) => a.source.id === s.id && a.source.config_name === s.config_name && isCurrent(a)).length;
     const dl = (pairs) => h("dl", { class: "facts" }, pairs.filter(Boolean).map(([k, v]) => h("div", {}, h("dt", {}, k), h("dd", {}, v))));
     const cov = ls?.device_coverage;
-    return h("article", { class: "source" },
+    return h("article", { class: s.key === pointed ? "source pointed" : "source" },
       h("div", { class: "source-head" },
         h("div", {}, h("h3", {}, s.name), h("div", { class: "meta" }, [s.vendor, s.config_name && `config ${s.config_name}`].filter(Boolean).join(" · "))),
         h("div", { class: "source-actions" }, sourcePill(s, ls, scan), scanControl(s, scan), editControl(s))),
