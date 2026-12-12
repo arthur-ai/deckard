@@ -30,7 +30,7 @@ $ProgressPreference = 'SilentlyContinue'
 # The collector, pinned to the commit of the engine release Deckard runs, so it writes the
 # scan that release reads, and checked against this hash. scripts/bump.sh moves both, with
 # scan-local.sh's pins.
-$CollectorRef = '9d5d86f2d4ec1c39346a4e6e2ed592b8389d6dbb'
+$CollectorRef = '59d21641e6a23080b2e53bf33ac695f0db0e9d7f'
 $CollectWindowsPs1Sha256 = 'ae65915b6272ec4c4ff573532bd66e3d0ceb6a456b979b27a25069ad805af790'
 $CollectorUrl = "https://raw.githubusercontent.com/arthur-ai/arthur-engine/$CollectorRef/integrations/endpoint-ai-discovery/dist/collect-windows.ps1"
 
