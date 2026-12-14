@@ -95,6 +95,10 @@ pub struct Settings {
     /// Alert when a scan finds an agent its source never reported before.
     #[serde(default = "yes")]
     pub notify_new_agents: bool,
+    /// Alert when a scan finds an MCP server its source never reported before, and say so
+    /// when it takes requests with no authentication.
+    #[serde(default = "yes")]
+    pub notify_new_mcp_servers: bool,
     /// Alert when a scan fails.
     #[serde(default)]
     pub notify_failing_scans: bool,
@@ -115,6 +119,7 @@ impl Default for Settings {
             keep_in_background: true,
             launch_at_login: true,
             notify_new_agents: true,
+            notify_new_mcp_servers: true,
             notify_failing_scans: false,
             notify_blind_spots: false,
         }

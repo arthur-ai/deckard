@@ -693,6 +693,9 @@ impl DeckardView {
                 self.set_tab(Page::Agents, window, cx);
                 self.open_agent((source_id.clone(), external_id.clone()), window, cx);
             }
+            Click::McpServer { source_id, external_id } => {
+                self.open_mcp((source_id.clone(), external_id.clone()), window, cx);
+            }
             Click::Source { source_id } => {
                 self.set_tab(Page::Sources, window, cx);
                 self.sources.update(cx, |p, cx| p.highlight(source_id, cx));

@@ -147,6 +147,22 @@ impl AgentSummary {
     }
 }
 
+fn mcp_text<'a>(record: &'a Value, k: &str) -> Option<&'a str> {
+    record.get(k).and_then(Value::as_str).filter(|s| !s.is_empty())
+}
+
+/// An `mcp_server` record for a server reached over the network, not run as a local process.
+pub(crate) fn mcp_is_remote(record: &Value) -> bool {
+    let transport = mcp_text(record, "transport").map(str::to_lowercase);
+    matches!(transport.as_deref(), Some("http" | "sse" | "streamable-http" | "streamable_http"))
+        || (transport.is_none() && mcp_text(record, "url").is_some())
+}
+
+/// An `mcp_server` record for a remote server that takes requests with no authentication.
+pub(crate) fn mcp_is_unauthenticated(record: &Value) -> bool {
+    mcp_is_remote(record) && mcp_text(record, "auth") == Some("none")
+}
+
 /// An MCP server a source reported, with what its record says when it says it.
 #[derive(Debug, Clone, Serialize)]
 pub struct McpServerSummary {
@@ -181,8 +197,12 @@ impl McpServerSummary {
     }
 
     pub fn is_remote(&self) -> bool {
-        matches!(self.transport().as_deref(), Some("http" | "sse" | "streamable-http" | "streamable_http"))
-            || (self.transport().is_none() && self.text("url").is_some())
+        mcp_is_remote(&self.record)
+    }
+
+    /// Reached over the network and, by its record, takes requests with no authentication.
+    pub fn is_unauthenticated(&self) -> bool {
+        mcp_is_unauthenticated(&self.record)
     }
 
     /// The command it runs, or the URL it's reached at.

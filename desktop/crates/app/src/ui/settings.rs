@@ -69,7 +69,20 @@ pub fn view(view: &DeckardView, cx: &mut Context<DeckardView>) -> impl IntoEleme
                     this.change_settings(|s| s.notify_new_agents = on, window, cx)
                 })),
         )
-        .child(note("A source's first scan only sets what it already has, and never notifies.", cx))
+        .child(
+            Switch::new("notify-new-mcp")
+                .checked(s.notify_new_mcp_servers)
+                .label("When a scan finds a new MCP server")
+                .on_click(cx.listener(|this, on: &bool, window, cx| {
+                    let on = *on;
+                    this.change_settings(|s| s.notify_new_mcp_servers = on, window, cx)
+                })),
+        )
+        .child(note(
+            "The notification says when the server takes requests with no authentication. \
+             A source's first scan only sets what it already has, and never notifies.",
+            cx,
+        ))
         .child(
             Switch::new("notify-failing")
                 .checked(s.notify_failing_scans)

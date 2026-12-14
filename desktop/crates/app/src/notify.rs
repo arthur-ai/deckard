@@ -2,6 +2,9 @@
 //!
 //! - New agents: an agent its source never reported before. One notification per scan
 //!   ("3 new AI agents in aws-prod"); clicking it opens the first of them.
+//! - New MCP servers, the same way, in a notification of their own. When any of them takes
+//!   requests with no authentication, the notification leads with those, and clicking it
+//!   opens the first of them.
 //! - A source's first successful scan is its baseline: no notification, just a summary in
 //!   the window ("Found 6 AI agents on this computer").
 //! - Failing scans and blind spots notify only when the user turns them on.
@@ -24,6 +27,7 @@ pub struct Alert {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Click {
     Agent { source_id: String, external_id: String },
+    McpServer { source_id: String, external_id: String },
     Source { source_id: String },
 }
 
@@ -58,13 +62,41 @@ fn agents(n: usize) -> String {
 }
 
 /// Names, the first few, then how many more.
-fn names(news: &ScanNews) -> String {
+fn names<'a>(all: impl ExactSizeIterator<Item = &'a str>) -> String {
     const SHOWN: usize = 5;
-    let mut out: Vec<String> = news.new_agents.iter().take(SHOWN).map(|a| a.name.clone()).collect();
-    if news.new_agents.len() > SHOWN {
-        out.push(format!("and {} more", news.new_agents.len() - SHOWN));
+    let n = all.len();
+    let mut out: Vec<String> = all.take(SHOWN).map(str::to_string).collect();
+    if n > SHOWN {
+        out.push(format!("and {} more", n - SHOWN));
     }
     out.join(", ")
+}
+
+fn agent_names(news: &ScanNews) -> String {
+    names(news.new_agents.iter().map(|a| a.name.as_str()))
+}
+
+/// The notification for a scan's new MCP servers. Unauthenticated ones lead: the title
+/// counts them and the body names them first.
+fn mcp_alert(news: &ScanNews, place: &str) -> Option<Alert> {
+    let first = news.new_mcp_servers.first()?;
+    let n = news.new_mcp_servers.len();
+    let open = news.new_mcp_servers.iter().filter(|m| m.unauthenticated).count();
+    let title = match (open, n) {
+        (0, 1) => format!("New MCP server {place}"),
+        (0, _) => format!("{n} new MCP servers {place}"),
+        (1, _) => format!("New MCP server with no authentication {place}"),
+        (_, _) => format!("{open} new MCP servers with no authentication {place}"),
+    };
+    let mut body = names(news.new_mcp_servers.iter().map(|m| m.name.as_str()));
+    if open > 0 {
+        body = format!("{body}. Anyone who can reach {} can use {}.", if open == 1 { "it" } else { "them" }, if open == 1 { "it" } else { "them" });
+    }
+    Some(Alert {
+        tag: Click::McpServer { source_id: news.source_id.clone(), external_id: first.external_id.clone() }.tag(),
+        title,
+        body,
+    })
 }
 
 /// What to tell the user about one finished scan. `local` is this machine's latest
@@ -95,21 +127,30 @@ pub fn decide(news: &ScanNews, local: Option<&LocalScanRecord>, settings: &Setti
         } else {
             format!("Found {} in {label}", agents(news.agents_reported as usize))
         });
-    } else if !news.new_agents.is_empty() {
-        let n = news.new_agents.len();
-        let title = if n == 1 {
-            format!("New AI agent {}", if is_local { "on this computer".into() } else { format!("in {label}") })
-        } else {
-            format!("{n} new AI agents {}", if is_local { "on this computer".into() } else { format!("in {label}") })
-        };
-        d.summary = Some(format!("{title}: {}", names(news)));
-        if settings.notify_new_agents {
-            let first = &news.new_agents[0];
-            d.alerts.push(Alert {
-                tag: Click::Agent { source_id: news.source_id.clone(), external_id: first.external_id.clone() }.tag(),
-                title,
-                body: names(news),
-            });
+    } else {
+        let place = if is_local { "on this computer".to_string() } else { format!("in {label}") };
+        let mut lines = Vec::new();
+        if !news.new_agents.is_empty() {
+            let n = news.new_agents.len();
+            let title = if n == 1 { format!("New AI agent {place}") } else { format!("{n} new AI agents {place}") };
+            lines.push(format!("{title}: {}", agent_names(news)));
+            if settings.notify_new_agents {
+                let first = &news.new_agents[0];
+                d.alerts.push(Alert {
+                    tag: Click::Agent { source_id: news.source_id.clone(), external_id: first.external_id.clone() }.tag(),
+                    title,
+                    body: agent_names(news),
+                });
+            }
+        }
+        if let Some(alert) = mcp_alert(news, &place) {
+            lines.push(format!("{}: {}", alert.title, names(news.new_mcp_servers.iter().map(|m| m.name.as_str()))));
+            if settings.notify_new_mcp_servers {
+                d.alerts.push(alert);
+            }
+        }
+        if !lines.is_empty() {
+            d.summary = Some(lines.join("; "));
         }
     }
 
@@ -145,7 +186,7 @@ fn plural(n: usize, one: &str, many: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deckard_store::NewAgent;
+    use deckard_store::{NewAgent, NewMcpServer};
 
     fn news(baseline: bool, new: &[&str]) -> ScanNews {
         ScanNews {
@@ -158,6 +199,7 @@ mod tests {
                 .iter()
                 .map(|n| NewAgent { external_id: format!("id-{n}"), name: n.to_string() })
                 .collect(),
+            new_mcp_servers: Vec::new(),
             agents_reported: 4,
             error: None,
             denied_scopes: 0,
@@ -239,6 +281,62 @@ mod tests {
         let on = Settings { notify_blind_spots: true, ..Settings::default() };
         let d = decide(&news_local(), Some(&local), &on);
         assert_eq!(d.alerts[0].body, "couldn't look at containers");
+    }
+
+    /// `(name, unauthenticated)`, in the store's order: unauthenticated first.
+    fn with_mcp(mut n: ScanNews, servers: &[(&str, bool)]) -> ScanNews {
+        n.new_mcp_servers = servers
+            .iter()
+            .map(|&(name, open)| NewMcpServer { external_id: format!("mcp-{name}"), name: name.into(), unauthenticated: open })
+            .collect();
+        n
+    }
+
+    #[test]
+    fn a_new_mcp_server_gets_its_own_notification_that_opens_it() {
+        let d = decide(&with_mcp(news(false, &["triage"]), &[("github", false)]), None, &Settings::default());
+        assert_eq!(d.alerts.len(), 2, "one for agents, one for MCP servers");
+        let m = &d.alerts[1];
+        assert_eq!(m.title, "New MCP server in aws-prod");
+        assert_eq!(m.body, "github");
+        assert_eq!(
+            Click::parse(&m.tag),
+            Some(Click::McpServer { source_id: "s1".into(), external_id: "mcp-github".into() })
+        );
+        assert_eq!(
+            d.summary.as_deref(),
+            Some("New AI agent in aws-prod: triage; New MCP server in aws-prod: github")
+        );
+    }
+
+    #[test]
+    fn unauthenticated_mcp_servers_lead_the_notification() {
+        let mut n = with_mcp(news(false, &[]), &[("scratch-tools", true)]);
+        n.source_id = pipeline::source_id();
+        let d = decide(&n, None, &Settings::default());
+        assert_eq!(d.alerts.len(), 1);
+        assert_eq!(d.alerts[0].title, "New MCP server with no authentication on this computer");
+        assert_eq!(d.alerts[0].body, "scratch-tools. Anyone who can reach it can use it.");
+
+        let d = decide(&with_mcp(news(false, &[]), &[("a", true), ("b", true), ("c", false)]), None, &Settings::default());
+        assert_eq!(d.alerts[0].title, "2 new MCP servers with no authentication in aws-prod");
+        assert_eq!(d.alerts[0].body, "a, b, c. Anyone who can reach them can use them.");
+        assert_eq!(
+            Click::parse(&d.alerts[0].tag),
+            Some(Click::McpServer { source_id: "s1".into(), external_id: "mcp-a".into() })
+        );
+        let d = decide(&with_mcp(news(false, &[]), &[("x", false), ("y", false)]), None, &Settings::default());
+        assert_eq!(d.alerts[0].title, "2 new MCP servers in aws-prod");
+    }
+
+    #[test]
+    fn mcp_alerts_skip_the_baseline_and_can_be_turned_off() {
+        let d = decide(&with_mcp(news(true, &[]), &[("open", true)]), None, &Settings::default());
+        assert!(d.alerts.is_empty());
+        let off = Settings { notify_new_mcp_servers: false, ..Settings::default() };
+        let d = decide(&with_mcp(news(false, &[]), &[("open", true)]), None, &off);
+        assert!(d.alerts.is_empty());
+        assert_eq!(d.summary.as_deref(), Some("New MCP server with no authentication in aws-prod: open"));
     }
 
     fn news_local() -> ScanNews {

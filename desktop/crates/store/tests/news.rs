@@ -75,6 +75,45 @@ fn the_first_scan_is_a_baseline_and_later_ones_name_only_what_is_new() {
     assert_eq!(news.new_agents[0].external_id, "a3");
 }
 
+fn mcp(src: &Value, id: &str, name: &str, record: Value, at: DateTime<Utc>) -> Value {
+    let mut r = record;
+    r["external_id"] = json!(id);
+    r["name"] = json!(name);
+    json!({
+        "event_type": "arthur.discovery.mcp_server", "schema_version": 1,
+        "observed_at": at.to_rfc3339(), "source": src, "mcp_server": r
+    })
+}
+
+#[test]
+fn new_mcp_servers_are_news_too_unauthenticated_ones_first() {
+    let mut store = Store::open_in_memory().unwrap();
+    let src = source("local", "this-machine");
+    let t0 = Utc::now() - Duration::hours(3);
+    let fs = || json!({"transport": "stdio", "command": "npx", "args": ["server-filesystem"]});
+
+    store.publish(&[mcp(&src, "m1", "filesystem", fs(), t0 + Duration::seconds(1))]).unwrap();
+    let o = outcome(&src, t0, true);
+    store.publish(std::slice::from_ref(&o)).unwrap();
+    assert!(store.scan_news(&o).unwrap().unwrap().baseline);
+
+    let t1 = t0 + Duration::hours(1);
+    store
+        .publish(&[
+            mcp(&src, "m1", "filesystem", fs(), t1 + Duration::seconds(1)),
+            mcp(&src, "m2", "github", json!({"transport": "http", "url": "https://api.example/mcp", "auth": "oauth"}), t1 + Duration::seconds(1)),
+            mcp(&src, "m3", "scratch-tools", json!({"transport": "sse", "url": "http://10.0.0.5:8080/sse", "auth": "none"}), t1 + Duration::seconds(1)),
+        ])
+        .unwrap();
+    let o = outcome(&src, t1, true);
+    store.publish(std::slice::from_ref(&o)).unwrap();
+    let news = store.scan_news(&o).unwrap().unwrap();
+    assert!(news.new_agents.is_empty());
+    let got: Vec<(&str, bool)> = news.new_mcp_servers.iter().map(|m| (m.name.as_str(), m.unauthenticated)).collect();
+    assert_eq!(got, [("scratch-tools", true), ("github", false)]);
+    assert_eq!(news.new_mcp_servers[0].external_id, "m3");
+}
+
 #[test]
 fn a_failed_scan_is_no_baseline_and_the_next_success_is() {
     let mut store = Store::open_in_memory().unwrap();

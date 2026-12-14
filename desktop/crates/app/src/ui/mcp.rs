@@ -388,7 +388,7 @@ pub fn dialog(view: &DeckardView, cx: &mut Context<DeckardView>) -> Option<State
             ),
         cx,
     );
-    let warning = (m.is_remote() && m.auth().as_deref() == Some("none")).then(|| {
+    let warning = m.is_unauthenticated().then(|| {
         div()
             .px_3()
             .py(px(10.))

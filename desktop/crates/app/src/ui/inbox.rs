@@ -180,7 +180,7 @@ pub fn items(o: &Overview, local: Option<&LocalScanRecord>) -> Vec<Item> {
             .flatten()
             .collect::<Vec<_>>()
             .join(" · ");
-        if m.is_remote() && m.auth().as_deref() == Some("none") {
+        if m.is_unauthenticated() {
             out.push(Item {
                 id: format!("mcp-no-auth:{}:{}", m.source.id, m.external_id),
                 category: Category::Mcp,
