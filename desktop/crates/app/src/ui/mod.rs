@@ -101,6 +101,8 @@ pub struct AppState {
     /// Running as a demo; its folder is deleted on quit.
     pub demo: Option<Demo>,
     demo_folder: Option<demo::Folder>,
+    /// The sample demo's made-up background scans have started.
+    demo_scans_started: bool,
 }
 
 impl Global for AppState {}
@@ -128,6 +130,7 @@ impl AppState {
             starts: 0,
             demo: None,
             demo_folder: None,
+            demo_scans_started: false,
         }
     }
 }
@@ -1089,6 +1092,7 @@ fn window_closed(cx: &mut App) {
         quit(cx);
         return;
     }
+    start_demo_scans(cx);
     #[cfg(target_os = "linux")]
     if cx.graphical_environment().is_some() {
         let switch = cx.request_windowing(WindowingRequest::Headless);
@@ -1099,6 +1103,28 @@ fn window_closed(cx: &mut App) {
         })
         .detach();
     }
+}
+
+/// In the sample demo, the first time the window closes: run its made-up background scans
+/// of this computer, [`demo::SCAN_GAP`] apart, each reported as a real scan would be.
+fn start_demo_scans(cx: &mut App) {
+    let s = cx.global_mut::<AppState>();
+    if s.demo != Some(Demo::Sample) || s.demo_scans_started {
+        return;
+    }
+    s.demo_scans_started = true;
+    let paths = s.paths.clone();
+    eprintln!("[deckard] demo: {} made-up background scans, {}s apart", demo::BACKGROUND_SCANS, demo::SCAN_GAP.as_secs());
+    cx.spawn(async move |cx| {
+        for step in 0..demo::BACKGROUND_SCANS {
+            cx.background_executor().timer(demo::SCAN_GAP).await;
+            match demo::background_scan(&paths, step, chrono::Utc::now()) {
+                Ok((key, outcome)) => cx.update(|cx| scan_finished(key, outcome, cx)),
+                Err(e) => eprintln!("[deckard] the demo's background scan failed: {e:#}"),
+            }
+        }
+    })
+    .detach();
 }
 
 fn quit(cx: &mut App) {
@@ -1214,6 +1240,7 @@ pub fn run(launch: Launch) {
                 starts: 0,
                 demo,
                 demo_folder,
+                demo_scans_started: false,
             });
             if demo.is_none() {
                 if let Err(e) = crate::login::apply_for_user(settings.launch_at_login && settings.keep_in_background) {
