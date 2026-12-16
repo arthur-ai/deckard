@@ -1,0 +1,137 @@
+import QtQuick
+import Quickshell.Io
+
+// Runs collect.py and holds its validated result. Shared by the bar widget
+// and the floating window so both read the logs the same way.
+Item {
+  id: root
+  visible: false
+
+  // { generatedAt, hours, total, agents: [{ id, name, total, sessions, tools: [{name, count}], otherTools, hourly: [24] }] }
+  property var result: null
+  property bool loading: collector.running
+  property bool failed: false
+  readonly property int total: result ? result.total : 0
+  readonly property var agents: result ? result.agents : []
+
+  readonly property string scriptPath: {
+    var url = String(Qt.resolvedUrl("collect.py"))
+    return url.indexOf("file://") === 0 ? decodeURIComponent(url.slice(7)) : url
+  }
+
+  function refresh() {
+    if (!collector.running) collector.running = true
+  }
+
+  function count(value, cap) {
+    var n = Number(value)
+    if (!isFinite(n) || n < 0) return 0
+    return Math.min(Math.floor(n), cap || 100000000)
+  }
+
+  function text(value, max) {
+    return String(value === undefined || value === null ? "" : value).slice(0, max)
+  }
+
+  // agent-guard's log: paths and tool names come from the agents' calls.
+  function sanitizeGuard(g) {
+    var empty = { block: 0, ask: 0, flag: 0, recent: [] }
+    if (!g || typeof g !== "object") return empty
+    var recent = []
+    var src = Array.isArray(g.recent) ? g.recent : []
+    for (var i = 0; i < Math.min(src.length, 20); i++) {
+      var e = src[i] || {}
+      if (["block", "ask", "flag"].indexOf(e.outcome) === -1) continue
+      recent.push({ ts: count(e.ts, 1e15), tool: text(e.tool, 80), outcome: e.outcome, target: text(e.target, 200), rule: text(e.rule, 200) })
+    }
+    return { block: count(g.block), ask: count(g.ask), flag: count(g.flag), recent: recent }
+  }
+
+  // Settings and rules come from config files, some written by other people
+  // (a repo's .claude/settings.json): only known keys and bounded strings pass.
+  function sanitizePermissions(p) {
+    if (!p || typeof p !== "object") return null
+    var settingKeys = ["mode", "sandbox", "approval", "network", "profile", "bypassDisabled"]
+    var decisions = ["allow", "ask", "deny"]
+    var settings = [], rules = [], projects = []
+    var src = Array.isArray(p.settings) ? p.settings : []
+    for (var i = 0; i < Math.min(src.length, 10); i++) {
+      var s = src[i] || {}
+      if (settingKeys.indexOf(s.key) === -1) continue
+      settings.push({ key: s.key, value: s.value === null || s.value === undefined ? "" : text(s.value, 80) })
+    }
+    src = Array.isArray(p.rules) ? p.rules : []
+    for (i = 0; i < Math.min(src.length, 300); i++) {
+      var r = src[i] || {}
+      if (decisions.indexOf(r.decision) === -1) continue
+      rules.push({ decision: r.decision, rule: text(r.rule, 200), scope: text(r.scope, 200) })
+    }
+    src = Array.isArray(p.projects) ? p.projects : []
+    for (i = 0; i < Math.min(src.length, 100); i++) {
+      var pr = src[i] || {}
+      projects.push({ path: text(pr.path, 200), value: text(pr.value, 40) })
+    }
+    return {
+      settings: settings,
+      rules: rules,
+      projects: projects,
+      projectKey: p.projectKey === "trust" ? "trust" : "mode",
+      hooks: count(p.hooks, 1000)
+    }
+  }
+
+  // The script is ours, but its output carries tool names from agent logs:
+  // keep shapes and sizes bounded before anything binds to them.
+  function sanitize(raw) {
+    var parsed = JSON.parse(raw)
+    if (!parsed || !Array.isArray(parsed.agents)) throw new Error("bad shape")
+    var agents = []
+    var total = 0
+    for (var i = 0; i < Math.min(parsed.agents.length, 16); i++) {
+      var a = parsed.agents[i] || {}
+      var tools = []
+      var src = Array.isArray(a.tools) ? a.tools : []
+      for (var j = 0; j < Math.min(src.length, 40); j++)
+        tools.push({ name: text(src[j] && src[j].name, 80), count: count(src[j] && src[j].count) })
+      var hourly = []
+      for (var h = 0; h < 24; h++)
+        hourly.push(Array.isArray(a.hourly) ? count(a.hourly[h]) : 0)
+      var agent = {
+        guard: sanitizeGuard(a.guard),
+        permissions: sanitizePermissions(a.permissions),
+        id: text(a.id, 32),
+        name: text(a.name, 40),
+        total: count(a.total),
+        sessions: count(a.sessions, 100000),
+        tools: tools,
+        otherTools: count(a.otherTools),
+        hourly: hourly
+      }
+      total += agent.total
+      agents.push(agent)
+    }
+    return { generatedAt: count(parsed.generatedAt, 1e15), hours: 24, total: total, agents: agents }
+  }
+
+  Process {
+    id: collector
+    running: false
+    command: ["python3", "-I", root.scriptPath]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try {
+          root.result = root.sanitize(text)
+          root.failed = false
+        } catch (e) {
+          console.warn("thomas.tool-calls: could not read collector output:", e)
+          root.failed = true
+        }
+      }
+    }
+    stderr: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: if (text.length > 0) console.warn("thomas.tool-calls:", text.slice(0, 500))
+    }
+  }
+}

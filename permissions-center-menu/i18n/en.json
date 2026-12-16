@@ -1,0 +1,103 @@
+{
+  "title": "Agent tool calls · last 24 h",
+  "tooltip": {
+    "one": "%1 tool call in the last 24 hours",
+    "other": "%1 tool calls in the last 24 hours"
+  },
+  "updated": "Updated %1",
+  "error": "Couldn't read the agent logs",
+  "openWindow": "Open window",
+  "refresh": "Refresh",
+  "sessions": {
+    "one": "%1 session",
+    "other": "%1 sessions"
+  },
+  "none": "No tool calls in the last 24 hours",
+  "otherTools": {
+    "one": "and %1 call to other tools",
+    "other": "and %1 calls to other tools"
+  },
+  "hoursAgo": "24 h ago",
+  "now": "now",
+  "perm.title": "Permissions",
+  "perm.notSet": "not set (agent default)",
+  "perm.value.on": "on",
+  "perm.value.off": "off",
+  "perm.value.yes": "yes",
+  "perm.setting.mode": "Mode",
+  "perm.setting.sandbox": "Sandbox",
+  "perm.setting.approval": "Approval",
+  "perm.setting.network": "Network",
+  "perm.setting.profile": "Profile",
+  "perm.setting.bypassDisabled": "Bypass mode off",
+  "perm.rules": {
+    "one": "%1 rule",
+    "other": "%1 rules"
+  },
+  "perm.noRules": "No allow, ask or deny rules",
+  "perm.decision.allow": "Allow",
+  "perm.decision.ask": "Ask",
+  "perm.decision.deny": "Deny",
+  "perm.scope.user": "user settings",
+  "perm.scope.managed": "managed policy",
+  "perm.projects.trust": {
+    "one": "%1 trusted project",
+    "other": "%1 trusted projects"
+  },
+  "perm.projects.mode": {
+    "one": "%1 project with its own mode",
+    "other": "%1 projects with their own mode"
+  },
+  "perm.hooks": {
+    "one": "%1 hook runs before tool calls and can approve or block them",
+    "other": "%1 hooks run before tool calls and can approve or block them"
+  },
+  "guard.title": "Protected files",
+  "guard.state.none": "Off · describe what agents should stay away from",
+  "guard.state.on": {
+    "one": "On · %1 rule · hooked into %2",
+    "other": "On · %1 rules · hooked into %2"
+  },
+  "guard.state.off": "Off · rules kept, nothing enforced",
+  "guard.turnOn": "Turn on",
+  "guard.turnOff": "Turn off",
+  "guard.removeRule": "Remove this rule",
+  "guard.action.block": "Block",
+  "guard.action.ask": "Ask",
+  "guard.action.flag": "Flag",
+  "guard.access.any": "reading and changes",
+  "guard.access.write": "changes only",
+  "guard.proposal.title": "Proposed rules",
+  "guard.proposal.replaces": "Applying replaces the current rules.",
+  "guard.discard": "Discard",
+  "guard.apply": "Apply",
+  "guard.describe.first": "Describe what to protect",
+  "guard.describe.again": "Describe new rules",
+  "guard.describe.placeholder": "e.g. keep agents out of my SSH keys, .env files, and ~/Documents/Taxes",
+  "guard.describe.hint": "Claude turns this into rules you can review before anything is enforced. Ctrl+Enter to send.",
+  "guard.translating": "Asking Claude for rules…",
+  "guard.translate": "Write rules",
+  "guard.key.title": "Anthropic API",
+  "guard.key.saved": "API key saved",
+  "guard.key.change": "Change",
+  "guard.key.remove": "Remove",
+  "guard.key.save": "Save",
+  "guard.key.placeholder": "Anthropic API key",
+  "guard.key.hint": "Only used to write rules from your description, never during tool calls. Without a key, a sign-in from ant auth login is used if there is one.",
+  "guard.setup.text": "Writing rules needs Anthropic's Python SDK, installed privately for this plugin.",
+  "guard.setup.button": "Set up",
+  "guard.error.output": "Something went wrong reading the guard's answer",
+  "guard.activity.title": "Protected-file attempts · last 24 h",
+  "guard.activity.blocked": {
+    "one": "%1 blocked",
+    "other": "%1 blocked"
+  },
+  "guard.activity.asked": {
+    "one": "%1 asked",
+    "other": "%1 asked"
+  },
+  "guard.activity.flagged": {
+    "one": "%1 flagged",
+    "other": "%1 flagged"
+  }
+}

@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Translate a plain-language description of what agents must stay away from
+into an agent-guard policy proposal, with one Claude API call.
+
+Reads one JSON line on stdin: {"description": "..."}.
+Writes ~/.config/agent-guard/proposed.json and prints it; on failure prints
+{"error": "..."} and exits 1. Nothing is enforced until apply.py runs.
+
+Credentials: ~/.config/agent-guard/api-key when it exists, otherwise the SDK's
+own lookup (ANTHROPIC_API_KEY, or a profile from `ant auth login`).
+
+Runs under the private venv at ~/.local/share/agent-guard/venv.
+"""
+
+import json
+import os
+import re
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import anthropic
+
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "agent-guard"
+PROPOSED = CONFIG / "proposed.json"
+KEY_FILE = CONFIG / "api-key"
+MODEL = "claude-opus-5-5"
+MAX_DESCRIPTION = 4000
+MAX_RULES = 100
+
+SYSTEM = """You turn a person's plain-language description of files and folders that AI coding agents (Claude Code, Codex) must not touch into a precise policy of path patterns.
+
+Pattern syntax (gitignore-style globs):
+- "~/" is the person's home folder. Use it for anything under home; never guess the home folder's absolute path.
+- Absolute paths start with "/".
+- "**/" at the start matches in any folder, anywhere on disk: "**/.env" is every file named .env.
+- "*" matches within one path segment, "?" one character, "**" any number of folders.
+- A path with no wildcard covers that file or folder and everything inside it. "dir/**" does the same.
+Every pattern must start with "~/", "/" or "**/".
+
+For each rule choose:
+- access: "any" blocks reading and writing; "write" only blocks changes (the agent may still read). Use "write" only when the person says reading is fine.
+- action: "block" stops the tool call. Use "ask" only if the person wants to be asked first, and "flag" only if they want to be told without stopping anything. Default to "block".
+- reason: a few words saying what the rule protects, in the person's language.
+
+Be specific but complete: cover common variants the person clearly means (for "SSH keys", the whole ~/.ssh folder; for ".env files", also .env.local and the like with "**/.env*"). Do not invent folders the person did not describe, and do not add rules that would block ordinary project work (source code, build output) unless asked.
+
+When something is ambiguous (a folder whose location you can't know, a name that could match too much), still write your best rule and say what to check in notes. Put a one-sentence plain summary of the whole policy in summary."""
+
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "summary": {"type": "string"},
+        "rules": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "pattern": {"type": "string"},
+                    "access": {"type": "string", "enum": ["any", "write"]},
+                    "action": {"type": "string", "enum": ["block", "ask", "flag"]},
+                    "reason": {"type": "string"},
+                },
+                "required": ["pattern", "access", "action", "reason"],
+                "additionalProperties": False,
+            },
+        },
+        "notes": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["summary", "rules", "notes"],
+    "additionalProperties": False,
+}
+
+PATTERN_OK = re.compile(r"^(~/|/|\*\*/)[^\x00-\x1f]*$")
+
+
+def fail(message):
+    print(json.dumps({"error": message}))
+    sys.exit(1)
+
+
+def clean(text, limit):
+    return "".join(ch for ch in str(text) if ch.isprintable())[:limit]
+
+
+def validate(data):
+    """Keep only well-formed rules; the model's output is still checked here."""
+    rules, rejected = [], []
+    for raw in data.get("rules", [])[:MAX_RULES]:
+        pattern = clean(raw.get("pattern", ""), 300).strip()
+        if not PATTERN_OK.match(pattern) or "/../" in pattern + "/" or pattern in ("/", "/**", "~/", "~/**", "**/*", "**"):
+            rejected.append(pattern)
+            continue
+        rules.append({
+            "id": f"r{len(rules) + 1}",
+            "pattern": pattern,
+            "access": raw.get("access") if raw.get("access") in ("any", "write") else "any",
+            "action": raw.get("action") if raw.get("action") in ("block", "ask", "flag") else "block",
+            "reason": clean(raw.get("reason", ""), 160),
+        })
+    notes = [clean(n, 400) for n in data.get("notes", [])[:20]]
+    if rejected:
+        notes.append("Left out patterns that were too broad or malformed: " + ", ".join(p or "(empty)" for p in rejected[:10]))
+    return rules, notes
+
+
+def write_private(path, payload):
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".")
+    with os.fdopen(fd, "w") as handle:
+        json.dump(payload, handle, indent=2)
+        handle.write("\n")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+
+
+def main():
+    try:
+        request = json.loads(sys.stdin.readline() or "{}")
+    except ValueError:
+        fail("Couldn't read the description.")
+    description = clean(request.get("description", ""), MAX_DESCRIPTION).strip()
+    if not description:
+        fail("Describe what agents should stay away from first.")
+
+    key = KEY_FILE.read_text().strip() if KEY_FILE.exists() else None
+    try:
+        client = anthropic.Anthropic(api_key=key, timeout=120) if key else anthropic.Anthropic(timeout=120)
+    except anthropic.AnthropicError:
+        fail("No API key. Add one under API key, or sign in with 'ant auth login'.")
+
+    try:
+        response = client.beta.messages.create(
+            model=MODEL,
+            max_tokens=16000,
+            system=SYSTEM,
+            messages=[{"role": "user", "content": description}],
+            output_config={
+                "effort": "high",
+                "format": {"type": "json_schema", "schema": SCHEMA},
+            },
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+        )
+    except anthropic.AuthenticationError:
+        fail("The API key was rejected. Check it under API key.")
+    except anthropic.PermissionDeniedError:
+        fail("This API key can't use the model.")
+    except anthropic.RateLimitError:
+        fail("Rate limited by the API. Try again in a minute.")
+    except anthropic.BadRequestError as error:
+        fail(f"The API refused the request: {clean(error.message, 300)}")
+    except anthropic.APIStatusError as error:
+        fail(f"API error {error.status_code}. Try again later.")
+    except anthropic.APIConnectionError:
+        fail("Couldn't reach the API. Check the network connection.")
+    except TypeError as error:
+        # The SDK raises this when it finds no credentials at all.
+        if "authentication" not in str(error):
+            raise
+        fail("No API key. Add one under API key, or sign in with 'ant auth login'.")
+    except anthropic.AnthropicError as error:
+        # Raised before any request when no credentials can be found.
+        fail("No API key. Add one under API key, or sign in with 'ant auth login'."
+             if "key" in str(error).lower() or "credential" in str(error).lower() or "auth" in str(error).lower()
+             else f"Couldn't call the API: {clean(error, 300)}")
+
+    if response.stop_reason == "refusal":
+        fail("The model declined this description. Try rephrasing it.")
+    if response.stop_reason == "max_tokens":
+        fail("The description produced too many rules. Try splitting it up.")
+    text = next((b.text for b in response.content if b.type == "text"), "")
+    try:
+        data = json.loads(text)
+    except ValueError:
+        fail("The model's answer wasn't valid JSON. Try again.")
+
+    rules, notes = validate(data)
+    if not rules:
+        fail("No usable rules came out of that description. Try naming the files or folders more directly.")
+    proposal = {
+        "version": 1,
+        "description": description,
+        "summary": clean(data.get("summary", ""), 400),
+        "rules": rules,
+        "notes": notes,
+        "model": clean(getattr(response, "model", MODEL), 60),
+        "createdAt": int(time.time() * 1000),
+    }
+    write_private(PROPOSED, proposal)
+    print(json.dumps(proposal))
+
+
+if __name__ == "__main__":
+    main()
