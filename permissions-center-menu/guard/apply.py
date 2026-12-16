@@ -36,6 +36,8 @@ KEY_FILE = CONFIG / "api-key"
 VENV = SHARE / "venv"
 HOOK_SRC = Path(__file__).resolve().parent / "hook.py"
 HOOK_DST = SHARE / "hook.py"
+ICON_SRC = HOOK_SRC.parent.parent / "owl.svg"
+ICON_DST = SHARE.parent / "icons/hicolor/scalable/apps/agent-guard-symbolic.svg"
 CLAUDE_SETTINGS = Path(os.environ.get("CLAUDE_CONFIG_DIR") or HOME / ".claude") / "settings.json"
 CODEX_HOOKS = Path(os.environ.get("CODEX_HOME") or HOME / ".codex") / "hooks.json"
 MARK = "agent-guard/hook.py"
@@ -200,6 +202,17 @@ def hook_registered(path):
     return False
 
 
+def install_icon():
+    """The owl as a symbolic theme icon, named in the hook's notifications. The
+    Omarchy shell tints -symbolic icons with the theme's text colour. Linux
+    only: macOS notifications sent with osascript can't carry an icon."""
+    if sys.platform == "darwin" or not ICON_SRC.exists():
+        return
+    ICON_DST.parent.mkdir(parents=True, exist_ok=True)
+    if not ICON_DST.exists() or ICON_DST.read_bytes() != ICON_SRC.read_bytes():
+        shutil.copyfile(ICON_SRC, ICON_DST)
+
+
 def sync(enabled):
     policy = read_json(POLICY, None)
     rules = policy.get("rules", []) if isinstance(policy, dict) else []
@@ -210,6 +223,7 @@ def sync(enabled):
         os.chmod(HOOK_DST, 0o700)
         # The hook protects its own source from agents: tell it where that is.
         (SHARE / "source").write_text(str(HOOK_SRC.parent) + "\n")
+        install_icon()
     sync_claude(rules, enabled, applied)
     sync_codex(enabled)
     write_json(APPLIED, applied)

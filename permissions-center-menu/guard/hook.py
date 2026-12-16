@@ -99,6 +99,11 @@ REDIRECT = re.compile(r"(?:^|[^<>&\d-])\d*(?:&>|>>?|>\|)\s*([^\s&;|<>][^\s;|<>]*
 DEV_STREAMS = {"/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty"}
 RECURSIVE_VERBS = {"find", "rg", "fd", "tar", "zip", "rsync", "du", "tree", "ag", "ack"}
 SHELL_SPLIT = re.compile(r"[;&|()<>=,:\s`]+")
+# "<<EOF", "<<-'EOF'", '<< "END"'; not the "<<<" here-string.
+HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
+INTERPRETERS = re.compile(r"^(?:python[0-9.]*|bash|sh|zsh|dash|ksh|fish|node|deno|bun|perl|ruby|php|lua|osascript|tclsh)$")
+# Path-like tokens in a heredoc body: split on quotes, brackets, spaces, commas...
+BODY_SPLIT = re.compile(r"[\s'\"`()\[\]{},;=<>|&]+")
 
 
 # ------------------------------------------------------------------ patterns
@@ -248,11 +253,60 @@ def git_writes(words):
     return False
 
 
+def split_heredocs(command):
+    """The command line without its heredoc bodies, and each body with whether
+    an interpreter (python, bash, node...) on its line runs it as code."""
+    lines, bodies = [], []
+    pending = []                       # (delimiter, strip_tabs, runs_code) still to read
+    body, current = [], None
+    for line in command.split("\n"):
+        if current is not None:
+            delimiter, strip_tabs, runs = current
+            if (line.lstrip("\t") if strip_tabs else line) == delimiter:
+                bodies.append(("\n".join(body), runs))
+                body, current = [], (pending.pop(0) if pending else None)
+            else:
+                body.append(line)
+            continue
+        lines.append(line)
+        found = list(HEREDOC.finditer(line))
+        if found:
+            try:
+                words = shlex.split(line[:found[0].start()], comments=False, posix=True)
+            except ValueError:
+                words = line[:found[0].start()].split()
+            runs = any(INTERPRETERS.match(os.path.basename(w)) for w in words)
+            pending = [(m.group(3), m.group(1) == "-", runs) for m in found]
+            current = pending.pop(0)
+    if current is not None:            # unterminated: still a body
+        bodies.append(("\n".join(body), current[2]))
+    return "\n".join(lines), bodies
+
+
+def body_targets(body, runs_code, write, bases):
+    """Paths a heredoc body names. Each is checked as an exact path, never as a
+    folder to search through, so code and prose ("//" comments, regexes, "/")
+    can't look like a scan of the disk. A body run as code may write anywhere
+    it names; one fed to a plain command (cat > file) writes only as the
+    command line does."""
+    targets = []
+    for token in set(BODY_SPLIT.split(body)):
+        if not token.strip("/.") or len(token) > 1000:
+            continue
+        if not (token.startswith(("/", "~", "$HOME", "${HOME}")) or (runs_code and ("/" in token or "." in token))):
+            continue
+        for path in absolutize(token, bases):
+            targets.append(Target(path, write or runs_code, False))
+    return targets
+
+
 def shell_targets(command, cwd):
     """Paths a shell command line refers to, with whether it may write."""
     if isinstance(command, list):
         command = " ".join(str(c) for c in command)
-    command = str(command)
+    full = str(command)
+    # Heredoc bodies are text or code, not arguments: they're checked apart below.
+    command, bodies = split_heredocs(full)
     try:
         words = shlex.split(command, comments=False, posix=True)
     except ValueError:
@@ -289,7 +343,9 @@ def shell_targets(command, cwd):
         for path in absolutize(name, bases):
             for found in expand_globs(path):
                 targets.append(Target(found, True, False))
-    return targets, command
+    for body, runs_code in bodies:
+        targets += body_targets(body, runs_code, write, bases)
+    return targets, full
 
 
 def patch_targets(text, cwd):
@@ -424,7 +480,8 @@ def notify(agent, tool, hits, outcome):
     else:
         body = body.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         command = ["omarchy-notification-send", "-u", "normal" if outcome != "block" else "critical",
-                   "-g", "󰒃", "--app-name", "agent-guard", title, body]
+                   # The owl icon apply.py installs; the glyph shows if it's missing.
+                   "-i", "agent-guard-symbolic", "-g", "󰒃", "--app-name", "agent-guard", title, body]
     try:
         subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, start_new_session=True)

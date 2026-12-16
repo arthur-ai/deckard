@@ -14,7 +14,7 @@ struct ToolCallsApp: App {
             PopupView()
                 .environmentObject(stats)
         } label: {
-            Text("\(Image(systemName: "wrench.and.screwdriver")) \(stats.stats == nil ? "–" : Fmt.number(stats.total))")
+            Text("\(Image(nsImage: Owl.image())) \(stats.stats == nil ? "–" : Fmt.number(stats.total))")
         }
         .menuBarExtraStyle(.window)
     }

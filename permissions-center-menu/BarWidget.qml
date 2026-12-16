@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import qs.Commons
 import qs.Commons as Commons
@@ -45,13 +46,38 @@ BarWidget {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: "󱌣 " + (stats.result ? Commons.I18n.formatNumber(stats.total) : "–")
+    // An em space holds the owl's place in the label; the owl is drawn over it.
+    text: "\u2003 " + (stats.result ? Commons.I18n.formatNumber(stats.total) : "–")
     dimmed: stats.result !== null && stats.total === 0
     tooltipText: root.popupOpen ? "" : strings.tn("tooltip", stats.total).arg(Commons.I18n.formatNumber(stats.total))
     onPressed: function(mouseButton) {
       if (mouseButton === Qt.MiddleButton) root.openWindow()
       else root.popupOpen = !root.popupOpen
     }
+
+    // The owl, in the bar's foreground colour: a black outline brightened to
+    // white and tinted, the way the notification toasts tint one-colour icons.
+    Image {
+      id: owl
+      readonly property real size: Style.bar.iconCanvas
+      width: size * 91 / 96
+      height: size
+      x: (button.width - button.labelWidth) / 2 + (owlSlot.advanceWidth - width) / 2
+      anchors.verticalCenter: parent.verticalCenter
+      source: Qt.resolvedUrl("owl.svg")
+      sourceSize.width: width * 2
+      sourceSize.height: height * 2
+      fillMode: Image.PreserveAspectFit
+      smooth: true
+      scale: button.pressScale
+      layer.enabled: true
+      layer.effect: MultiEffect {
+        brightness: 1.0
+        colorization: 1.0
+        colorizationColor: button.foreground
+      }
+    }
+    TextMetrics { id: owlSlot; text: "\u2003"; font.family: button.fontFamily; font.pixelSize: button.fontSize }
   }
 
   PopupCard {

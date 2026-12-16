@@ -41,7 +41,7 @@ from another folder.
 | `R` refreshes, `Esc` or `Q` closes the window | `⌘R` refreshes, `Esc` or `⌘W` closes the window, `⌘Q` quits |
 | `Ctrl+Enter` sends a description to Claude | `⌘↩` |
 | Follows the Omarchy language (English only shipped) | English |
-| Guard notifications through `omarchy-notification-send` | macOS notifications through `osascript` |
+| Guard notifications through `omarchy-notification-send` | macOS notifications through `osascript`, which show Script Editor's icon rather than the owl |
 
 The guard also keeps working without the app open: its hook runs from
 `~/.local/share/agent-guard/hook.py`, and its config, log and API key stay in
@@ -55,7 +55,7 @@ again (turn the guard off and on).
 Written while the app had only been built on Linux, where the Swift couldn't be compiled. Check:
 
 1. `./build.sh` builds, and `swift test` passes.
-2. The app shows a menu-bar item (wrench and screwdriver, then a count) and no Dock icon.
+2. The app shows a menu-bar item (an owl, then a count) and no Dock icon.
 3. Clicking it opens the popup, with a bar per agent and an **Updated** time that moves forward
    each time you open it.
 4. **Open window** opens the window in front. `⌘R` refreshes it, `Esc` and `⌘W` close it.
