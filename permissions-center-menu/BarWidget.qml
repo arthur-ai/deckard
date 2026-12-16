@@ -46,8 +46,11 @@ BarWidget {
     id: button
     anchors.fill: parent
     bar: root.bar
-    // An em space holds the owl's place in the label; the owl is drawn over it.
-    text: "\u2003 " + (stats.result ? Commons.I18n.formatNumber(stats.total) : "–")
+    // Just the owl, in an icon-sized slot; the count is in the tooltip. The
+    // label is a space that keeps the button visible and is never seen.
+    text: "\u2003"
+    labelVisible: false
+    fixedWidth: root.bar && root.bar.vertical ? -1 : Style.bar.iconSlot
     dimmed: stats.result !== null && stats.total === 0
     tooltipText: root.popupOpen ? "" : strings.tn("tooltip", stats.total).arg(Commons.I18n.formatNumber(stats.total))
     onPressed: function(mouseButton) {
@@ -62,8 +65,7 @@ BarWidget {
       readonly property real size: Style.bar.iconCanvas
       width: size * 91 / 96
       height: size
-      x: (button.width - button.labelWidth) / 2 + (owlSlot.advanceWidth - width) / 2
-      anchors.verticalCenter: parent.verticalCenter
+      anchors.centerIn: parent
       source: Qt.resolvedUrl("owl.svg")
       sourceSize.width: width * 2
       sourceSize.height: height * 2
@@ -77,7 +79,6 @@ BarWidget {
         colorizationColor: button.foreground
       }
     }
-    TextMetrics { id: owlSlot; text: "\u2003"; font.family: button.fontFamily; font.pixelSize: button.fontSize }
   }
 
   PopupCard {

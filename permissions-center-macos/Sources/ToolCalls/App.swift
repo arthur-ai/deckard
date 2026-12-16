@@ -14,7 +14,8 @@ struct ToolCallsApp: App {
             PopupView()
                 .environmentObject(stats)
         } label: {
-            Text("\(Image(nsImage: Owl.image())) \(stats.stats == nil ? "–" : Fmt.number(stats.total))")
+            Image(nsImage: Owl.image())
+                .help("\(stats.stats == nil ? "–" : Fmt.number(stats.total)) tool calls in the last 24 hours")
         }
         .menuBarExtraStyle(.window)
     }

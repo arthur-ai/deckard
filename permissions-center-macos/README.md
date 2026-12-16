@@ -55,7 +55,7 @@ again (turn the guard off and on).
 Written while the app had only been built on Linux, where the Swift couldn't be compiled. Check:
 
 1. `./build.sh` builds, and `swift test` passes.
-2. The app shows a menu-bar item (an owl, then a count) and no Dock icon.
+2. The app shows a menu-bar item (an owl, with the count in its tooltip) and no Dock icon.
 3. Clicking it opens the popup, with a bar per agent and an **Updated** time that moves forward
    each time you open it.
 4. **Open window** opens the window in front. `⌘R` refreshes it, `Esc` and `⌘W` close it.
