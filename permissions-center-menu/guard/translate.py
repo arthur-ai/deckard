@@ -24,6 +24,7 @@ import anthropic
 
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "agent-guard"
 PROPOSED = CONFIG / "proposed.json"
+POLICY = CONFIG / "policy.json"
 KEY_FILE = CONFIG / "api-key"
 MODEL = "claude-opus-5-5"
 MAX_DESCRIPTION = 4000
@@ -105,6 +106,22 @@ def validate(data):
     return rules, notes
 
 
+def with_existing(description):
+    """The description, plus the rules already in force. New rules are added to
+    those, and a rule for a pattern that already has one replaces it."""
+    try:
+        rules = json.loads(POLICY.read_text()).get("rules", [])
+    except (OSError, ValueError, AttributeError):
+        rules = []
+    lines = [f"- {clean(r.get('pattern'), 300)} (access {clean(r.get('access'), 10)}, {clean(r.get('action'), 10)})"
+             for r in rules[:MAX_RULES] if isinstance(r, dict) and r.get("pattern")]
+    if not lines:
+        return description
+    return (description + "\n\n---\nRules already in force, kept as they are:\n" + "\n".join(lines) +
+            "\nReturn only rules that are new or that change one of these. To change one, return a rule "
+            "with exactly the same pattern; it replaces the old one. Don't repeat rules that stay the same.")
+
+
 def write_private(path, payload):
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".")
@@ -135,7 +152,7 @@ def main():
             model=MODEL,
             max_tokens=16000,
             system=SYSTEM,
-            messages=[{"role": "user", "content": description}],
+            messages=[{"role": "user", "content": with_existing(description)}],
             output_config={
                 "effort": "high",
                 "format": {"type": "json_schema", "schema": SCHEMA},

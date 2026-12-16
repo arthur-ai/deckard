@@ -204,7 +204,7 @@ struct ProposalBox: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if replaces {
-                Text(verbatim: "Applying replaces the current rules.")
+                Text(verbatim: "Applying adds these to your current rules. A rule for a path that already has one replaces it.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

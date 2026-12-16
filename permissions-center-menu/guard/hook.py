@@ -90,7 +90,13 @@ NON_FILE_TOOLS = {"WebFetch", "WebSearch", "TodoWrite", "Task", "Agent", "Skill"
 PATH_KEYS = ("file_path", "notebook_path", "path", "filePath", "file", "directory", "dir", "target")
 SHELL_KEYS = ("command", "cmd")
 WRITE_VERBS = {"rm", "rmdir", "mv", "cp", "tee", "truncate", "chmod", "chown", "ln", "dd", "install",
-               "rsync", "shred", "unlink", "touch", "mkdir", "patch", "git"}
+               "rsync", "shred", "unlink", "touch", "mkdir", "patch"}
+# git commands that change files in the work tree (status, log, diff, grep only read).
+GIT_WRITES = {"rm", "mv", "checkout", "switch", "restore", "reset", "clean", "apply", "am", "stash",
+              "merge", "rebase", "pull", "cherry-pick", "revert", "clone", "init", "worktree", "submodule"}
+# A redirection to a real file: "> out", ">> log", "&> all". Not "2>/dev/null" or ">&2".
+REDIRECT = re.compile(r"(?:^|[^<>&\d-])\d*(?:&>|>>?|>\|)\s*([^\s&;|<>][^\s;|<>]*)")
+DEV_STREAMS = {"/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty"}
 RECURSIVE_VERBS = {"find", "rg", "fd", "tar", "zip", "rsync", "du", "tree", "ag", "ack"}
 SHELL_SPLIT = re.compile(r"[;&|()<>=,:\s`]+")
 
@@ -228,6 +234,20 @@ class Target:
         self.path, self.write, self.recursive, self.fuzzy = path, write, recursive, fuzzy
 
 
+def git_writes(words):
+    """True if a git command in the line changes files: its subcommand is the
+    first word after "git" that isn't an option (or the value of -C / -c)."""
+    for i, word in enumerate(words):
+        if os.path.basename(word) != "git":
+            continue
+        j = i + 1
+        while j < len(words) and words[j].startswith("-"):
+            j += 2 if words[j] in ("-C", "-c", "--git-dir", "--work-tree") else 1
+        if j < len(words) and words[j] in GIT_WRITES:
+            return True
+    return False
+
+
 def shell_targets(command, cwd):
     """Paths a shell command line refers to, with whether it may write."""
     if isinstance(command, list):
@@ -240,9 +260,13 @@ def shell_targets(command, cwd):
     pieces = []
     for word in words:
         pieces.append(word)
-        pieces += [p for p in SHELL_SPLIT.split(word) if p and p != word]
+        # Pieces cut out of a longer word ("s/a/b/", "x=/") that are only
+        # slashes and dots aren't paths; "/" counts only as a word of its own.
+        pieces += [p for p in SHELL_SPLIT.split(word) if p and p != word and p.strip("/.")]
     verbs = {os.path.basename(w) for w in words}
-    write = bool(verbs & WRITE_VERBS) or ">" in command or "sed -i" in command or "perl -i" in command
+    write = bool(verbs & WRITE_VERBS) or git_writes(words) or "sed -i" in command or "perl -i" in command
+    # A redirect writes only its own target: "grep -r x ~/src > out" reads ~/src.
+    redirected = [t for t in (m.group(1).strip("'\"") for m in REDIRECT.finditer(command)) if t not in DEV_STREAMS]
     recursive = bool(verbs & RECURSIVE_VERBS) or bool(re.search(r"\s-[a-zA-Z]*[rR]", command))
 
     bases = [cwd]
@@ -261,6 +285,10 @@ def shell_targets(command, cwd):
         for path in absolutize(piece, bases):
             for found in expand_globs(path):
                 targets.append(Target(found, write, recursive))
+    for name in redirected:
+        for path in absolutize(name, bases):
+            for found in expand_globs(path):
+                targets.append(Target(found, True, False))
     return targets, command
 
 

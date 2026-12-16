@@ -231,13 +231,31 @@ def status():
     })
 
 
+def merge(policy, proposed):
+    """Add the proposal's rules to the live policy. A proposed rule for a
+    pattern that already has one replaces it, so a description can also
+    change an existing rule ("let agents read ~/Downloads")."""
+    old = [r for r in (policy or {}).get("rules", []) if isinstance(r, dict) and r.get("pattern")]
+    new = [r for r in proposed.get("rules", []) if isinstance(r, dict) and r.get("pattern")]
+    patterns = {r["pattern"] for r in new}
+    rules = [dict(r) for r in old if r["pattern"] not in patterns] + [dict(r) for r in new]
+    for i, rule in enumerate(rules, 1):
+        rule["id"] = f"r{i}"
+    descriptions = [d for d in ((policy or {}).get("descriptions") or
+                                [(policy or {}).get("description")]) if d] + [proposed.get("description") or ""]
+    merged = dict(proposed, rules=rules, descriptions=[d for d in descriptions if d][-50:])
+    merged.pop("description", None)
+    merged["enabled"] = True
+    merged["appliedAt"] = int(time.time() * 1000)
+    return merged
+
+
 def apply():
     proposed = read_json(PROPOSED, None)
     if not isinstance(proposed, dict) or not proposed.get("rules"):
         fail("There's no proposal to apply.")
-    proposed["enabled"] = True
-    proposed["appliedAt"] = int(time.time() * 1000)
-    write_json(POLICY, proposed)
+    policy = read_json(POLICY, None)
+    write_json(POLICY, merge(policy if isinstance(policy, dict) else None, proposed))
     PROPOSED.unlink(missing_ok=True)
     sync(True)
     out({"ok": True})
