@@ -13,7 +13,7 @@ writes, installs and enforces the guard's rules. `build.sh` copies them into the
 
 You need macOS 13 or later, Xcode or Apple's command-line tools (`xcode-select --install`), and
 a `python3` of 3.9 or newer. Apple's command-line tools include one, and so does Homebrew. For
-the guard's "Write rules" button you also need [uv](https://docs.astral.sh/uv/), to install
+the guard's "Draft rule changes" button you also need [uv](https://docs.astral.sh/uv/), to install
 Anthropic's Python SDK into the guard's private environment.
 
 ```bash
@@ -33,15 +33,18 @@ from another folder.
 
 | Omarchy plugin | macOS app |
 | --- | --- |
-| Bar widget with the 24-hour count | Menu-bar item with the count |
-| Popup card: a bar per agent, red at the end for calls the guard caught | Same, in the menu-bar item's popup; it also has a Quit button |
-| Middle-click the widget to open the window | Use **Open window** in the popup |
-| Window: guard panel, then per agent the hourly columns (red at the top for caught calls), tool bars (red at the end), guard activity and permissions | Same |
+| Bar widget: the owl | Menu-bar item: the owl, with the 24-hour count in its tooltip |
+| Popup card: the day's total per agent, a bar of its reads, runs, edits and other calls, the three newest guarded actions, and **Open activity window** / **Protected files** | Same, in the menu-bar item's popup; it also has a Quit button. Clicking a guarded action opens it in the window |
+| Middle-click the widget to open the window | Use **Open activity window** in the popup |
+| Window sidebar: **Protected files** and **Activity**, and the guard's status | Same |
+| Activity: per-agent and guarded totals, actions per hour (stacked per agent, guarded calls red at the top), each agent's most used tools (red at the end for caught calls), the guarded actions, and each agent's permission settings, for the last 24 hours or 7 days | Same; **Show all rules and projects** reveals every rule and project setting |
+| Guarded action detail: what happened, the matched rule, the session, the tool call's input and the calls around it, and **Open session log** | Same; the log opens in the app macOS has for `.jsonl` files |
+| Protected files: describe a change, review the drafted ADD / CHANGE / REMOVE rows (change a row's action, keep a rule it would remove), apply or discard; the active rules with their hits in the last 24 hours; the Anthropic API key | Same |
 | Refresh every 5 minutes, on opening the popup, and every minute while the window is open | Same |
 | `R` refreshes, `Esc` or `Q` closes the window | `⌘R` refreshes, `Esc` or `⌘W` closes the window, `⌘Q` quits |
 | `Ctrl+Enter` sends a description to Claude | `⌘↩` |
 | Follows the Omarchy language (English only shipped) | English |
-| Guard notifications through `omarchy-notification-send` | macOS notifications through `osascript`, which show Script Editor's icon rather than the owl |
+| Guard notifications through `omarchy-notification-send`; clicking one opens that action in the window | macOS notifications through `osascript`, which show Script Editor's icon rather than the owl and can't open the window when clicked |
 
 The guard also keeps working without the app open: its hook runs from
 `~/.local/share/agent-guard/hook.py`, and its config, log and API key stay in
@@ -56,20 +59,32 @@ Written while the app had only been built on Linux, where the Swift couldn't be 
 
 1. `./build.sh` builds, and `swift test` passes.
 2. The app shows a menu-bar item (an owl, with the count in its tooltip) and no Dock icon.
-3. Clicking it opens the popup, with a bar per agent and an **Updated** time that moves forward
-   each time you open it.
-4. **Open window** opens the window in front. `⌘R` refreshes it, `Esc` and `⌘W` close it.
-5. The hourly columns and tool bars match the Claude Code and Codex use of the last day.
-6. The Permissions sections list your `~/.claude/settings.json` and `~/.codex/config.toml`
-   settings. Codex's should show its approval, sandbox and trusted projects, even on Python 3.9.
+3. Clicking it opens the popup: "Last 24 hours", a card per agent whose kind-of-action bar and
+   counts add up to its total, "Guard on" or "Guard off", and up to three guarded actions from the
+   last day. The **Updated** time moves forward each time you open it.
+4. **Open activity window** opens the window in front on Activity, **Protected files** on that
+   page, and a guarded action in the popup on its detail. `⌘R` refreshes, `Esc` and `⌘W` close it.
+5. Activity: the per-hour chart and most-used tools match the Claude Code and Codex use of the last
+   day. **7 days** switches to 28 six-hour columns labelled by weekday, and back.
+6. Permission settings list your `~/.claude/settings.json` and `~/.codex/config.toml` mode,
+   sandbox and user allow rules. **Show all rules and projects** shows Codex's trusted projects,
+   even on Python 3.9.
 7. Guard, start to finish:
    - **Set up** installs the SDK (needs uv), and the description box becomes usable.
    - Paste an API key into the key field with `⌘V`, and save it.
    - Describe something, for example "flag anything that reads ~/guard-test.txt", and send it
-     with `⌘↩`. A proposal appears. **Apply** it.
-   - The header says "On · 1 rule · hooked into Claude Code, Codex", and
-     `~/.claude/settings.json` has a `PreToolUse` hook that starts with an absolute Python path.
+     with `⌘↩`. A review card appears with an ADD row. Switch its action to Block and back to Flag,
+     then **Apply** it.
+   - The sidebar says "Guard on · 1 rule", and `~/.claude/settings.json` has a `PreToolUse` hook
+     that starts with an absolute Python path.
    - In a new Claude Code session, have it `cat ~/guard-test.txt`. A macOS notification says
-     "Flagged: Claude Code". After `⌘R`, the Claude Code bar in the popup, the newest hourly
-     column and the Bash row show red.
-   - **Turn off** removes the hook from both agents' settings, and the × next to the rule removes it.
+     "Flagged: Claude Code". After `⌘R`, the popup lists it under Guarded today, the Claude Code
+     card shows "1 guarded", the newest chart column and the Bash bar show red, and the rule's
+     hits go up on Protected files.
+   - Click the action in the popup or the Guarded actions table. The detail page shows the
+     sentence, the matched rule, the session, the tool call and the calls around it, and
+     **Open session log** opens the log.
+   - Describe a change that removes the rule. The review card shows a REMOVE row; **Keep this rule**
+     drops it from the proposal. **Discard** drops the proposal.
+   - **Turn off** removes the hook from both agents' settings and dims the rules, and the × next to
+     the rule removes it.

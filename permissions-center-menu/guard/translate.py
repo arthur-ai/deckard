@@ -45,6 +45,7 @@ Every pattern must start with "~/", "/" or "**/".
 For each rule choose:
 - access: "any" blocks reading and writing; "write" only blocks changes (the agent may still read). Use "write" only when the person says reading is fine.
 - action: "block" stops the tool call. Use "ask" only if the person wants to be asked first, and "flag" only if they want to be told without stopping anything. Default to "block".
+- name: a short label for what the rule protects, two or three words in the person's language ("SSH keys", "Tax documents"). Rules that protect the same thing share one name, so give every pattern of one thing exactly the same name. Keep an existing rule's name when you change it.
 - reason: a few words saying what the rule protects, in the person's language.
 
 Be specific but complete: cover common variants the person clearly means (for "SSH keys", the whole ~/.ssh folder; for ".env files", also .env.local and the like with "**/.env*"). Do not invent folders the person did not describe, and do not add rules that would block ordinary project work (source code, build output) unless asked.
@@ -67,9 +68,10 @@ SCHEMA = {
                     "pattern": {"type": "string"},
                     "access": {"type": "string", "enum": ["any", "write"]},
                     "action": {"type": "string", "enum": ["block", "ask", "flag"]},
+                    "name": {"type": "string"},
                     "reason": {"type": "string"},
                 },
-                "required": ["pattern", "access", "action", "reason"],
+                "required": ["pattern", "name", "access", "action", "reason"],
                 "additionalProperties": False,
             },
         },
@@ -105,6 +107,7 @@ def validate(data):
             "pattern": pattern,
             "access": raw.get("access") if raw.get("access") in ("any", "write") else "any",
             "action": raw.get("action") if raw.get("action") in ("block", "ask", "flag") else "block",
+            "name": clean(raw.get("name", "") or raw.get("reason", ""), 60).strip(),
             "reason": clean(raw.get("reason", ""), 160),
         })
     notes = [clean(n, 400) for n in data.get("notes", [])[:20]]
@@ -126,7 +129,7 @@ def with_existing(description, existing):
     """The description, plus the rules already in force. New rules are added to
     those, a rule for a pattern that already has one replaces it, and patterns
     in remove are taken away."""
-    lines = [f"- {clean(r['pattern'], 300)} (access {clean(r.get('access'), 10)}, {clean(r.get('action'), 10)})"
+    lines = [f"- {clean(r['pattern'], 300)} (name {clean(r.get('name') or r.get('reason'), 60)}, access {clean(r.get('access'), 10)}, {clean(r.get('action'), 10)})"
              for r in existing[:MAX_RULES]]
     if not lines:
         return description + "\n\n---\nThere are no rules yet, so remove stays empty."
@@ -150,6 +153,7 @@ def removals(data, existing, rules, notes):
             out.append({"pattern": pattern,
                         "access": r.get("access") if r.get("access") in ("any", "write") else "any",
                         "action": r.get("action") if r.get("action") in ("block", "ask", "flag") else "block",
+                        "name": clean(r.get("name") or r.get("reason", ""), 60),
                         "reason": clean(r.get("reason", ""), 160)})
         else:
             unknown.append(pattern)

@@ -2,19 +2,34 @@ import Foundation
 import ToolCallsCore
 
 /// Runs collect.py and holds its checked result. Shared by the menu-bar item,
-/// its popup and the window, like ToolStats.qml in the Omarchy plugin.
+/// its popup and the window, like ToolStats.qml in the Omarchy plugin. The
+/// last 24 hours are always read (the popup and the rule hits use them); the
+/// last 7 days only while the window shows them.
 @MainActor
 final class StatsModel: ObservableObject {
     static let shared = StatsModel()
 
+    /// The last 24 hours.
     @Published private(set) var stats: Stats?
+    /// The last 7 days, read while `hours` is 168.
+    @Published private(set) var weekStats: Stats?
     @Published private(set) var loading = false
     @Published private(set) var failed = false
+    /// The window's Activity span: 24 or 168.
+    @Published var hours = 24 {
+        didSet { if hours != oldValue { refresh() } }
+    }
 
     var total: Int { stats?.total ?? 0 }
     var agents: [AgentStats] { stats?.agents ?? [] }
     var maxAgentTotal: Int { agents.map(\.total).max() ?? 0 }
     var updatedText: String { stats.map { "Updated " + Fmt.time(ms: $0.generatedAt) } ?? "" }
+
+    /// What the window shows: the week while it's chosen and read, else the day.
+    var current: Stats? {
+        if hours == 168 { return weekStats }
+        return stats
+    }
 
     private var timer: Timer?
     private var refreshPending = false
@@ -37,23 +52,102 @@ final class StatsModel: ObservableObject {
             return
         }
         loading = true
+        let wantWeek = hours == 168
         Task {
-            let result = await Scripts.collect()
-            if !result.stderr.isEmpty {
-                NSLog("Tool Calls: collect.py: %@", String(result.stderr.prefix(500)))
-            }
-            do {
-                stats = try Stats.parse(Data(result.stdout.utf8))
-                failed = false
-            } catch {
-                NSLog("Tool Calls: could not read collector output: %@", "\(error)")
-                failed = true
+            let day = await Self.read(hours: 24)
+            if let day = day { stats = day }
+            failed = day == nil
+            if wantWeek {
+                if let week = await Self.read(hours: 168) {
+                    weekStats = week
+                } else {
+                    failed = true
+                }
             }
             loading = false
             if refreshPending {
                 refreshPending = false
                 refresh()
             }
+        }
+    }
+
+    private static func read(hours: Int) async -> Stats? {
+        let result = await Scripts.collect(hours: hours)
+        if !result.stderr.isEmpty {
+            NSLog("Tool Calls: collect.py: %@", String(result.stderr.prefix(500)))
+        }
+        do {
+            return try Stats.parse(Data(result.stdout.utf8))
+        } catch {
+            NSLog("Tool Calls: could not read collector output: %@", "\(error)")
+            return nil
+        }
+    }
+}
+
+/// The window's pages.
+enum Page: Equatable {
+    case activity
+    case protected
+    case guarded
+}
+
+/// Which page the window shows and, on the guarded-action page, the chosen
+/// action and its detail from `collect.py --event`.
+@MainActor
+final class WindowModel: ObservableObject {
+    static let shared = WindowModel()
+
+    @Published var page: Page = .activity
+    @Published var showAllPermissions = false
+    @Published private(set) var selectedID: String?
+    @Published private(set) var detail: EventDetail?
+    @Published private(set) var detailLoading = false
+    @Published private(set) var detailError = ""
+
+    func open(_ page: Page, event: String? = nil) {
+        self.page = page
+        if page == .guarded {
+            if let event = event {
+                select(event)
+            } else if selectedID == nil, let newest = StatsModel.shared.current?.guarded.first {
+                select(newest.id)
+            }
+        }
+    }
+
+    /// Choose an action when none is chosen yet (the list loaded late).
+    func selectNewestIfNone() {
+        guard page == .guarded, selectedID == nil,
+              let newest = StatsModel.shared.current?.guarded.first else { return }
+        select(newest.id)
+    }
+
+    func select(_ id: String) {
+        selectedID = id
+        if detail?.event.id != id { detail = nil }
+        detailError = ""
+        detailLoading = true
+        Task {
+            let result = await Scripts.event(id: id)
+            // A later choice wins over this one's late answer.
+            guard selectedID == id else { return }
+            if let object = result.object {
+                do {
+                    detail = try EventDetail.parse(object)
+                } catch DetailError.message(let message) {
+                    detail = nil
+                    detailError = message
+                } catch {
+                    detail = nil
+                    detailError = "Couldn't read this action's detail."
+                }
+            } else {
+                detail = nil
+                detailError = "Couldn't read this action's detail."
+            }
+            detailLoading = false
         }
     }
 }
@@ -80,16 +174,6 @@ final class GuardModel: ObservableObject {
     var enabled: Bool { status?.enabled ?? false }
     var venvReady: Bool { status?.venvReady ?? false }
 
-    var stateText: String {
-        guard let status = status else { return "" }
-        guard let policy = status.policy else { return "Off · describe what agents should stay away from" }
-        guard status.enabled else { return "Off · rules kept, nothing enforced" }
-        let hooked = [status.hookClaude ? "Claude Code" : nil, status.hookCodex ? "Codex" : nil]
-            .compactMap { $0 }.joined(separator: ", ")
-        let rules = Fmt.plural(policy.rules.count, "On · %1 rule", "On · %1 rules")
-        return hooked.isEmpty ? rules : rules + " · hooked into " + hooked
-    }
-
     func refresh() {
         guard !statusRunning else {
             statusPending = true
@@ -111,7 +195,13 @@ final class GuardModel: ObservableObject {
         }
     }
 
-    /// apply | on | off | discard | remove-rule <id> | setup
+    var liveRules: [GuardRule] { status?.policy?.rules ?? [] }
+
+    func removeRule(ids: [String]) { run(GuardCommand.removeRule(ids)) }
+    func setProposalAction(ids: [String], action: String) { run(GuardCommand.proposalSet(ids, action: action)) }
+    func keepRules(indexes: [Int]) { run(GuardCommand.proposalKeep(indexes)) }
+
+    /// apply | on | off | discard | setup, and the GuardCommand ones.
     func run(_ arguments: [String]) {
         guard !actionRunning else { return }
         error = ""

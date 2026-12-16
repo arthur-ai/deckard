@@ -1,25 +1,33 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// Detached view: a floating window with each agent's hour-by-hour activity
-// and every tool it called in the last 24 hours. Opened from the popup card
-// (or by middle-clicking the bar widget) through the shell's panel loader.
+// The window: a sidebar with the Protected files and Activity pages, plus the
+// guarded-action detail page they lead to. Opened from the popup, a guard
+// notification, or a middle click on the bar widget, through the shell's
+// panel loader, with a payload such as {"page":"guarded","event":"<id>"}.
 Item {
   id: root
 
   property var shell: null
   property bool closingFromHost: false
+  property string page: "activity"     // activity | protected | guarded
 
   function open(payloadJson) {
     closingFromHost = false
+    var payload = {}
+    try { payload = JSON.parse(payloadJson || "{}") || {} } catch (e) { payload = {} }
+    if (payload.page === "protected" || payload.page === "activity" || payload.page === "guarded") root.page = payload.page
+    if (payload.page === "guarded" && typeof payload.event === "string") detail.eventId = payload.event.slice(0, 40)
     window.visible = true
-    stats.refresh()
-    guardRefresh.restart()
+    toolStats.refresh()
+    guardState.refresh()
+    scroll.ScrollBar.vertical.position = 0
     Qt.callLater(function() { keys.forceActiveFocus() })
   }
 
@@ -34,42 +42,60 @@ Item {
     else window.visible = false
   }
 
+  function go(page) {
+    root.page = page
+    scroll.ScrollBar.vertical.position = 0
+  }
+
   readonly property color fg: Commons.Color.foreground
-  readonly property color bg: Commons.Color.background
-  readonly property color accent: Commons.Color.accent
-  // Calls agent-guard blocked, asked about or flagged: the theme's red.
-  readonly property color flagged: Commons.Color.urgent
 
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
-  ToolStats { id: stats }
-
-  // The guard panel lives inside the window's tree; poke it after open.
-  Timer { id: guardRefresh; interval: 1; onTriggered: if (guardLoader) guardLoader.refresh() }
-  property var guardLoader: null
+  ToolStats { id: toolStats }
+  GuardState {
+    id: guardState
+    onChanged: toolStats.refresh()
+  }
 
   // Live while the window is up, idle while it's hidden.
   Timer {
     interval: 60 * 1000
     running: window.visible
     repeat: true
-    onTriggered: stats.refresh()
+    onTriggered: toolStats.refresh()
   }
 
-  component Label: Text {
-    textFormat: Text.PlainText
-    color: root.fg
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
+  component NavItem: Rectangle {
+    id: nav
+    property string pageName: ""
+    property string label: ""
+    property string glyph: ""
+    property int badge: 0
+    readonly property bool chosen: root.page === pageName || (pageName === "activity" && root.page === "guarded")
+    Layout.fillWidth: true
+    implicitHeight: navRow.implicitHeight + Style.space(14)
+    radius: Style.space(5)
+    color: chosen ? Qt.alpha(Commons.Color.accent, 0.14) : navArea.containsMouse ? Qt.alpha(root.fg, 0.05) : "transparent"
+    RowLayout {
+      id: navRow
+      anchors.fill: parent
+      anchors.leftMargin: Style.space(10)
+      anchors.rightMargin: Style.space(10)
+      spacing: Style.space(8)
+      Txt { text: nav.glyph; color: nav.chosen ? Commons.Color.accent : root.fg; font.pixelSize: Style.font.title }
+      Txt { Layout.fillWidth: true; text: nav.label; color: nav.chosen ? Commons.Color.accent : root.fg; font.bold: nav.chosen }
+      Txt { visible: nav.badge > 0; text: Commons.I18n.formatNumber(nav.badge); color: Commons.Color.urgent; font.pixelSize: Style.font.bodySmall; font.bold: true }
+    }
+    MouseArea { id: navArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go(nav.pageName) }
   }
 
   FloatingWindow {
     id: window
-    // Fixed, untranslated: ~/.config/hypr/hyprland.lua floats it by this title.
+    // Fixed, untranslated: a Hyprland window rule can float it by this title.
     title: "Agent tool calls"
-    color: root.bg
-    implicitWidth: 620
+    color: Commons.Color.background
+    implicitWidth: 1180
     implicitHeight: 900
-    minimumSize: Qt.size(420, 360)
+    minimumSize: Qt.size(760, 480)
 
     onVisibleChanged: {
       if (!visible && !root.closingFromHost && root.shell && typeof root.shell.hide === "function")
@@ -81,8 +107,11 @@ Item {
       anchors.fill: parent
       focus: true
       Keys.onPressed: function(event) {
-        if (event.key === Qt.Key_Escape || event.key === Qt.Key_Q) { root.requestClose(); event.accepted = true }
-        else if (event.key === Qt.Key_R) { stats.refresh(); if (root.guardLoader) root.guardLoader.refresh(); event.accepted = true }
+        if (event.key === Qt.Key_Escape) {
+          if (root.page === "guarded") root.go("activity"); else root.requestClose()
+          event.accepted = true
+        } else if (event.key === Qt.Key_Q) { root.requestClose(); event.accepted = true }
+        else if (event.key === Qt.Key_R) { toolStats.refresh(); guardState.refresh(); event.accepted = true }
         else if (event.key === Qt.Key_PageDown || event.key === Qt.Key_End || event.key === Qt.Key_PageUp || event.key === Qt.Key_Home) {
           var bar = scroll.ScrollBar.vertical
           var step = event.key === Qt.Key_PageDown ? bar.size * 0.9 : event.key === Qt.Key_PageUp ? -bar.size * 0.9 : event.key === Qt.Key_End ? 1 : -1
@@ -91,237 +120,111 @@ Item {
         }
       }
 
-      ScrollView {
-        id: scroll
+      RowLayout {
         anchors.fill: parent
-        anchors.margins: Style.space(20)
-        contentWidth: availableWidth
-        clip: true
+        spacing: 0
 
-        ColumnLayout {
-          width: scroll.availableWidth
-          spacing: Style.space(20)
+        // ---- sidebar
+        Rectangle {
+          Layout.fillHeight: true
+          Layout.preferredWidth: Style.space(230)
+          color: Qt.alpha(root.fg, 0.03)
+          Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Qt.alpha(root.fg, 0.08) }
 
-          // ---- header
-          RowLayout {
-            Layout.fillWidth: true
-            spacing: Style.space(12)
+          ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: Style.space(14)
+            spacing: Style.space(4)
 
-            ColumnLayout {
+            RowLayout {
+              Layout.bottomMargin: Style.space(14)
+              spacing: Style.space(8)
+              Image {
+                Layout.preferredWidth: Style.space(22) * 91 / 96
+                Layout.preferredHeight: Style.space(22)
+                source: Qt.resolvedUrl("owl.svg")
+                sourceSize.width: width * 2
+                sourceSize.height: height * 2
+                layer.enabled: true
+                layer.effect: MultiEffect { brightness: 1.0; colorization: 1.0; colorizationColor: Commons.Color.accent }
+              }
+              Txt { text: strings.t("nav.title"); font.pixelSize: Style.font.heading; font.bold: true }
+            }
+
+            NavItem { pageName: "protected"; label: strings.t("nav.protected"); glyph: "󰒃" }
+            NavItem { pageName: "activity"; label: strings.t("nav.activity"); glyph: "󰄨"; badge: toolStats.guarded.length }
+
+            Item { Layout.fillHeight: true }
+
+            // Guard status
+            Card {
               Layout.fillWidth: true
+              padding: Style.space(10)
               spacing: Style.space(2)
-              Label {
-                text: strings.t("title")
-                font.pixelSize: Style.font.heading
+              visible: !!guardState.status
+              Txt {
+                text: "● " + (guardState.enabled ? strings.t("nav.guardOn") : strings.t("nav.guardOff"))
+                color: guardState.enabled ? Commons.Color.accent : root.fg
+                opacity: guardState.enabled ? 1 : 0.7
                 font.bold: true
               }
-              Label {
+              Txt {
                 Layout.fillWidth: true
-                elide: Text.ElideRight
+                wrapMode: Text.Wrap
                 opacity: 0.6
                 font.pixelSize: Style.font.caption
-                text: stats.result
-                  ? strings.t("updated").arg(new Date(stats.result.generatedAt).toLocaleTimeString(Qt.locale(Commons.I18n.formatLocale), Locale.ShortFormat))
-                  : (stats.failed ? strings.t("error") : "")
+                text: guardState.rules.length ? strings.tn("nav.rules", guardState.rules.length).arg(guardState.rules.length) : strings.t("nav.noRules")
               }
             }
-
-            Label {
-              text: Commons.I18n.formatNumber(stats.total)
-              font.pixelSize: Style.font.displayLarge
-              font.bold: true
-              color: root.accent
-            }
-
-            Button {
-              iconText: "󰑐"
-              iconSpinning: stats.loading
-              tooltipText: strings.t("refresh")
-              onClicked: stats.refresh()
+            Txt {
+              Layout.fillWidth: true
+              Layout.topMargin: Style.space(6)
+              wrapMode: Text.Wrap
+              opacity: 0.45
+              font.pixelSize: Style.font.caption
+              text: strings.t("nav.reads")
             }
           }
+        }
 
-          // ---- agent-guard
-          Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 1
-            color: Qt.alpha(root.fg, 0.12)
-          }
+        // ---- the page
+        ScrollView {
+          id: scroll
+          Layout.fillWidth: true
+          Layout.fillHeight: true
+          contentWidth: availableWidth
+          clip: true
 
-          Guard {
-            id: guard
-            Layout.fillWidth: true
-            Component.onCompleted: root.guardLoader = guard
-            onChanged: stats.refresh()
-          }
-
-          // ---- one section per agent
-          Repeater {
-            model: stats.agents
+          Item {
+            width: scroll.availableWidth
+            implicitHeight: pages.implicitHeight + Style.space(56)
 
             ColumnLayout {
-              id: agentSection
-              required property var modelData
-              readonly property int maxHour: Math.max.apply(null, modelData.hourly.concat([1]))
-              readonly property int maxTool: modelData.tools.length > 0 ? modelData.tools[0].count : 1
+              id: pages
+              x: Style.space(28)
+              y: Style.space(28)
+              width: parent.width - Style.space(56)
 
-              Layout.fillWidth: true
-              spacing: Style.space(10)
-
-              Rectangle {
+              ActivityPage {
+                visible: root.page === "activity"
                 Layout.fillWidth: true
-                implicitHeight: 1
-                color: Qt.alpha(root.fg, 0.12)
+                stats: toolStats
+                onOpenGuarded: function(eventId) { detail.eventId = eventId; root.go("guarded") }
               }
-
-              RowLayout {
+              ProtectedPage {
+                id: protectedPage
+                visible: root.page === "protected"
                 Layout.fillWidth: true
-                Label {
-                  Layout.fillWidth: true
-                  elide: Text.ElideRight
-                  text: modelData.name
-                  font.pixelSize: Style.font.title
-                  font.bold: true
-                }
-                Label {
-                  visible: modelData.sessions > 0
-                  opacity: 0.6
-                  text: strings.tn("sessions", modelData.sessions).arg(Commons.I18n.formatNumber(modelData.sessions))
-                }
-                Label {
-                  text: Commons.I18n.formatNumber(modelData.total)
-                  font.pixelSize: Style.font.title
-                  font.bold: true
-                }
+                guard: guardState
+                stats: toolStats
               }
-
-              // 24 hourly columns, oldest first.
-              Item {
+              DetailPage {
+                id: detail
+                visible: root.page === "guarded"
                 Layout.fillWidth: true
-                implicitHeight: Style.space(44)
-                visible: modelData.total > 0
-
-                Row {
-                  id: hours
-                  anchors.fill: parent
-                  spacing: Style.space(2)
-                  readonly property real barWidth: (width - spacing * 23) / 24
-
-                  Repeater {
-                    model: agentSection.modelData.hourly
-                    Item {
-                      required property int modelData
-                      required property int index
-                      readonly property int flaggedCount: agentSection.modelData.flaggedHourly[index]
-                      width: hours.barWidth
-                      height: hours.height
-                      Rectangle {
-                        id: column
-                        anchors.bottom: parent.bottom
-                        width: parent.width
-                        radius: Style.space(2)
-                        height: modelData > 0 ? Math.max(Style.space(2), parent.height * modelData / agentSection.maxHour) : Style.space(1)
-                        color: modelData > 0 ? root.accent : Qt.alpha(root.fg, 0.15)
-                        Behavior on height { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
-
-                        // The hour's flagged share, at the top of the column.
-                        Rectangle {
-                          anchors.top: parent.top
-                          width: parent.width
-                          radius: parent.radius
-                          visible: flaggedCount > 0
-                          height: modelData > 0 ? Math.max(Style.space(2), parent.height * flaggedCount / modelData) : 0
-                          color: root.flagged
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-
-              RowLayout {
-                Layout.fillWidth: true
-                visible: modelData.total > 0
-                Label { text: strings.t("hoursAgo"); opacity: 0.5; font.pixelSize: Style.font.caption }
-                Item { Layout.fillWidth: true }
-                Label { text: strings.t("now"); opacity: 0.5; font.pixelSize: Style.font.caption }
-              }
-
-              Label {
-                visible: modelData.total === 0
-                opacity: 0.6
-                text: strings.t("none")
-              }
-
-              // Tool breakdown.
-              ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Style.space(2)
-                visible: modelData.total > 0
-
-              Repeater {
-                model: agentSection.modelData.tools
-
-                Item {
-                  required property var modelData
-                  Layout.fillWidth: true
-                  implicitHeight: Style.space(22)
-
-                  Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: LayoutMirroring.enabled ? parent.width - width : 0
-                    height: parent.height - Style.space(4)
-                    radius: Style.space(3)
-                    width: parent.width * modelData.count / agentSection.maxTool
-                    color: Qt.alpha(root.accent, 0.18)
-
-                    // This tool's flagged share, at the bar's end.
-                    Rectangle {
-                      anchors.right: parent.right
-                      anchors.top: parent.top
-                      anchors.bottom: parent.bottom
-                      radius: parent.radius
-                      visible: modelData.flagged > 0
-                      width: modelData.count > 0 ? Math.max(Style.space(4), parent.width * modelData.flagged / modelData.count) : 0
-                      color: Qt.alpha(root.flagged, 0.55)
-                    }
-                  }
-                  Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.left: parent.left
-                    anchors.leftMargin: Style.space(8)
-                    anchors.right: countLabel.left
-                    anchors.rightMargin: Style.space(8)
-                    elide: Text.ElideRight
-                    text: modelData.name
-                  }
-                  Label {
-                    id: countLabel
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.right: parent.right
-                    anchors.rightMargin: Style.space(8)
-                    text: Commons.I18n.formatNumber(modelData.count)
-                  }
-                }
-              }
-
-              }
-
-              Label {
-                visible: modelData.otherTools > 0
-                opacity: 0.6
-                text: strings.tn("otherTools", modelData.otherTools).arg(Commons.I18n.formatNumber(modelData.otherTools))
-              }
-
-              GuardActivity {
-                Layout.fillWidth: true
-                guard: agentSection.modelData.guard || ({ block: 0, ask: 0, flag: 0, recent: [] })
-              }
-
-              Permissions {
-                Layout.fillWidth: true
-                visible: agentSection.modelData.permissions !== null
-                permissions: agentSection.modelData.permissions || ({ settings: [], rules: [], projects: [], projectKey: "mode", hooks: 0 })
+                stats: toolStats
+                onBack: root.go("activity")
+                onEditRule: function(pattern) { protectedPage.highlightPattern = pattern; root.go("protected") }
               }
             }
           }

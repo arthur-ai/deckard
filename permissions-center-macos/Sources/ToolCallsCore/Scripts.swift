@@ -136,11 +136,24 @@ public enum ScriptRunner {
 
 /// The three scripts the app runs, each the way the Omarchy plugin runs it.
 public enum Scripts {
-    public static func collect() async -> ScriptResult {
-        await ScriptRunner.run(Paths.python, ["-I", Paths.script("collect.py")], environment: Paths.environment)
+    /// The last 24 hours, or with 168 the last 7 days.
+    public static func collect(hours: Int = 24) async -> ScriptResult {
+        await ScriptRunner.run(Paths.python, ["-I", Paths.script("collect.py")] + collectArguments(hours: hours),
+                               environment: Paths.environment)
     }
 
-    /// apply.py status | apply | on | off | discard | remove-rule <id> | set-key | setup
+    static func collectArguments(hours: Int) -> [String] {
+        hours == 168 ? ["--hours", "168"] : []
+    }
+
+    /// One guarded action's detail: `collect.py --event <id>`.
+    public static func event(id: String) async -> ScriptResult {
+        await ScriptRunner.run(Paths.python, ["-I", Paths.script("collect.py"), "--event", id],
+                               environment: Paths.environment)
+    }
+
+    /// apply.py status | apply | on | off | discard | setup | set-key, and
+    /// the GuardCommand ones.
     public static func apply(_ arguments: [String], stdin: String? = nil) async -> ScriptResult {
         await ScriptRunner.run(Paths.python, ["-I", Paths.script("guard/apply.py")] + arguments,
                                stdin: stdin, environment: Paths.environment)
@@ -158,5 +171,23 @@ public enum Scripts {
     static func jsonLine(_ object: [String: String]) -> String {
         let data = (try? JSONSerialization.data(withJSONObject: object)) ?? Data("{}".utf8)
         return String(decoding: data, as: UTF8.self) + "\n"
+    }
+}
+
+/// apply.py arguments for the commands that take ids.
+public enum GuardCommand {
+    /// Drop live rules: `remove-rule r1,r3`.
+    public static func removeRule(_ ids: [String]) -> [String] {
+        ["remove-rule", ids.joined(separator: ",")]
+    }
+
+    /// Change the action of proposed rules: `proposal-set r1,r2 block`.
+    public static func proposalSet(_ ids: [String], action: String) -> [String] {
+        ["proposal-set", ids.joined(separator: ","), action]
+    }
+
+    /// Keep live rules the proposal would remove: `proposal-keep 0,2`.
+    public static func proposalKeep(_ indexes: [Int]) -> [String] {
+        ["proposal-keep", indexes.map { String($0) }.joined(separator: ",")]
     }
 }

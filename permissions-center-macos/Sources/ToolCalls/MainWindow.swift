@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 import ToolCallsCore
 
-/// The detached window: agent-guard, then each agent's hour-by-hour activity,
-/// tools, guard activity and permissions. An AppKit window rather than a
+/// The detached window: a sidebar with the Protected files and Activity
+/// pages, and the guarded-action detail page. An AppKit window rather than a
 /// SwiftUI scene, so it opens only when asked and its timer stops when it closes.
 @MainActor
 final class MainWindowController: NSObject, NSWindowDelegate {
@@ -12,23 +12,27 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private var timer: Timer?
 
-    func show() {
+    /// Open the window in front, on `page`; for .guarded, on `event` (else
+    /// the newest guarded action).
+    func show(page: Page = .activity, event: String? = nil) {
         if window == nil {
             let host = NSHostingController(rootView: MainWindowView()
                 .environmentObject(StatsModel.shared)
-                .environmentObject(GuardModel.shared))
+                .environmentObject(GuardModel.shared)
+                .environmentObject(WindowModel.shared))
             host.sizingOptions = []
             let window = NSWindow(contentViewController: host)
-            window.title = "Agent tool calls"
+            window.title = "Deckard"
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-            window.setContentSize(NSSize(width: 620, height: 760))
-            window.minSize = NSSize(width: 420, height: 360)
+            window.setContentSize(NSSize(width: 1100, height: 800))
+            window.minSize = NSSize(width: 900, height: 520)
             window.isReleasedWhenClosed = false
             window.delegate = self
             window.center()
-            window.setFrameAutosaveName("ToolCallsMainWindow")
+            window.setFrameAutosaveName("DeckardMainWindow")
             self.window = window
         }
+        WindowModel.shared.open(page, event: event)
         if #available(macOS 14, *) {
             NSApp.activate()
         } else {
@@ -58,56 +62,120 @@ final class MainWindowController: NSObject, NSWindowDelegate {
 struct MainWindowView: View {
     @EnvironmentObject private var stats: StatsModel
     @EnvironmentObject private var guardModel: GuardModel
+    @EnvironmentObject private var window: WindowModel
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                header
-                Divider()
-                GuardPanel()
-                ForEach(Array(stats.agents.enumerated()), id: \.offset) { _, agent in
-                    AgentSection(agent: agent)
-                }
+        HStack(spacing: 0) {
+            Sidebar()
+                .frame(width: 210)
+            Divider()
+            ScrollView {
+                page
+                    .padding(24)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(minWidth: 420, minHeight: 360)
-        .background(
-            // Escape closes the window, as Esc and Q do in the Omarchy plugin.
-            Button("") { MainWindowController.shared.close() }
-                .keyboardShortcut(.cancelAction)
-                .opacity(0)
-                .frame(width: 0, height: 0)
-        )
+        .frame(minWidth: 900, minHeight: 520)
+        .background(shortcuts)
     }
 
-    private var header: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: "Agent tool calls · last 24 h").font(.title2.bold())
-                Text(verbatim: stats.stats != nil ? stats.updatedText : (stats.failed ? "Couldn't read the agent logs" : ""))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer()
-            Text(verbatim: Fmt.number(stats.total))
-                .font(.system(size: 34, weight: .bold))
-                .foregroundColor(.accentColor)
-            Button {
+    @ViewBuilder
+    private var page: some View {
+        switch window.page {
+        case .activity: ActivityPage()
+        case .protected: ProtectedPage()
+        case .guarded: GuardedPage()
+        }
+    }
+
+    /// Escape closes the window, as Esc and Q do in the Omarchy plugin; ⌘R
+    /// refreshes on every page.
+    private var shortcuts: some View {
+        ZStack {
+            Button("") { MainWindowController.shared.close() }
+                .keyboardShortcut(.cancelAction)
+            Button("") {
                 stats.refresh()
                 guardModel.refresh()
-            } label: {
-                if stats.loading {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Image(systemName: "arrow.clockwise")
-                }
             }
-            .frame(width: 28, height: 28)
             .keyboardShortcut("r", modifiers: .command)
-            .help("Refresh (⌘R)")
         }
+        .opacity(0)
+        .frame(width: 0, height: 0)
+    }
+}
+
+struct Sidebar: View {
+    @EnvironmentObject private var guardModel: GuardModel
+    @EnvironmentObject private var window: WindowModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Image(nsImage: Owl.image(height: 18))
+                    .renderingMode(.template)
+                    .foregroundColor(.accentColor)
+                    .frame(width: 28, height: 28)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(0.15)))
+                Text(verbatim: "Deckard").font(.headline)
+            }
+            .padding(.bottom, 14)
+
+            SidebarItem(title: "Protected files", icon: "lock", selected: window.page == .protected) {
+                window.open(.protected)
+            }
+            SidebarItem(title: "Activity", icon: "chart.bar", selected: window.page != .protected) {
+                window.open(.activity)
+            }
+
+            Spacer()
+            statusCard
+            Text(verbatim: "Reads the logs in ~/.claude and ~/.codex. Agents run unchanged.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 6)
+        }
+        .padding(14)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Color.primary.opacity(0.03))
+    }
+
+    private var statusCard: some View {
+        let enabled = guardModel.enabled
+        let rules = guardModel.liveRules.count
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 5) {
+                Circle().fill(enabled ? Color.green : Color.secondary).frame(width: 7, height: 7)
+                Text(verbatim: enabled ? "Guard on" : "Guard off").font(.callout.weight(.semibold))
+            }
+            Text(verbatim: Fmt.plural(rules, "%1 rule", "%1 rules") + " · checked before every action")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .card(tint: enabled ? Color.green : nil, padding: 10)
+    }
+}
+
+struct SidebarItem: View {
+    let title: String
+    let icon: String
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: icon).frame(width: 16)
+                Text(verbatim: title)
+                Spacer()
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+            .background(RoundedRectangle(cornerRadius: 6).fill(selected ? Color.primary.opacity(0.10) : Color.clear))
+        }
+        .buttonStyle(.plain)
     }
 }

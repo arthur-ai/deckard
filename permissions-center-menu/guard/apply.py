@@ -5,7 +5,11 @@
     apply.py apply               proposed.json -> policy.json, install hook, sync agents
     apply.py on | off            register / unregister the hook (policy kept)
     apply.py discard             drop the pending proposal
-    apply.py remove-rule <id>    drop one rule from the live policy and re-sync
+    apply.py remove-rule <ids>   drop rules ("r1" or "r1,r3") from the live policy and re-sync
+    apply.py proposal-set <ids> <block|ask|flag>
+                                 change the action of proposed rules (ids "r1,r2")
+    apply.py proposal-keep <n>   keep live rules the proposal would remove
+                                 (indexes into its remove list, "0,2")
     apply.py set-key             one JSON line on stdin: {"key": "..."}; empty deletes
     apply.py setup               create the private venv with the Anthropic SDK
 
@@ -288,14 +292,41 @@ def set_enabled(enabled):
 
 
 def remove_rule(rule_id):
-    if not re.fullmatch(r"r\d{1,4}", rule_id or ""):
+    # One id, or several ("r1,r3") for a rule shown as one row with many paths.
+    if not re.fullmatch(r"r\d{1,4}(,r\d{1,4})*", rule_id or ""):
         fail("Unknown rule.")
     policy = read_json(POLICY, None)
     if not isinstance(policy, dict):
         fail("There's no policy.")
-    policy["rules"] = [r for r in policy.get("rules", []) if r.get("id") != rule_id]
+    drop = set(rule_id.split(","))
+    policy["rules"] = [r for r in policy.get("rules", []) if r.get("id") not in drop]
     write_json(POLICY, policy)
     sync(policy.get("enabled", True))
+    out({"ok": True})
+
+
+def edit_proposal(kind, which, action=None):
+    """Change the pending proposal before it's applied: one row's action, or
+    drop rules from its remove list so they stay."""
+    proposed = read_json(PROPOSED, None)
+    if not isinstance(proposed, dict):
+        fail("There's no proposal.")
+    if kind == "set":
+        if action not in ("block", "ask", "flag") or not re.fullmatch(r"r\d{1,4}(,r\d{1,4})*", which or ""):
+            fail("Unknown rule or action.")
+        ids = set(which.split(","))
+        for rule in proposed.get("rules", []):
+            if isinstance(rule, dict) and rule.get("id") in ids:
+                rule["action"] = action
+    else:
+        if not re.fullmatch(r"\d{1,4}(,\d{1,4})*", which or ""):
+            fail("Unknown rule.")
+        drop = {int(i) for i in which.split(",")}
+        proposed["remove"] = [r for i, r in enumerate(proposed.get("remove", [])) if i not in drop]
+    if not proposed.get("rules") and not proposed.get("remove"):
+        PROPOSED.unlink(missing_ok=True)       # nothing left to apply
+    else:
+        write_json(PROPOSED, proposed)
     out({"ok": True})
 
 
@@ -348,6 +379,10 @@ def main():
             out({"ok": True})
         elif command == "remove-rule":
             remove_rule(sys.argv[2] if len(sys.argv) > 2 else "")
+        elif command == "proposal-set":
+            edit_proposal("set", sys.argv[2] if len(sys.argv) > 2 else "", sys.argv[3] if len(sys.argv) > 3 else "")
+        elif command == "proposal-keep":
+            edit_proposal("keep", sys.argv[2] if len(sys.argv) > 2 else "")
         elif command == "set-key":
             set_key()
         elif command == "setup":

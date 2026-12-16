@@ -90,15 +90,52 @@ def lines(path, needle):
         return
 
 
+READ_TOOLS = {"Read", "Grep", "Glob", "LS", "NotebookRead", "read", "read_file", "view_image", "list_dir",
+              "grep", "glob", "find", "search", "list_files"}
+RUN_TOOLS = {"Bash", "BashOutput", "KillShell", "shell", "local_shell", "exec_command", "exec", "write_stdin",
+             "unified_exec", "shell_command"}
+EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch", "write_file", "edit_file"}
+CATEGORIES = ("read", "run", "edit", "other")
+
+
+def category(tool):
+    """read | run | edit | other: what kind of action a tool call is."""
+    if tool in EDIT_TOOLS:
+        return "edit"
+    if tool in READ_TOOLS:
+        return "read"
+    if tool in RUN_TOOLS:
+        return "run"
+    return "other"
+
+
+class Window:
+    """The time span shown: the last 24 hours in hourly buckets, or the last
+    7 days in 6-hour buckets."""
+    def __init__(self, now, hours):
+        self.now = now
+        self.hours = hours
+        self.bucket_hours = 1 if hours <= 24 else 6
+        self.buckets = hours // self.bucket_hours
+        self.since = now - hours * 3600
+
+    def bucket(self, stamp):
+        index = self.buckets - 1 - int((self.now - stamp) // (3600 * self.bucket_hours))
+        return max(0, min(self.buckets - 1, index))
+
+
 class Tally:
-    def __init__(self, agent_id, name, now, since):
+    def __init__(self, agent_id, name, window):
         self.id = agent_id
         self.name = name
-        self.now = now
-        self.since = since
+        self.window = window
+        self.now = window.now
+        self.since = window.since
         self.ids = set()
         self.tools = {}
-        self.hourly = [0] * HOURS
+        self.hourly = [0] * window.buckets
+        self.by_hour = [0] * 24          # calls per hour of the day, local time
+        self.categories = dict.fromkeys(CATEGORIES, 0)
         self.sessions = set()
         self.total = 0
 
@@ -111,8 +148,9 @@ class Tally:
             self.ids.add(call_id)
         self.total += 1
         self.tools[tool] = self.tools.get(tool, 0) + 1
-        bucket = HOURS - 1 - int((self.now - stamp) // 3600)
-        self.hourly[max(0, min(HOURS - 1, bucket))] += 1
+        self.hourly[self.window.bucket(stamp)] += 1
+        self.by_hour[time.localtime(stamp).tm_hour] += 1
+        self.categories[category(tool)] += 1
         self.sessions.add(session)
 
     def record(self):
@@ -122,6 +160,8 @@ class Tally:
             "name": self.name,
             "total": self.total,
             "sessions": len(self.sessions),
+            "busiestHour": self.by_hour.index(max(self.by_hour)) if self.total else None,
+            "categories": self.categories,
             "tools": [{"name": n, "count": c} for n, c in tools[:MAX_TOOLS]],
             "otherTools": sum(c for _, c in tools[MAX_TOOLS:]),
             "hourly": self.hourly,
@@ -215,14 +255,18 @@ MAX_TEXT = 200
 MAX_CONFIG = 8 * 1024 * 1024
 
 
-def short(value):
-    return clean_name(str(value), "")[:MAX_TEXT] if value is not None else None
+def printable(value, limit):
+    return "".join(ch for ch in str(value) if ch.isprintable())[:limit]
+
+
+def short(value, limit=MAX_TEXT):
+    return printable(value, limit) if value is not None else None
 
 
 def tidy_path(path):
     home = str(Path.home())
     path = str(path)
-    return short("~" + path[len(home):] if path == home or path.startswith(home + "/") else path)
+    return short("~" + path[len(home):] if path == home or path.startswith(home + "/") else path, 500)
 
 
 def read_json(path):
@@ -240,6 +284,7 @@ def claude_permissions():
     managed = read_json(MANAGED_SETTINGS)
     user_home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
     user = read_json(user_home / "settings.json")
+    perms["file"] = tidy_path(user_home / "settings.json")
 
     def take_rules(settings, scope):
         block = settings.get("permissions")
@@ -435,6 +480,7 @@ def toml_loads(text):
 def codex_permissions():
     perms = {"settings": [], "rules": [], "projects": [], "projectKey": "trust", "hooks": 0}
     home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    perms["file"] = tidy_path(home / "config.toml")
     try:
         config = toml_loads((home / "config.toml").read_text()) if (home / "config.toml").stat().st_size < MAX_CONFIG else {}
     except (OSError, ValueError):
@@ -478,58 +524,360 @@ def codex_permissions():
     return perms
 
 
-def guard_events(now, since):
-    """agent-guard's log of blocked, asked and flagged calls, per agent, with
-    the same hourly buckets as the tool counts and a count per tool name so the
-    bars can show the flagged share of each."""
-    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "agent-guard"
-    per_agent = {}
-    for path in (state / "events.jsonl.1", state / "events.jsonl"):
-        for event in lines(path, b'"outcome"') if path.exists() else []:
-            if not isinstance(event, dict):
+# ------------------------------------------------------------------ guarded actions
+#
+# agent-guard logs each call it blocked, asked about or flagged. These are read
+# as data the agents influenced: paths and inputs are bounded and shown as text.
+
+GUARD_STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "agent-guard"
+OUTCOMES = ("block", "ask", "flag")
+MAX_GUARDED = 200
+EVENT_ID = re.compile(r"^[0-9]{10,16}-[0-9a-z]{1,12}$")
+DENIED = re.compile(r"reject|denied|declin|doesn't want|did not allow|not allowed|permission to use", re.I)
+SUMMARY_KEYS = ("file_path", "notebook_path", "path", "command", "cmd", "pattern", "url", "query")
+
+
+def read_events(since):
+    """Every guard event after `since`, oldest first, each with an id."""
+    out = []
+    for path in (GUARD_STATE / "events.jsonl.1", GUARD_STATE / "events.jsonl"):
+        for i, event in enumerate(lines(path, b'"outcome"') if path.exists() else []):
+            if not isinstance(event, dict) or event.get("outcome") not in OUTCOMES:
                 continue
             ts = event.get("ts")
             if not isinstance(ts, (int, float)) or ts / 1000 < since:
                 continue
-            outcome = event.get("outcome")
-            if outcome not in ("block", "ask", "flag"):
+            ident = event.get("id")
+            if not (isinstance(ident, str) and EVENT_ID.match(ident)):
+                ident = f"{int(ts)}-o{i}"        # logged before events had ids
+            event["id"] = ident
+            out.append(event)
+    return out
+
+
+def builtin_patterns():
+    """The patterns of the guard's own always-on rules (as hook.py writes
+    them), for events logged before events named their rules' ids."""
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "agent-guard"
+    share = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "agent-guard"
+    found = {str(config / "api-key"), str(config) + "/**", str(share) + "/**", str(GUARD_STATE) + "/**",
+             "~/.claude/settings.json", "~/.codex/hooks.json", "~/.codex/config.toml"}
+    try:
+        source = (share / "source").read_text().strip()
+        if source.startswith("/"):
+            found.add(source + "/**")
+    except OSError:
+        pass
+    found.add(str(Path.home() / ".config/omarchy/plugins/thomas.tool-calls/guard") + "/**")
+    return found
+
+
+BUILTIN_PATTERNS = builtin_patterns()
+
+
+def policy_names():
+    """Pattern -> name from the live policy, for events logged without one."""
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "agent-guard"
+    rules = read_json(config / "policy.json").get("rules")
+    return {r["pattern"]: str(r.get("name") or r.get("reason") or "") for r in rules if isinstance(r, dict)
+            and isinstance(r.get("pattern"), str)} if isinstance(rules, list) else {}
+
+
+POLICY_NAMES = policy_names()
+
+
+def rule_of(event):
+    rule = event.get("rule") if isinstance(event.get("rule"), dict) else {}
+    patterns = event.get("rules") if isinstance(event.get("rules"), list) else []
+    pattern = rule.get("pattern") or (patterns[0] if patterns else "")
+    ids = event.get("ruleIds") if isinstance(event.get("ruleIds"), list) else []
+    builtin = (str(rule.get("id") or "").startswith("builtin-") or any(str(i).startswith("builtin-") for i in ids)
+               or (not rule and pattern in BUILTIN_PATTERNS))
+    return {
+        "name": short(rule.get("name") or ("Deckard itself" if builtin else POLICY_NAMES.get(pattern, ""))) or "",
+        "pattern": short(pattern) or "",
+        "action": rule.get("action") if rule.get("action") in OUTCOMES else event["outcome"],
+        "builtin": builtin,
+    }
+
+
+def target_of(event):
+    target = event.get("target")
+    if not isinstance(target, str) or not target:
+        targets = event.get("targets") if isinstance(event.get("targets"), list) else []
+        target = targets[0] if targets and isinstance(targets[0], str) else ""
+    return tidy_path(target) if target.startswith("/") else short(target)
+
+
+# ---- session logs
+
+def claude_roots():
+    return [home / "projects" for home in homes("claude", "CLAUDE_CONFIG_DIR", Path.home() / ".claude")]
+
+
+def codex_roots():
+    roots = []
+    for home in homes("codex", "CODEX_HOME", Path.home() / ".codex"):
+        roots += [home / "sessions", home / "archived_sessions"]
+    return roots
+
+
+def inside(path, roots):
+    try:
+        real = path.resolve()
+    except OSError:
+        return False
+    for root in roots:
+        try:
+            real.relative_to(root.resolve())
+            return True
+        except (OSError, ValueError):
+            continue
+    return False
+
+
+def transcript_of(event):
+    """The session log an event came from: the path Claude Code handed the hook,
+    if it's inside a known log folder, else found by session id."""
+    agent = event.get("agent")
+    session = str(event.get("session") or "")
+    roots = claude_roots() if agent == "claude" else codex_roots()
+    given = event.get("transcript")
+    if isinstance(given, str) and given.endswith(".jsonl"):
+        path = Path(given)
+        if path.is_file() and inside(path, roots):
+            return path
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,80}", session):
+        return None
+    for root in roots:
+        if not root.is_dir():
+            continue
+        pattern = f"{session}.jsonl" if agent == "claude" else f"*{session}*.jsonl"
+        for path in root.rglob(pattern):
+            return path
+    return None
+
+
+def summarize(tool_input):
+    """A tool call's input as one short line: its path, command or query."""
+    if isinstance(tool_input, str):
+        try:
+            tool_input = json.loads(tool_input)
+        except ValueError:
+            return short(tool_input) or ""
+    if isinstance(tool_input, dict):
+        for key in SUMMARY_KEYS:
+            value = tool_input.get(key)
+            if isinstance(value, list):
+                value = " ".join(str(v) for v in value)
+            if isinstance(value, str) and value:
+                return tidy_path(value) if value.startswith("/") else short(value)
+        if isinstance(tool_input.get("input"), str):     # apply_patch
+            m = re.search(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", tool_input["input"], re.M)
+            if m:
+                return tidy_path(m.group(1).strip()) if m.group(1).startswith("/") else short(m.group(1).strip())
+    try:
+        return short(json.dumps(tool_input))[:120]
+    except (TypeError, ValueError):
+        return ""
+
+
+def session_entries(agent, path):
+    """The log's tool calls and assistant messages in order, and each call's
+    result: [{ts, kind, name, text, id}], {id: (is_error, text)}."""
+    entries, results = [], {}
+    for entry in lines(path, b'"'):
+        if not isinstance(entry, dict):
+            continue
+        stamp = parse_time(entry.get("timestamp"))
+        if agent == "claude":
+            message = entry.get("message") if isinstance(entry.get("message"), dict) else {}
+            content = message.get("content")
+            if not isinstance(content, list):
                 continue
-            agent = per_agent.setdefault(str(event.get("agent")), {
-                "block": 0, "ask": 0, "flag": 0, "recent": [], "hourly": [0] * HOURS, "tools": {}})
-            agent[outcome] += 1
-            bucket = HOURS - 1 - int((now - ts / 1000) // 3600)
-            agent["hourly"][max(0, min(HOURS - 1, bucket))] += 1
-            tool = clean_name(event.get("tool"))
-            agent["tools"][tool] = agent["tools"].get(tool, 0) + 1
-            targets = event.get("targets") if isinstance(event.get("targets"), list) else []
-            agent["recent"].append({
-                "ts": int(ts),
-                "tool": clean_name(event.get("tool")),
-                "outcome": outcome,
-                "target": tidy_path(targets[0]) if targets and isinstance(targets[0], str) else "",
-                "rule": short((event.get("rules") or [""])[0]) if isinstance(event.get("rules"), list) else "",
-            })
-    for agent in per_agent.values():
-        agent["recent"] = sorted(agent["recent"], key=lambda e: -e["ts"])[:20]
-    return per_agent
+            for block in content:
+                if not isinstance(block, dict):
+                    continue
+                if entry.get("type") == "assistant" and block.get("type") == "tool_use":
+                    entries.append({"ts": stamp, "kind": "tool", "name": clean_name(block.get("name")),
+                                    "text": summarize(block.get("input")), "id": str(block.get("id") or "")})
+                elif entry.get("type") == "assistant" and block.get("type") == "text" and str(block.get("text") or "").strip():
+                    entries.append({"ts": stamp, "kind": "message", "name": "message",
+                                    "text": printable(" ".join(str(block["text"]).split()), 300), "id": ""})
+                elif entry.get("type") == "user" and block.get("type") == "tool_result":
+                    text = block.get("content")
+                    if isinstance(text, list):
+                        text = " ".join(str(c.get("text", "")) for c in text if isinstance(c, dict))
+                    results[str(block.get("tool_use_id") or "")] = (bool(block.get("is_error")), str(text or "")[:500])
+        else:
+            payload = entry.get("payload") if isinstance(entry.get("payload"), dict) else {}
+            kind = payload.get("type")
+            if entry.get("type") != "response_item":
+                continue
+            if kind in CODEX_CALL_TYPES:
+                name = CODEX_CALL_TYPES[kind] or clean_name(payload.get("name"), kind)
+                args = payload.get("arguments", payload.get("input", payload.get("action")))
+                entries.append({"ts": stamp, "kind": "tool", "name": name, "text": summarize(args),
+                                "id": str(payload.get("call_id") or payload.get("id") or "")})
+            elif kind == "message" and payload.get("role") == "assistant":
+                parts = payload.get("content") if isinstance(payload.get("content"), list) else []
+                text = " ".join(str(p.get("text", "")) for p in parts if isinstance(p, dict))
+                if text.strip():
+                    entries.append({"ts": stamp, "kind": "message", "name": "message",
+                                    "text": printable(" ".join(text.split()), 300), "id": ""})
+            elif kind in ("function_call_output", "custom_tool_call_output"):
+                output = payload.get("output")
+                results[str(payload.get("call_id") or "")] = (False, str(output or "")[:500])
+    return entries, results
+
+
+def find_call(entries, event):
+    """Index of the logged call the event is about: by the tool call's id, else
+    the nearest call of the same tool within a minute."""
+    use_id = str(event.get("toolUseId") or "")
+    if use_id:
+        for i, e in enumerate(entries):
+            if e["kind"] == "tool" and e["id"] == use_id:
+                return i
+    ts = event["ts"] / 1000
+    best, gap = None, 60.0
+    for i, e in enumerate(entries):
+        if e["kind"] == "tool" and e["ts"] is not None and e["name"] == event.get("tool") and abs(e["ts"] - ts) < gap:
+            best, gap = i, abs(e["ts"] - ts)
+    return best
+
+
+def resolution(event, cache):
+    """What came of the call: stopped, went ahead, or for an ask what the person
+    answered, read from the session log when the log shows it."""
+    outcome = event["outcome"]
+    if outcome == "block":
+        return "stopped"
+    if outcome == "flag":
+        return "wentAhead"
+    path = transcript_of(event)
+    if path is None:
+        return "unknown"
+    if path not in cache:
+        cache[path] = session_entries(event.get("agent"), path)
+    entries, results = cache[path]
+    i = find_call(entries, event)
+    if i is None:
+        return "unknown"
+    result = results.get(entries[i]["id"])
+    if result is None:
+        return "pending" if time.time() - event["ts"] / 1000 < 600 else "unknown"
+    is_error, text = result
+    return "denied" if is_error and DENIED.search(text) else "allowed"
+
+
+def guarded_item(event, cache):
+    agent = str(event.get("agent") or "")
+    tool = clean_name(event.get("tool"))
+    return {
+        "id": event["id"],
+        "ts": int(event["ts"]),
+        "agent": agent if agent in ("claude", "codex") else "other",
+        "tool": tool,
+        "category": category(tool),
+        "outcome": event["outcome"],
+        "target": target_of(event),
+        "rule": rule_of(event),
+        "resolution": resolution(event, cache),
+    }
+
+
+def guard_summary(window):
+    """Per agent: counts, the share of each bucket and tool; overall: the list
+    of guarded actions, newest first, and hits per rule pattern."""
+    per_agent, items, hits, builtin_hits = {}, [], {}, 0
+    cache = {}
+    for event in read_events(window.since):
+        agent = per_agent.setdefault(str(event.get("agent")), {
+            "block": 0, "ask": 0, "flag": 0, "hourly": [0] * window.buckets, "tools": {}})
+        agent[event["outcome"]] += 1
+        agent["hourly"][window.bucket(event["ts"] / 1000)] += 1
+        tool = clean_name(event.get("tool"))
+        agent["tools"][tool] = agent["tools"].get(tool, 0) + 1
+        rule = rule_of(event)
+        if rule["builtin"]:
+            builtin_hits += 1
+        for pattern in event.get("rules") if isinstance(event.get("rules"), list) else []:
+            key = short(pattern) or ""
+            hits[key] = hits.get(key, 0) + 1
+        items.append(event)
+    items = sorted(items, key=lambda e: -e["ts"])[:MAX_GUARDED]
+    return per_agent, [guarded_item(e, cache) for e in items], hits, builtin_hits
+
+
+def event_detail(event_id):
+    """Everything the detail view shows for one guarded action."""
+    if not EVENT_ID.match(event_id or ""):
+        return {"error": "Unknown action."}
+    event = next((e for e in read_events(0) if e["id"] == event_id), None)
+    if event is None:
+        return {"error": "That action is no longer in the guard's log."}
+    cache = {}
+    item = guarded_item(event, cache)
+    tool_input = event.get("input") if isinstance(event.get("input"), (dict, list, str)) else None
+    detail = {
+        "event": item,
+        "input": json.dumps(tool_input, indent=2)[:8000] if tool_input is not None else "",
+        "cwd": tidy_path(event.get("cwd")) if isinstance(event.get("cwd"), str) and event.get("cwd") else "",
+        "mode": short(event.get("mode")) or "",
+        "session": None,
+        "around": [],
+        "log": "",
+    }
+    path = transcript_of(event)
+    if path is None:
+        return detail
+    if path not in cache:
+        cache[path] = session_entries(event.get("agent"), path)
+    entries, results = cache[path]
+    detail["log"] = tidy_path(path)
+    detail["logPath"] = str(path)
+    stamps = [e["ts"] for e in entries if e["ts"] is not None]
+    ts = event["ts"] / 1000
+    detail["session"] = {
+        "started": int(min(stamps) * 1000) if stamps else None,
+        "actions": sum(1 for e in entries if e["kind"] == "tool" and e["ts"] is not None and e["ts"] <= ts + 1),
+    }
+    i = find_call(entries, event)
+    if i is not None:
+        for j in range(max(0, i - 3), min(len(entries), i + 4)):
+            e = entries[j]
+            detail["around"].append({"ts": int(e["ts"] * 1000) if e["ts"] else None, "kind": e["kind"],
+                                     "name": e["name"], "text": e["text"], "current": j == i})
+    return detail
 
 
 def main():
+    args = sys.argv[1:]
+    if "--event" in args:
+        i = args.index("--event")
+        json.dump(event_detail(args[i + 1] if i + 1 < len(args) else ""), sys.stdout)
+        return
+    hours = HOURS
+    if "--hours" in args:
+        i = args.index("--hours")
+        hours = 168 if i + 1 < len(args) and args[i + 1] == "168" else HOURS
     now = time.time()
-    events = guard_events(now, now - HOURS * 3600)
-    since = now - HOURS * 3600
+    window = Window(now, hours)
+    per_agent, guarded, hits, builtin_hits = guard_summary(window)
+    empty = {"block": 0, "ask": 0, "flag": 0, "hourly": [0] * window.buckets, "tools": {}}
     agents = []
     for agent_id, name, scan, permissions in (
         ("claude", "Claude Code", scan_claude, claude_permissions),
         ("codex", "Codex", scan_codex, codex_permissions),
     ):
-        tally = Tally(agent_id, name, now, since)
+        tally = Tally(agent_id, name, window)
         try:
             scan(tally)
         except Exception as error:  # one broken agent must not hide the other
             print(f"{agent_id}: {error}", file=sys.stderr)
         record = tally.record()
-        guard = events.get(agent_id) or {"block": 0, "ask": 0, "flag": 0, "recent": [], "hourly": [0] * HOURS, "tools": {}}
+        guard = dict(per_agent.get(agent_id) or empty)
         # A flagged call is also in the session log, so it is part of the
         # counts already; clamp in case the two disagree at the window's edge.
         record["flaggedHourly"] = [min(f, n) for f, n in zip(guard.pop("hourly"), record["hourly"])]
@@ -547,9 +895,13 @@ def main():
     agents.sort(key=lambda a: -a["total"])
     json.dump({
         "generatedAt": int(now * 1000),
-        "hours": HOURS,
+        "hours": window.hours,
+        "bucketHours": window.bucket_hours,
         "total": sum(a["total"] for a in agents),
         "agents": agents,
+        "guarded": guarded,
+        "ruleHits": hits,
+        "builtinHits": builtin_hits,
     }, sys.stdout)
 
 

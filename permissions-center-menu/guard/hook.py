@@ -155,6 +155,8 @@ class Rule:
         self.access = raw.get("access") if raw.get("access") in ("any", "write") else "any"
         self.action = raw.get("action") if raw.get("action") in RANK else "block"
         self.reason = str(raw.get("reason") or "")[:200]
+        # A short label shared by a rule's patterns ("SSH keys"); older rules have only a reason.
+        self.name = str(raw.get("name") or ("Deckard itself" if self.id.startswith("builtin-") else "") or self.reason)[:80]
         expanded = expand(self.pattern)
         self.anywhere = expanded.startswith("**/")
         has_glob = any(ch in expanded for ch in "*?[")
@@ -439,20 +441,68 @@ def decide(rules, targets, shell_text):
     return hits
 
 
-def log_event(agent, payload, tool, hits, outcome):
+AGENT_NAMES = {"claude": "Claude Code", "codex": "Codex"}
+READ_TOOLS = {"Read", "Grep", "Glob", "LS", "NotebookRead", "read", "read_file", "view_image", "list_dir",
+              "grep", "glob", "find", "search", "list_files"}
+RUN_TOOLS = {"Bash", "BashOutput", "KillShell", "shell", "local_shell", "exec_command", "write_stdin",
+             "unified_exec", "shell_command"}
+
+
+def category(tool):
+    """read | run | edit | other: what kind of action a tool call is."""
+    if tool in WRITE_TOOLS:
+        return "edit"
+    if tool in READ_TOOLS:
+        return "read"
+    if tool in RUN_TOOLS:
+        return "run"
+    return "other"
+
+
+def bounded(value, depth=0):
+    """The tool's input, cut down to log: short strings, few items, shallow."""
+    if depth > 4:
+        return "…"
+    if isinstance(value, str):
+        return value if len(value) <= 2000 else value[:2000] + "…"
+    if isinstance(value, list):
+        return [bounded(v, depth + 1) for v in value[:30]]
+    if isinstance(value, dict):
+        return {str(k)[:80]: bounded(v, depth + 1) for k, v in list(value.items())[:30]}
+    return value if isinstance(value, (int, float, bool)) or value is None else str(value)[:200]
+
+
+def event_id(ts):
+    return f"{ts}-{os.getpid()}"
+
+
+def log_event(agent, payload, tool, hits, outcome, ts):
     try:
         STATE.mkdir(parents=True, exist_ok=True)
         if EVENTS.exists() and EVENTS.stat().st_size > MAX_EVENTS_BYTES:
             EVENTS.replace(EVENTS.with_suffix(".jsonl.1"))
+        worst = max(hits, key=lambda h: RANK[h[2]])
+        tool_input = bounded(payload.get("tool_input"))
+        text = json.dumps(tool_input)
         event = {
-            "ts": int(time.time() * 1000),
+            "id": event_id(ts),
+            "ts": ts,
             "agent": agent,
             "tool": str(tool)[:80],
             "outcome": outcome,
             "rules": sorted({h[0].pattern for h in hits})[:10],
+            "ruleIds": sorted({h[0].id for h in hits})[:10],
+            # The rule that decided: its name, pattern and action.
+            "rule": {"name": worst[0].name, "pattern": worst[0].pattern, "action": worst[0].action,
+                     "id": worst[0].id},
             "targets": sorted({str(h[1])[:300] for h in hits})[:10],
+            "target": str(worst[1])[:300],
             "session": str(payload.get("session_id") or "")[:80],
             "cwd": str(payload.get("cwd") or "")[:300],
+            "transcript": str(payload.get("transcript_path") or "")[:500],
+            "toolUseId": str(payload.get("tool_use_id") or "")[:120],
+            "mode": str(payload.get("permission_mode") or "")[:40],
+            "input": tool_input if len(text) <= 8000 else {"truncated": text[:8000]},
         }
         fd = os.open(EVENTS, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
         with os.fdopen(fd, "a") as handle:
@@ -461,16 +511,28 @@ def log_event(agent, payload, tool, hits, outcome):
         pass
 
 
-def notify(agent, tool, hits, outcome):
-    names = {"claude": "Claude Code", "codex": "Codex"}
+def describe(tool, target, outcome):
+    """One line for the notification: "Tried to read ~/.ssh/id_ed25519"."""
+    kind = category(tool)
+    present = {"read": "read", "edit": "edit", "run": "run a command on"}.get(kind, f"use {tool} on")
+    past = {"read": "Read", "edit": "Edited", "run": "Ran a command on"}.get(kind, f"Used {tool} on")
+    if outcome == "block":
+        return f"Tried to {present} {target}"
+    if outcome == "ask":
+        return f"Wants to {present} {target}"
+    return f"{past} {target}. It went ahead."
+
+
+def notify(agent, tool, hits, outcome, ts):
     verb = {"block": "Blocked", "ask": "Asked about", "flag": "Flagged"}[outcome]
-    target = str(hits[0][1])
+    worst = max(hits, key=lambda h: RANK[h[2]])
+    target = str(worst[1])
     if target.startswith(HOME):
         target = "~" + target[len(HOME):]
     # Paths come from the agent: escape markup, and never let the text start
     # with "-" where the notifier would read it as an option.
-    body = f"{tool} on {target[:160]}"
-    title = f"{verb}: {names.get(agent, agent)}"
+    body = describe(str(tool)[:60], target[:160], outcome) + (f"\nRule: {worst[0].name}" if worst[0].name else "")
+    title = f"{verb}: {AGENT_NAMES.get(agent, agent)}"
     if sys.platform == "darwin":
         # Title and body go in as arguments, never into the script's source.
         command = ["osascript", "-e", "on run argv", "-e",
@@ -481,7 +543,10 @@ def notify(agent, tool, hits, outcome):
         body = body.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         command = ["omarchy-notification-send", "-u", "normal" if outcome != "block" else "critical",
                    # The owl icon apply.py installs; the glyph shows if it's missing.
-                   "-i", "agent-guard-symbolic", "-g", "󰒃", "--app-name", "agent-guard", title, body]
+                   "-i", "agent-guard-symbolic", "-g", "󰒃", "--app-name", "agent-guard", title, body,
+                   # A click opens this action in the window. The id is ours: digits and a dash.
+                   "--exec", "omarchy-shell", "-q", "shell", "summon", "thomas.tool-calls",
+                   json.dumps({"page": "guarded", "event": event_id(ts)})]
     try:
         subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, start_new_session=True)
@@ -509,8 +574,9 @@ def main():
         return 0
 
     outcome = max((h[2] for h in hits), key=RANK.get)
-    log_event(agent, payload, tool, hits, outcome)
-    notify(agent, tool, hits, outcome)
+    ts = int(time.time() * 1000)
+    log_event(agent, payload, tool, hits, outcome, ts)
+    notify(agent, tool, hits, outcome, ts)
     worst = max(hits, key=lambda h: RANK[h[2]])
     why = f"{worst[0].pattern}" + (f" ({worst[0].reason})" if worst[0].reason else "")
     if outcome == "block":

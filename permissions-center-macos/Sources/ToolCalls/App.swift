@@ -8,11 +8,12 @@ struct ToolCallsApp: App {
     @StateObject private var stats = StatsModel.shared
 
     var body: some Scene {
-        // The bar widget: an icon and the 24-hour count; clicking it opens the
-        // popup card.
+        // The bar widget: the owl, with the 24-hour count in its tooltip;
+        // clicking it opens the popup card.
         MenuBarExtra {
             PopupView()
                 .environmentObject(stats)
+                .environmentObject(GuardModel.shared)
         } label: {
             Image(nsImage: Owl.image())
                 .help("\(stats.stats == nil ? "–" : Fmt.number(stats.total)) tool calls in the last 24 hours")

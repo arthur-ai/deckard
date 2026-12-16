@@ -47,11 +47,50 @@ public struct ProjectSetting: Equatable {
 }
 
 public struct Permissions: Equatable {
+    /// The agent's own settings file, ~-abbreviated.
+    public let file: String
     public let settings: [PermissionSetting]
     public let rules: [PermissionRule]
     public let projects: [ProjectSetting]
     public let projectKey: String // trust (Codex) | mode (Claude Code)
     public let hooks: Int
+}
+
+/// Calls per kind of action: read | run | edit | other.
+public struct Categories: Equatable {
+    public let read: Int
+    public let run: Int
+    public let edit: Int
+    public let other: Int
+    public var total: Int { read + run + edit + other }
+
+    public static let empty = Categories(read: 0, run: 0, edit: 0, other: 0)
+
+    public init(read: Int, run: Int, edit: Int, other: Int) {
+        self.read = read
+        self.run = run
+        self.edit = edit
+        self.other = other
+    }
+
+    /// Largest first; ties keep the order read, run, edit, other.
+    public var ordered: [CategoryCount] {
+        let all = [
+            CategoryCount(key: "read", label: "Read", count: read),
+            CategoryCount(key: "run", label: "Run", count: run),
+            CategoryCount(key: "edit", label: "Edit", count: edit),
+            CategoryCount(key: "other", label: "Other", count: other),
+        ]
+        return all.enumerated()
+            .sorted { $0.element.count != $1.element.count ? $0.element.count > $1.element.count : $0.offset < $1.offset }
+            .map(\.element)
+    }
+}
+
+public struct CategoryCount: Equatable {
+    public let key: String
+    public let label: String
+    public let count: Int
 }
 
 public struct AgentStats: Equatable {
@@ -60,20 +99,109 @@ public struct AgentStats: Equatable {
     public let total: Int
     public let flagged: Int
     public let sessions: Int
+    /// The local hour of the day (0-23) with the most calls; nil without calls.
+    public let busiestHour: Int?
+    public let categories: Categories
     public let tools: [ToolCount]
     public let otherTools: Int
-    /// 24 hourly counts, oldest first.
+    /// One count per bucket (Stats.buckets of them), oldest first.
     public let hourly: [Int]
-    /// The flagged share of each hour; each at most that hour's count.
+    /// The flagged share of each bucket; each at most that bucket's count.
     public let flaggedHourly: [Int]
     public let guardActivity: GuardActivity
     public let permissions: Permissions?
 }
 
+/// One action agent-guard blocked, asked about or flagged.
+public struct GuardedRuleRef: Equatable {
+    public let name: String
+    public let pattern: String
+    public let action: String     // block | ask | flag
+    public let builtin: Bool
+
+    /// The rule's name, else its pattern.
+    public var displayName: String { name.isEmpty ? pattern : name }
+}
+
+public struct GuardedItem: Equatable, Identifiable {
+    public let id: String
+    public let ts: Int64          // milliseconds since 1970
+    public let agent: String      // claude | codex | other
+    public let tool: String
+    public let category: String   // read | run | edit | other
+    public let outcome: String    // block | ask | flag
+    public let target: String
+    public let rule: GuardedRuleRef
+    /// stopped | wentAhead | allowed | denied | pending | unknown
+    public let resolution: String
+}
+
+public struct AxisLabel: Equatable {
+    public let index: Int
+    public let text: String
+}
+
 public struct Stats: Equatable {
     public let generatedAt: Int64 // milliseconds since 1970
+    public let hours: Int         // 24 | 168
+    public let bucketHours: Int   // 1 | 6
     public let total: Int
     public let agents: [AgentStats]
+    /// Newest first.
+    public let guarded: [GuardedItem]
+    /// Guard hits per rule pattern in the window.
+    public let ruleHits: [String: Int]
+    /// Hits on the guard's own always-on rules.
+    public let builtinHits: Int
+
+    /// How many buckets each agent's hourly list has.
+    public var buckets: Int { max(1, hours / max(1, bucketHours)) }
+
+    /// The start of the window, in milliseconds since 1970.
+    public var windowStart: Int64 { generatedAt - Int64(hours) * 3_600_000 }
+
+    /// The start of bucket `index`, in milliseconds since 1970.
+    public func bucketStart(_ index: Int) -> Int64 {
+        generatedAt - Int64(buckets - index) * Int64(bucketHours) * 3_600_000
+    }
+
+    /// Guarded items newer than `hours` hours before generatedAt.
+    public func recentGuarded(hours: Int) -> [GuardedItem] {
+        let since = generatedAt - Int64(hours) * 3_600_000
+        return guarded.filter { $0.ts >= since }
+    }
+
+    /// Each bucket's guarded calls over all agents.
+    public var flaggedPerBucket: [Int] {
+        (0..<buckets).map { i in agents.reduce(0) { $0 + (i < $1.flaggedHourly.count ? $1.flaggedHourly[i] : 0) } }
+    }
+
+    /// Each bucket's calls over all agents.
+    public var totalPerBucket: [Int] {
+        (0..<buckets).map { i in agents.reduce(0) { $0 + (i < $1.hourly.count ? $1.hourly[i] : 0) } }
+    }
+
+    /// X-axis labels for the activity chart: every third hour for a day,
+    /// the weekday where each day starts for a week.
+    public func axisLabels(timeZone: TimeZone = .current) -> [AxisLabel] {
+        var labels: [AxisLabel] = []
+        for i in 0..<buckets {
+            let start = bucketStart(i)
+            if hours <= 24 {
+                if i % 3 == 0 {
+                    labels.append(AxisLabel(index: i, text: Fmt.pattern("HH", ms: start, timeZone: timeZone) + ":00"))
+                }
+            } else if i > 0 && !Fmt.sameDay(start, bucketStart(i - 1), timeZone: timeZone) {
+                labels.append(AxisLabel(index: i, text: Fmt.pattern("EEE", ms: start, timeZone: timeZone)))
+            }
+        }
+        return labels
+    }
+
+    /// Guard hits over a group of patterns.
+    public func hits(_ patterns: [String]) -> Int {
+        patterns.reduce(0) { $0 + (ruleHits[$1] ?? 0) }
+    }
 }
 
 public enum ParseError: Error {
@@ -108,6 +236,23 @@ enum Clean {
     }
 }
 
+extension Clean {
+    static func outcome(_ value: Any?) -> String? {
+        let outcome = text(value, max: 10)
+        return ["block", "ask", "flag"].contains(outcome) ? outcome : nil
+    }
+
+    static func ms(_ value: Any?) -> Int64 {
+        Int64(count(value, cap: 1e15))
+    }
+
+    /// A list of counts padded or cut to `length`.
+    static func counts(_ value: Any?, length: Int) -> [Int] {
+        let raw = (value as? [Any]) ?? []
+        return (0..<length).map { $0 < raw.count ? count(raw[$0]) : 0 }
+    }
+}
+
 extension Stats {
     /// Parse collect.py's output. Throws when it isn't the expected shape.
     public static func parse(_ data: Data) throws -> Stats {
@@ -115,51 +260,77 @@ extension Stats {
               let rawAgents = root["agents"] as? [Any]
         else { throw ParseError.badShape }
 
+        let hours = Clean.count(root["hours"]) == 168 ? 168 : 24
+        let rawBucket = Clean.count(root["bucketHours"])
+        let bucketHours = rawBucket >= 1 && rawBucket <= 24 && hours % rawBucket == 0 ? rawBucket : (hours == 168 ? 6 : 1)
+        let buckets = hours / bucketHours
+
         var agents: [AgentStats] = []
         var total = 0
         for item in rawAgents.prefix(16) {
             let a = (item as? [String: Any]) ?? [:]
-            let tools = Clean.list(a["tools"], max: 40).map { t -> ToolCount in
-                let n = Clean.count(t["count"])
-                return ToolCount(name: Clean.text(t["name"], max: 80), count: n,
-                                 flagged: min(Clean.count(t["flagged"]), n))
-            }
-            let rawHourly = a["hourly"] as? [Any]
-            let rawFlagged = a["flaggedHourly"] as? [Any]
-            var hourly: [Int] = []
-            var flaggedHourly: [Int] = []
-            for h in 0..<24 {
-                let n = rawHourly.map { h < $0.count ? Clean.count($0[h]) : 0 } ?? 0
-                let f = rawFlagged.map { h < $0.count ? Clean.count($0[h]) : 0 } ?? 0
-                hourly.append(n)
-                flaggedHourly.append(min(f, n))
-            }
-            let agentTotal = Clean.count(a["total"])
-            agents.append(AgentStats(
-                id: Clean.text(a["id"], max: 32),
-                name: Clean.text(a["name"], max: 40),
-                total: agentTotal,
-                flagged: min(Clean.count(a["flagged"]), agentTotal),
-                sessions: Clean.count(a["sessions"], cap: 100_000),
-                tools: tools,
-                otherTools: Clean.count(a["otherTools"]),
-                hourly: hourly,
-                flaggedHourly: flaggedHourly,
-                guardActivity: parseGuardActivity(a["guard"]),
-                permissions: parsePermissions(a["permissions"])
-            ))
-            total += agentTotal
+            let agent = parseAgent(a, buckets: buckets)
+            agents.append(agent)
+            total += agent.total
         }
-        return Stats(generatedAt: Int64(Clean.count(root["generatedAt"], cap: 1e15)), total: total, agents: agents)
+
+        var guarded: [GuardedItem] = []
+        for g in Clean.list(root["guarded"], max: 200) {
+            if let item = GuardedItem.parse(g) { guarded.append(item) }
+        }
+
+        var ruleHits: [String: Int] = [:]
+        if let hits = root["ruleHits"] as? [String: Any] {
+            for (pattern, n) in hits.prefix(500) {
+                ruleHits[String(pattern.prefix(300))] = Clean.count(n)
+            }
+        }
+
+        return Stats(generatedAt: Clean.ms(root["generatedAt"]), hours: hours, bucketHours: bucketHours,
+                     total: total, agents: agents, guarded: guarded, ruleHits: ruleHits,
+                     builtinHits: Clean.count(root["builtinHits"]))
+    }
+
+    static func parseAgent(_ a: [String: Any], buckets: Int) -> AgentStats {
+        let tools = Clean.list(a["tools"], max: 40).map { t -> ToolCount in
+            let n = Clean.count(t["count"])
+            return ToolCount(name: Clean.text(t["name"], max: 80), count: n,
+                             flagged: min(Clean.count(t["flagged"]), n))
+        }
+        let hourly = Clean.counts(a["hourly"], length: buckets)
+        let flaggedRaw = Clean.counts(a["flaggedHourly"], length: buckets)
+        let flaggedHourly = zip(flaggedRaw, hourly).map { min($0, $1) }
+        let c = (a["categories"] as? [String: Any]) ?? [:]
+        let categories = Categories(read: Clean.count(c["read"]), run: Clean.count(c["run"]),
+                                    edit: Clean.count(c["edit"]), other: Clean.count(c["other"]))
+        var busiest: Int?
+        if let n = a["busiestHour"] as? NSNumber, n.doubleValue >= 0, n.doubleValue < 24 {
+            busiest = Int(n.doubleValue)
+        }
+        let agentTotal = Clean.count(a["total"])
+        return AgentStats(
+            id: Clean.text(a["id"], max: 32),
+            name: Clean.text(a["name"], max: 40),
+            total: agentTotal,
+            flagged: min(Clean.count(a["flagged"]), agentTotal),
+            sessions: Clean.count(a["sessions"], cap: 100_000),
+            busiestHour: busiest,
+            categories: categories,
+            tools: tools,
+            otherTools: Clean.count(a["otherTools"]),
+            hourly: hourly,
+            flaggedHourly: flaggedHourly,
+            guardActivity: parseGuardActivity(a["guard"]),
+            permissions: parsePermissions(a["permissions"])
+        )
     }
 
     static func parseGuardActivity(_ value: Any?) -> GuardActivity {
         guard let g = value as? [String: Any] else { return .empty }
         var recent: [GuardEvent] = []
         for e in Clean.list(g["recent"], max: 20) {
-            let outcome = Clean.text(e["outcome"], max: 10)
-            guard ["block", "ask", "flag"].contains(outcome) else { continue }
-            recent.append(GuardEvent(ts: Int64(Clean.count(e["ts"], cap: 1e15)), tool: Clean.text(e["tool"], max: 80),
+            guard let outcome = Clean.outcome(e["outcome"]) else { continue }
+            recent.append(GuardEvent(ts: Clean.ms(e["ts"]), tool: Clean.text(e["tool"], max: 80),
                                      outcome: outcome, target: Clean.text(e["target"], max: 200),
                                      rule: Clean.text(e["rule"], max: 200)))
         }
@@ -186,10 +357,97 @@ extension Stats {
         let projects = Clean.list(p["projects"], max: 100).map {
             ProjectSetting(path: Clean.text($0["path"], max: 200), value: Clean.text($0["value"], max: 40))
         }
-        return Permissions(settings: settings, rules: rules, projects: projects,
+        return Permissions(file: Clean.text(p["file"], max: 300), settings: settings, rules: rules, projects: projects,
                            projectKey: (p["projectKey"] as? String) == "trust" ? "trust" : "mode",
                            hooks: Clean.count(p["hooks"], cap: 1000))
     }
+}
+
+extension GuardedItem {
+    /// One `guarded` entry; nil when its outcome isn't one the guard makes.
+    static func parse(_ g: [String: Any]) -> GuardedItem? {
+        guard let outcome = Clean.outcome(g["outcome"]) else { return nil }
+        let r = (g["rule"] as? [String: Any]) ?? [:]
+        let agent = Clean.text(g["agent"], max: 10)
+        let category = Clean.text(g["category"], max: 10)
+        let resolutions = ["stopped", "wentAhead", "allowed", "denied", "pending", "unknown"]
+        let resolution = Clean.text(g["resolution"], max: 12)
+        return GuardedItem(
+            id: Clean.text(g["id"], max: 40),
+            ts: Clean.ms(g["ts"]),
+            agent: ["claude", "codex"].contains(agent) ? agent : "other",
+            tool: Clean.text(g["tool"], max: 80),
+            category: ["read", "run", "edit"].contains(category) ? category : "other",
+            outcome: outcome,
+            target: Clean.text(g["target"], max: 300),
+            rule: GuardedRuleRef(name: Clean.text(r["name"], max: 200), pattern: Clean.text(r["pattern"], max: 300),
+                                 action: Clean.outcome(r["action"]) ?? outcome,
+                                 builtin: (r["builtin"] as? Bool) ?? false),
+            resolution: resolutions.contains(resolution) ? resolution : "unknown")
+    }
+}
+
+// ------------------------------------------------------------------ one action's detail
+
+public struct SessionInfo: Equatable {
+    public let started: Int64?    // milliseconds since 1970
+    public let actions: Int
+}
+
+/// A tool call or assistant message near the guarded call in its session log.
+public struct AroundEntry: Equatable {
+    public let ts: Int64?
+    public let kind: String       // tool | message
+    public let name: String
+    public let text: String
+    public let current: Bool
+}
+
+/// `collect.py --event <id>`.
+public struct EventDetail: Equatable {
+    public let event: GuardedItem
+    /// The tool input as pretty JSON; "" when the guard didn't log it.
+    public let input: String
+    public let cwd: String
+    public let mode: String
+    public let session: SessionInfo?
+    public let around: [AroundEntry]
+    /// The session log, ~-abbreviated; "" when it wasn't found.
+    public let log: String
+    /// Its absolute path, for opening it; "" when it wasn't found.
+    public let logPath: String
+
+    /// Throws on output that isn't the expected shape; an {"error"} object
+    /// becomes DetailError.message.
+    public static func parse(_ object: [String: Any]) throws -> EventDetail {
+        if let error = object["error"], !(error is NSNull) {
+            throw DetailError.message(Clean.text(error, max: 300))
+        }
+        guard let rawEvent = object["event"] as? [String: Any], let event = GuardedItem.parse(rawEvent)
+        else { throw ParseError.badShape }
+        var session: SessionInfo?
+        if let s = object["session"] as? [String: Any] {
+            let started = Clean.ms(s["started"])
+            session = SessionInfo(started: started > 0 ? started : nil, actions: Clean.count(s["actions"]))
+        }
+        let around = Clean.list(object["around"], max: 20).map { e -> AroundEntry in
+            let ts = Clean.ms(e["ts"])
+            return AroundEntry(ts: ts > 0 ? ts : nil,
+                               kind: Clean.text(e["kind"], max: 10) == "message" ? "message" : "tool",
+                               name: Clean.text(e["name"], max: 80),
+                               text: Clean.text(e["text"], max: 400),
+                               current: (e["current"] as? Bool) ?? false)
+        }
+        let logPath = Clean.text(object["logPath"], max: 1000)
+        return EventDetail(event: event, input: Clean.text(object["input"], max: 8000),
+                           cwd: Clean.text(object["cwd"], max: 300), mode: Clean.text(object["mode"], max: 80),
+                           session: session, around: around, log: Clean.text(object["log"], max: 400),
+                           logPath: logPath.hasPrefix("/") ? logPath : "")
+    }
+}
+
+public enum DetailError: Error, Equatable {
+    case message(String)
 }
 
 // ------------------------------------------------------------------ guard
@@ -201,6 +459,24 @@ public struct GuardRule: Equatable {
     public let access: String     // any | write
     public let action: String     // block | ask | flag
     public let reason: String
+    /// A short name ("SSH keys"); older rules have none.
+    public let name: String
+
+    public init(id: String, pattern: String, access: String, action: String, reason: String, name: String = "") {
+        self.id = id
+        self.pattern = pattern
+        self.access = access
+        self.action = action
+        self.reason = reason
+        self.name = name
+    }
+
+    /// Its name, else its reason, else its pattern.
+    public var displayName: String {
+        if !name.isEmpty { return name }
+        if !reason.isEmpty { return reason }
+        return pattern
+    }
 }
 
 public struct GuardPolicy: Equatable {
@@ -248,12 +524,238 @@ public struct GuardStatus: Equatable {
     static func rules(_ value: Any?) -> [GuardRule] {
         Clean.list(value, max: 500).map { r in
             let access = Clean.text(r["access"], max: 10)
-            let action = Clean.text(r["action"], max: 10)
             return GuardRule(id: Clean.text(r["id"], max: 40), pattern: Clean.text(r["pattern"], max: 300),
                              access: access == "write" ? "write" : "any",
-                             action: ["block", "ask", "flag"].contains(action) ? action : "block",
-                             reason: Clean.text(r["reason"], max: 200))
+                             action: Clean.outcome(r["action"]) ?? "block",
+                             reason: Clean.text(r["reason"], max: 200),
+                             name: Clean.text(r["name"], max: 120))
         }
+    }
+}
+
+// ------------------------------------------------------------------ rule rows
+
+/// Rules with the same name, access and action, shown as one row.
+public struct RuleRow: Equatable {
+    public let name: String
+    public let access: String     // any | write
+    public let action: String     // block | ask | flag
+    public let ids: [String]
+    public let patterns: [String]
+
+    public var pathsText: String { patterns.joined(separator: " · ") }
+    public var writeOnly: Bool { access == "write" }
+}
+
+public struct ProposalRow: Equatable {
+    public enum Kind: String, Equatable {
+        case add, change, remove
+    }
+
+    public let kind: Kind
+    public let name: String
+    public let access: String
+    /// The proposed action; for a removal, the live rule's action.
+    public let action: String
+    /// The live action this row changes, when it differs; nil otherwise.
+    public let oldAction: String?
+    /// Proposed rule ids (add and change rows).
+    public let ids: [String]
+    /// Indexes into the proposal's remove list (remove rows).
+    public let removeIndexes: [Int]
+    public let patterns: [String]
+
+    public var pathsText: String { patterns.joined(separator: " · ") }
+}
+
+public enum RuleRows {
+    /// Group rules by (display name, access, action), in first-appearance order.
+    public static func group(_ rules: [GuardRule]) -> [RuleRow] {
+        groupIndexed(rules).map { group -> RuleRow in
+            let first = rules[group[0]]
+            return RuleRow(name: first.displayName, access: first.access, action: first.action,
+                           ids: group.map { rules[$0].id }, patterns: group.map { rules[$0].pattern })
+        }
+    }
+
+    /// The groups as lists of indexes into `rules`.
+    static func groupIndexed(_ rules: [GuardRule]) -> [[Int]] {
+        var order: [String] = []
+        var groups: [String: [Int]] = [:]
+        for (i, rule) in rules.enumerated() {
+            let key = rule.displayName + "\u{1F}" + rule.access + "\u{1F}" + rule.action
+            if groups[key] == nil {
+                order.append(key)
+                groups[key] = []
+            }
+            groups[key]?.append(i)
+        }
+        return order.compactMap { groups[$0] }
+    }
+
+    /// The review rows of a proposal against the live rules: ADD when none of
+    /// a group's patterns has a live rule, else CHANGE; then the removals.
+    public static func proposal(_ proposal: GuardProposal, live: [GuardRule]) -> [ProposalRow] {
+        var liveAction: [String: String] = [:]
+        for rule in live where liveAction[rule.pattern] == nil {
+            liveAction[rule.pattern] = rule.action
+        }
+        var rows: [ProposalRow] = []
+        for group in groupIndexed(proposal.rules) {
+            let rules = group.map { proposal.rules[$0] }
+            let first = rules[0]
+            let existing = rules.compactMap { liveAction[$0.pattern] }
+            let old = existing.first { $0 != first.action }
+            rows.append(ProposalRow(kind: existing.isEmpty ? .add : .change, name: first.displayName,
+                                    access: first.access, action: first.action, oldAction: old,
+                                    ids: rules.map(\.id), removeIndexes: [], patterns: rules.map(\.pattern)))
+        }
+        for group in groupIndexed(proposal.removals) {
+            let first = proposal.removals[group[0]]
+            rows.append(ProposalRow(kind: .remove, name: first.displayName, access: first.access,
+                                    action: first.action, oldAction: nil, ids: [], removeIndexes: group,
+                                    patterns: group.map { proposal.removals[$0].pattern }))
+        }
+        return rows
+    }
+}
+
+// ------------------------------------------------------------------ sentences
+
+public enum Words {
+    public static func agentName(_ id: String) -> String {
+        switch id {
+        case "claude": return "Claude Code"
+        case "codex": return "Codex"
+        default: return "An agent"
+        }
+    }
+
+    public static func actionName(_ action: String) -> String {
+        switch action {
+        case "ask": return "Ask"
+        case "flag": return "Flag"
+        default: return "Block"
+        }
+    }
+
+    static func verb(_ item: GuardedItem) -> String {
+        switch item.category {
+        case "read": return "read"
+        case "edit": return "edit"
+        case "run": return "run a command on"
+        default: return "use \(item.tool) on"
+        }
+    }
+
+    static func past(_ item: GuardedItem) -> String {
+        switch item.category {
+        case "read": return "read"
+        case "edit": return "edited"
+        case "run": return "ran a command on"
+        default: return "used \(item.tool) on"
+        }
+    }
+
+    /// "Claude Code tried to read", "Codex wanted to edit · you allowed it",
+    /// "Claude Code read".
+    public static func sentence(_ item: GuardedItem) -> String {
+        let agent = agentName(item.agent)
+        switch item.outcome {
+        case "block":
+            return "\(agent) tried to \(verb(item))"
+        case "ask":
+            let answer: String
+            switch item.resolution {
+            case "allowed": answer = " · you allowed it"
+            case "denied": answer = " · you denied it"
+            default: answer = ""
+            }
+            return "\(agent) wanted to \(verb(item))" + answer
+        default:
+            return "\(agent) \(past(item))"
+        }
+    }
+
+    /// The detail page's heading: the sentence and the path.
+    public static func heading(_ item: GuardedItem) -> String {
+        item.target.isEmpty ? sentence(item) : sentence(item) + " " + item.target
+    }
+
+    public static func outcome(_ resolution: String) -> String {
+        switch resolution {
+        case "stopped": return "Stopped"
+        case "wentAhead": return "Went ahead"
+        case "allowed": return "You allowed it"
+        case "denied": return "You denied it"
+        case "pending": return "Waiting for you"
+        default: return "Asked you"
+        }
+    }
+
+    public static func explanation(_ item: GuardedItem) -> String {
+        let agent = agentName(item.agent)
+        switch item.outcome {
+        case "block":
+            return "Stopped before it ran. \(agent) was told the path is protected."
+        case "ask":
+            switch item.resolution {
+            case "allowed": return "\(agent) was paused and you were asked. You allowed it."
+            case "denied": return "\(agent) was paused and you were asked. You denied it."
+            default: return "\(agent) was paused and you were asked."
+            }
+        default:
+            return "It went ahead, and you were told."
+        }
+    }
+
+    /// " · blocked" after the current call in "Around it in the session".
+    public static func outcomeVerb(_ outcome: String) -> String {
+        switch outcome {
+        case "block": return "blocked"
+        case "ask": return "asked about"
+        default: return "flagged"
+        }
+    }
+
+    /// What a Claude Code mode or Codex approval policy means.
+    public static func modeDescription(_ value: String) -> String {
+        switch value {
+        case "acceptEdits": return "Edits without asking"
+        case "plan": return "Plans only, changes nothing"
+        case "bypassPermissions": return "Never asks"
+        case "on-request": return "Asks when it needs more"
+        case "untrusted": return "Asks for anything not known safe"
+        case "on-failure": return "Asks when a sandboxed command fails"
+        case "never": return "Never asks"
+        default: return "Asks for most actions"
+        }
+    }
+}
+
+extension Permissions {
+    /// A setting's value; "" when it isn't set.
+    public func value(_ key: String) -> String {
+        settings.first { $0.key == key }?.value ?? ""
+    }
+
+    /// Allow rules from the user's own or the managed settings.
+    public var alwaysAllowed: [String] {
+        rules.filter { $0.decision == "allow" && ($0.scope == "user" || $0.scope == "managed") }.map(\.rule)
+    }
+
+    /// The MODE column: Claude Code's mode, Codex's approval policy.
+    public func modeText(agent: String) -> String {
+        let v = value(agent == "codex" ? "approval" : "mode")
+        return v.isEmpty ? "default" : v
+    }
+
+    public func sandboxText(agent: String) -> String {
+        let v = value("sandbox")
+        if v.isEmpty { return agent == "codex" ? "Default" : "Off" }
+        if v == "off" { return "Off" }
+        if v == "on" { return "On" }
+        return v
     }
 }
 
@@ -270,7 +772,48 @@ public enum Fmt {
     }
 
     public static func time(ms: Int64) -> String {
-        DateFormatter.localizedString(from: Date(timeIntervalSince1970: Double(ms) / 1000),
-                                      dateStyle: .none, timeStyle: .short)
+        DateFormatter.localizedString(from: date(ms), dateStyle: .none, timeStyle: .short)
+    }
+
+    static func date(_ ms: Int64) -> Date {
+        Date(timeIntervalSince1970: Double(ms) / 1000)
+    }
+
+    /// A fixed-format local time: "HH:mm", "HH:mm:ss", "EEE HH:mm", ...
+    public static func pattern(_ format: String, ms: Int64, timeZone: TimeZone = .current) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = format
+        return formatter.string(from: date(ms))
+    }
+
+    public static func hm(_ ms: Int64) -> String { pattern("HH:mm", ms: ms) }
+    public static func hms(_ ms: Int64) -> String { pattern("HH:mm:ss", ms: ms) }
+
+    /// "14:02" today, "Tue 14:02" on another day.
+    public static func shortStamp(_ ms: Int64, now: Int64, timeZone: TimeZone = .current) -> String {
+        sameDay(ms, now, timeZone: timeZone) ? pattern("HH:mm", ms: ms, timeZone: timeZone)
+            : pattern("EEE HH:mm", ms: ms, timeZone: timeZone)
+    }
+
+    /// "Today at 14:02:31", or "Tue 15 Dec at 14:02:31".
+    public static func longStamp(_ ms: Int64, now: Int64, timeZone: TimeZone = .current) -> String {
+        let day = sameDay(ms, now, timeZone: timeZone) ? "Today" : pattern("EEE d MMM", ms: ms, timeZone: timeZone)
+        return day + " at " + pattern("HH:mm:ss", ms: ms, timeZone: timeZone)
+    }
+
+    /// The Activity subtitle's start: "15:00 yesterday" for a day's window,
+    /// "Wednesday 15:00" for a week's.
+    public static func windowStart(_ ms: Int64, now: Int64, hours: Int, timeZone: TimeZone = .current) -> String {
+        if hours > 24 { return pattern("EEEE HH:mm", ms: ms, timeZone: timeZone) }
+        let time = pattern("HH:mm", ms: ms, timeZone: timeZone)
+        return time + (sameDay(ms, now, timeZone: timeZone) ? " today" : " yesterday")
+    }
+
+    public static func sameDay(_ a: Int64, _ b: Int64, timeZone: TimeZone = .current) -> Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar.isDate(date(a), inSameDayAs: date(b))
     }
 }

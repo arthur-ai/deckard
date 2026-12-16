@@ -45,6 +45,75 @@ final class StatsParsingTests: XCTestCase {
         XCTAssertEqual(codex.guardActivity, .empty)
     }
 
+    func testParsesWindowGuardedAndCategories() throws {
+        let json = """
+        {"generatedAt": 1797393211009, "hours": 168, "bucketHours": 6, "total": 3, "agents": [
+          {"id": "claude", "name": "Claude Code", "total": 3, "sessions": 1, "busiestHour": 14,
+           "categories": {"read": 1, "run": 2, "edit": 0, "other": -4},
+           "tools": [], "otherTools": 0, "hourly": [1, 2], "flaggedHourly": [5, 1],
+           "guard": {"block": 1, "ask": 0, "flag": 0},
+           "permissions": {"file": "~/.claude/settings.json", "settings": [], "rules": [], "projects": [],
+                           "projectKey": "mode", "hooks": 0}},
+          {"id": "codex", "name": "Codex", "total": 0, "busiestHour": null}
+        ],
+        "guarded": [
+          {"id": "1797393211009-ab", "ts": 1797393211009, "agent": "claude", "tool": "Read", "category": "read",
+           "outcome": "block", "target": "~/.ssh/id_ed25519",
+           "rule": {"name": "SSH keys", "pattern": "~/.ssh/**", "action": "block", "builtin": false},
+           "resolution": "stopped"},
+          {"id": "x", "ts": 1, "agent": "evil", "tool": "T", "category": "weird", "outcome": "ask",
+           "rule": "not an object", "resolution": "maybe"},
+          {"id": "y", "outcome": "explode"}
+        ],
+        "ruleHits": {"~/.ssh/**": 2, "~/x": -1}, "builtinHits": 3}
+        """
+        let stats = try Stats.parse(Data(json.utf8))
+        XCTAssertEqual(stats.hours, 168)
+        XCTAssertEqual(stats.bucketHours, 6)
+        XCTAssertEqual(stats.buckets, 28)
+        let claude = stats.agents[0]
+        XCTAssertEqual(claude.hourly.count, 28)
+        XCTAssertEqual(Array(claude.flaggedHourly.prefix(2)), [1, 1])   // at most that bucket's count
+        XCTAssertEqual(claude.busiestHour, 14)
+        XCTAssertEqual(claude.categories, Categories(read: 1, run: 2, edit: 0, other: 0))
+        XCTAssertEqual(claude.categories.ordered.map(\.key), ["run", "read", "edit", "other"])
+        XCTAssertEqual(claude.permissions?.file, "~/.claude/settings.json")
+        XCTAssertNil(stats.agents[1].busiestHour)
+
+        XCTAssertEqual(stats.guarded.count, 2)                // unknown outcome dropped
+        XCTAssertEqual(stats.guarded[0].rule, GuardedRuleRef(name: "SSH keys", pattern: "~/.ssh/**", action: "block", builtin: false))
+        XCTAssertEqual(stats.guarded[1].agent, "other")
+        XCTAssertEqual(stats.guarded[1].category, "other")
+        XCTAssertEqual(stats.guarded[1].resolution, "unknown")
+        XCTAssertEqual(stats.guarded[1].rule.action, "ask")   // the outcome, when the rule says nothing
+        XCTAssertEqual(stats.hits(["~/.ssh/**", "~/x", "~/none"]), 2)
+        XCTAssertEqual(stats.builtinHits, 3)
+        XCTAssertEqual(stats.recentGuarded(hours: 24).map(\.id), ["1797393211009-ab"])
+    }
+
+    func testOldOutputStillParses() throws {
+        // Without hours/bucketHours: a day in 24 hourly buckets; bad bucket sizes fall back.
+        let stats = try Stats.parse(Data("{\"agents\": [{\"hourly\": [1]}], \"bucketHours\": 7}".utf8))
+        XCTAssertEqual(stats.hours, 24)
+        XCTAssertEqual(stats.bucketHours, 1)
+        XCTAssertEqual(stats.agents[0].hourly.count, 24)
+        XCTAssertEqual(stats.guarded, [])
+        XCTAssertEqual(stats.agents[0].categories, .empty)
+    }
+
+    func testAxisLabels() throws {
+        let utc = TimeZone(identifier: "UTC")!
+        // 2026-12-16 14:30 UTC.
+        let now: Int64 = 1_797_431_400_000
+        let day = try Stats.parse(Data("{\"generatedAt\": \(now), \"agents\": []}".utf8))
+        let labels = day.axisLabels(timeZone: utc)
+        XCTAssertEqual(labels.count, 8)
+        XCTAssertEqual(labels[0], AxisLabel(index: 0, text: "14:00"))
+        XCTAssertEqual(labels[1], AxisLabel(index: 3, text: "17:00"))
+        let week = try Stats.parse(Data("{\"generatedAt\": \(now), \"hours\": 168, \"bucketHours\": 6, \"agents\": []}".utf8))
+        XCTAssertEqual(week.axisLabels(timeZone: utc).count, 7)
+    }
+
     func testRejectsWrongShape() {
         XCTAssertThrowsError(try Stats.parse(Data("[]".utf8)))
         XCTAssertThrowsError(try Stats.parse(Data("{\"agents\": 3}".utf8)))
@@ -64,14 +133,18 @@ final class GuardStatusTests: XCTestCase {
     func testParsesStatus() {
         let status = GuardStatus.parse([
             "enabled": true,
-            "policy": ["rules": [["id": "r1", "pattern": "~/.ssh", "access": "weird", "action": "flag", "reason": "keys"]]],
-            "proposed": ["summary": "s", "rules": [], "notes": ["check this"],
+            "policy": ["rules": [["id": "r1", "pattern": "~/.ssh", "access": "weird", "action": "flag", "reason": "keys"],
+                                 ["id": "r2", "pattern": "~/.aws", "access": "write", "action": "nope", "name": "Cloud"]]],
+            "proposed": ["summary": "s", "rules": [Any](), "notes": ["check this"],
                          "remove": [["pattern": "~/Downloads", "access": "any", "action": "block", "reason": "d"]]],
             "hooks": ["claude": true, "codex": false],
             "codexInstalled": true, "hasKey": false, "venvReady": true,
         ])
         XCTAssertTrue(status.enabled)
-        XCTAssertEqual(status.policy?.rules, [GuardRule(id: "r1", pattern: "~/.ssh", access: "any", action: "flag", reason: "keys")])
+        XCTAssertEqual(status.policy?.rules, [
+            GuardRule(id: "r1", pattern: "~/.ssh", access: "any", action: "flag", reason: "keys"),
+            GuardRule(id: "r2", pattern: "~/.aws", access: "write", action: "block", reason: "", name: "Cloud"),
+        ])
         XCTAssertEqual(status.proposal?.notes, ["check this"])
         XCTAssertEqual(status.proposal?.removals.map(\.pattern), ["~/Downloads"])
         XCTAssertTrue(status.hookClaude)
@@ -83,6 +156,177 @@ final class GuardStatusTests: XCTestCase {
         let status = GuardStatus.parse(["enabled": false, "policy": NSNull(), "proposed": NSNull()])
         XCTAssertNil(status.policy)
         XCTAssertNil(status.proposal)
+    }
+}
+
+final class EventDetailTests: XCTestCase {
+    func testParsesDetail() throws {
+        let detail = try EventDetail.parse([
+            "event": ["id": "1797393211009-ab", "ts": 1797393211009, "agent": "codex", "tool": "apply_patch",
+                      "category": "edit", "outcome": "ask", "target": "~/projects/api/.env",
+                      "rule": ["name": "Environment files", "pattern": "**/.env*", "action": "ask", "builtin": false],
+                      "resolution": "allowed"],
+            "input": "{\n  \"path\": \"x\"\n}", "cwd": "~/projects/api", "mode": "on-request",
+            "session": ["started": 1797390000000, "actions": 212],
+            "around": [["ts": 1797393200000, "kind": "tool", "name": "shell", "text": "ls", "current": false],
+                       ["ts": NSNull(), "kind": "message", "name": "message", "text": "hi", "current": true]],
+            "log": "~/.codex/sessions/a.jsonl", "logPath": "/Users/me/.codex/sessions/a.jsonl",
+        ])
+        XCTAssertEqual(detail.event.agent, "codex")
+        XCTAssertEqual(detail.session, SessionInfo(started: 1797390000000, actions: 212))
+        XCTAssertEqual(detail.around.count, 2)
+        XCTAssertNil(detail.around[1].ts)
+        XCTAssertTrue(detail.around[1].current)
+        XCTAssertEqual(detail.around[1].kind, "message")
+        XCTAssertEqual(detail.logPath, "/Users/me/.codex/sessions/a.jsonl")
+    }
+
+    func testNoLogAndErrors() throws {
+        let detail = try EventDetail.parse([
+            "event": ["id": "a", "ts": 1, "outcome": "flag", "rule": [String: Any]()],
+            "input": "", "session": NSNull(), "around": [Any](), "log": "", "logPath": "relative/path",
+        ])
+        XCTAssertNil(detail.session)
+        XCTAssertEqual(detail.logPath, "")     // only absolute paths are opened
+        XCTAssertThrowsError(try EventDetail.parse(["error": "That action is no longer in the guard's log."])) { error in
+            XCTAssertEqual(error as? DetailError, .message("That action is no longer in the guard's log."))
+        }
+        XCTAssertThrowsError(try EventDetail.parse(["event": "nope"]))
+    }
+}
+
+final class RuleRowTests: XCTestCase {
+    private func rule(_ id: String, _ pattern: String, name: String = "", access: String = "any",
+                      action: String = "block", reason: String = "") -> GuardRule {
+        GuardRule(id: id, pattern: pattern, access: access, action: action, reason: reason, name: name)
+    }
+
+    func testDisplayName() {
+        XCTAssertEqual(rule("r1", "~/x", name: "N", reason: "R").displayName, "N")
+        XCTAssertEqual(rule("r1", "~/x", reason: "R").displayName, "R")
+        XCTAssertEqual(rule("r1", "~/x").displayName, "~/x")
+    }
+
+    func testGroupsRules() {
+        let rows = RuleRows.group([
+            rule("r1", "~/.aws/**", name: "Cloud credentials"),
+            rule("r2", "~/.ssh/**", name: "SSH keys"),
+            rule("r3", "~/.config/gcloud/**", name: "Cloud credentials"),
+            rule("r4", "~/.config/gcloud/x", name: "Cloud credentials", access: "write"),
+            rule("r5", "~/old", reason: "Old"),
+        ])
+        XCTAssertEqual(rows.map(\.name), ["Cloud credentials", "SSH keys", "Cloud credentials", "Old"])
+        XCTAssertEqual(rows[0].ids, ["r1", "r3"])
+        XCTAssertEqual(rows[0].pathsText, "~/.aws/** · ~/.config/gcloud/**")
+        XCTAssertTrue(rows[2].writeOnly)
+        XCTAssertFalse(rows[0].writeOnly)
+    }
+
+    func testProposalRows() {
+        let live = [
+            rule("r1", "~/Documents/Taxes/**", name: "Tax documents", action: "flag"),
+            rule("r2", "~/Downloads/scans/**", name: "Old scans"),
+            rule("r3", "~/.ssh/**", name: "SSH keys"),
+        ]
+        let proposal = GuardProposal(
+            summary: "s",
+            rules: [
+                rule("r1", "~/.mozilla/**", name: "Browser profiles"),
+                rule("r2", "~/.config/chromium/**", name: "Browser profiles"),
+                rule("r3", "~/Documents/Taxes/**", name: "Tax documents", action: "block"),
+                rule("r4", "~/.ssh/**", name: "SSH keys"),
+            ],
+            removals: [rule("", "~/Downloads/scans/**", name: "Old scans"), rule("", "~/a", name: "A"),
+                       rule("", "~/Downloads/scans/x", name: "Old scans")],
+            notes: [])
+        let rows = RuleRows.proposal(proposal, live: live)
+        XCTAssertEqual(rows.map(\.kind), [.add, .change, .change, .remove, .remove])
+        XCTAssertEqual(rows[0].ids, ["r1", "r2"])
+        XCTAssertNil(rows[0].oldAction)
+        XCTAssertEqual(rows[1].oldAction, "flag")     // Flag → Block
+        XCTAssertEqual(rows[1].action, "block")
+        XCTAssertNil(rows[2].oldAction)               // same action: no arrow
+        XCTAssertEqual(rows[3].removeIndexes, [0, 2])
+        XCTAssertEqual(rows[3].name, "Old scans")
+        XCTAssertEqual(rows[4].removeIndexes, [1])
+    }
+
+    func testGuardCommands() {
+        XCTAssertEqual(GuardCommand.removeRule(["r1", "r3"]), ["remove-rule", "r1,r3"])
+        XCTAssertEqual(GuardCommand.proposalSet(["r1", "r2"], action: "ask"), ["proposal-set", "r1,r2", "ask"])
+        XCTAssertEqual(GuardCommand.proposalKeep([0, 2]), ["proposal-keep", "0,2"])
+        XCTAssertEqual(Scripts.collectArguments(hours: 168), ["--hours", "168"])
+        XCTAssertEqual(Scripts.collectArguments(hours: 24), [])
+    }
+}
+
+final class WordsTests: XCTestCase {
+    private func item(agent: String = "claude", tool: String = "Read", category: String = "read",
+                      outcome: String = "block", resolution: String = "stopped") -> GuardedItem {
+        GuardedItem(id: "1", ts: 0, agent: agent, tool: tool, category: category, outcome: outcome,
+                    target: "~/.ssh/id_ed25519",
+                    rule: GuardedRuleRef(name: "SSH keys", pattern: "~/.ssh/**", action: outcome, builtin: false),
+                    resolution: resolution)
+    }
+
+    func testSentences() {
+        XCTAssertEqual(Words.sentence(item()), "Claude Code tried to read")
+        XCTAssertEqual(Words.heading(item()), "Claude Code tried to read ~/.ssh/id_ed25519")
+        XCTAssertEqual(Words.sentence(item(agent: "codex", tool: "apply_patch", category: "edit", outcome: "ask", resolution: "allowed")),
+                       "Codex wanted to edit · you allowed it")
+        XCTAssertEqual(Words.sentence(item(category: "run", outcome: "ask", resolution: "denied")),
+                       "Claude Code wanted to run a command on · you denied it")
+        XCTAssertEqual(Words.sentence(item(outcome: "ask", resolution: "pending")), "Claude Code wanted to read")
+        XCTAssertEqual(Words.sentence(item(outcome: "flag")), "Claude Code read")
+        XCTAssertEqual(Words.sentence(item(category: "edit", outcome: "flag")), "Claude Code edited")
+        XCTAssertEqual(Words.sentence(item(category: "run", outcome: "flag")), "Claude Code ran a command on")
+        XCTAssertEqual(Words.sentence(item(tool: "WebFetch", category: "other", outcome: "flag")), "Claude Code used WebFetch on")
+        XCTAssertEqual(Words.sentence(item(tool: "WebFetch", category: "other")), "Claude Code tried to use WebFetch on")
+    }
+
+    func testOutcomesAndExplanations() {
+        XCTAssertEqual(Words.outcome("stopped"), "Stopped")
+        XCTAssertEqual(Words.outcome("wentAhead"), "Went ahead")
+        XCTAssertEqual(Words.outcome("allowed"), "You allowed it")
+        XCTAssertEqual(Words.outcome("denied"), "You denied it")
+        XCTAssertEqual(Words.outcome("pending"), "Waiting for you")
+        XCTAssertEqual(Words.outcome("unknown"), "Asked you")
+        XCTAssertEqual(Words.explanation(item()), "Stopped before it ran. Claude Code was told the path is protected.")
+        XCTAssertEqual(Words.explanation(item(outcome: "ask", resolution: "allowed")),
+                       "Claude Code was paused and you were asked. You allowed it.")
+        XCTAssertEqual(Words.explanation(item(outcome: "ask", resolution: "unknown")),
+                       "Claude Code was paused and you were asked.")
+        XCTAssertEqual(Words.explanation(item(outcome: "flag")), "It went ahead, and you were told.")
+    }
+
+    func testPermissionsText() {
+        let codex = Permissions(file: "~/.codex/config.toml",
+                                settings: [PermissionSetting(key: "approval", value: "on-request"),
+                                           PermissionSetting(key: "sandbox", value: "")],
+                                rules: [PermissionRule(decision: "allow", rule: "uv run", scope: "user"),
+                                        PermissionRule(decision: "allow", rule: "x", scope: "~/proj"),
+                                        PermissionRule(decision: "deny", rule: "y", scope: "user")],
+                                projects: [], projectKey: "trust", hooks: 0)
+        XCTAssertEqual(codex.modeText(agent: "codex"), "on-request")
+        XCTAssertEqual(Words.modeDescription("on-request"), "Asks when it needs more")
+        XCTAssertEqual(codex.sandboxText(agent: "codex"), "Default")
+        XCTAssertEqual(codex.alwaysAllowed, ["uv run"])
+        let claude = Permissions(file: "", settings: [PermissionSetting(key: "mode", value: ""),
+                                                      PermissionSetting(key: "sandbox", value: "off")],
+                                 rules: [], projects: [], projectKey: "mode", hooks: 0)
+        XCTAssertEqual(claude.modeText(agent: "claude"), "default")
+        XCTAssertEqual(Words.modeDescription("default"), "Asks for most actions")
+        XCTAssertEqual(claude.sandboxText(agent: "claude"), "Off")
+    }
+
+    func testStamps() {
+        let utc = TimeZone(identifier: "UTC")!
+        let now: Int64 = 1_797_431_400_000          // Wed 2026-12-16 14:30 UTC
+        XCTAssertEqual(Fmt.shortStamp(now - 60_000, now: now, timeZone: utc), "14:29")
+        XCTAssertEqual(Fmt.shortStamp(now - 86_400_000, now: now, timeZone: utc), "Tue 14:30")
+        XCTAssertEqual(Fmt.longStamp(now, now: now, timeZone: utc), "Today at 14:30:00")
+        XCTAssertEqual(Fmt.windowStart(now - 86_400_000, now: now, hours: 24, timeZone: utc), "14:30 yesterday")
+        XCTAssertEqual(Fmt.windowStart(now - 7 * 86_400_000, now: now, hours: 168, timeZone: utc), "Wednesday 14:30")
     }
 }
 
@@ -107,6 +351,20 @@ final class CollectorTests: XCTestCase {
         XCTAssertEqual(result.status, 0, result.stderr)
         let stats = try Stats.parse(Data(result.stdout.utf8))
         XCTAssertEqual(Set(stats.agents.map(\.id)), ["claude", "codex"])
+    }
+
+    func testWeekOutputParses() async throws {
+        let result = await Scripts.collect(hours: 168)
+        XCTAssertEqual(result.status, 0, result.stderr)
+        let stats = try Stats.parse(Data(result.stdout.utf8))
+        XCTAssertEqual(stats.hours, 168)
+        XCTAssertEqual(stats.agents.first?.hourly.count, 28)
+    }
+
+    func testUnknownEventIsAnError() async throws {
+        let result = await Scripts.event(id: "0000000000-zz")
+        let object = try XCTUnwrap(result.object)
+        XCTAssertThrowsError(try EventDetail.parse(object))
     }
 
     func testGuardStatusRuns() async {
