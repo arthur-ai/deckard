@@ -37,6 +37,8 @@ Item {
   readonly property color fg: Commons.Color.foreground
   readonly property color bg: Commons.Color.background
   readonly property color accent: Commons.Color.accent
+  // Calls agent-guard blocked, asked about or flagged: the theme's red.
+  readonly property color flagged: Commons.Color.urgent
 
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
   ToolStats { id: stats }
@@ -210,15 +212,27 @@ Item {
                     Item {
                       required property int modelData
                       required property int index
+                      readonly property int flaggedCount: agentSection.modelData.flaggedHourly[index]
                       width: hours.barWidth
                       height: hours.height
                       Rectangle {
+                        id: column
                         anchors.bottom: parent.bottom
                         width: parent.width
                         radius: Style.space(2)
                         height: modelData > 0 ? Math.max(Style.space(2), parent.height * modelData / agentSection.maxHour) : Style.space(1)
                         color: modelData > 0 ? root.accent : Qt.alpha(root.fg, 0.15)
                         Behavior on height { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
+
+                        // The hour's flagged share, at the top of the column.
+                        Rectangle {
+                          anchors.top: parent.top
+                          width: parent.width
+                          radius: parent.radius
+                          visible: flaggedCount > 0
+                          height: modelData > 0 ? Math.max(Style.space(2), parent.height * flaggedCount / modelData) : 0
+                          color: root.flagged
+                        }
                       }
                     }
                   }
@@ -260,6 +274,17 @@ Item {
                     radius: Style.space(3)
                     width: parent.width * modelData.count / agentSection.maxTool
                     color: Qt.alpha(root.accent, 0.18)
+
+                    // This tool's flagged share, at the bar's end.
+                    Rectangle {
+                      anchors.right: parent.right
+                      anchors.top: parent.top
+                      anchors.bottom: parent.bottom
+                      radius: parent.radius
+                      visible: modelData.flagged > 0
+                      width: modelData.count > 0 ? Math.max(Style.space(4), parent.width * modelData.flagged / modelData.count) : 0
+                      color: Qt.alpha(root.flagged, 0.55)
+                    }
                   }
                   Label {
                     anchors.verticalCenter: parent.verticalCenter

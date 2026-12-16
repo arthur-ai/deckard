@@ -7,7 +7,8 @@ Item {
   id: root
   visible: false
 
-  // { generatedAt, hours, total, agents: [{ id, name, total, sessions, tools: [{name, count}], otherTools, hourly: [24] }] }
+  // { generatedAt, hours, total, agents: [{ id, name, total, flagged, sessions, tools: [{name, count, flagged}], otherTools, hourly: [24], flaggedHourly: [24] }] }
+  // flagged counts are calls agent-guard blocked, asked about or flagged; each is at most its total.
   property var result: null
   property bool loading: collector.running
   property bool failed: false
@@ -91,21 +92,27 @@ Item {
       var a = parsed.agents[i] || {}
       var tools = []
       var src = Array.isArray(a.tools) ? a.tools : []
-      for (var j = 0; j < Math.min(src.length, 40); j++)
-        tools.push({ name: text(src[j] && src[j].name, 80), count: count(src[j] && src[j].count) })
-      var hourly = []
-      for (var h = 0; h < 24; h++)
+      for (var j = 0; j < Math.min(src.length, 40); j++) {
+        var n = count(src[j] && src[j].count)
+        tools.push({ name: text(src[j] && src[j].name, 80), count: n, flagged: Math.min(count(src[j] && src[j].flagged), n) })
+      }
+      var hourly = [], flaggedHourly = []
+      for (var h = 0; h < 24; h++) {
         hourly.push(Array.isArray(a.hourly) ? count(a.hourly[h]) : 0)
+        flaggedHourly.push(Math.min(Array.isArray(a.flaggedHourly) ? count(a.flaggedHourly[h]) : 0, hourly[h]))
+      }
       var agent = {
         guard: sanitizeGuard(a.guard),
         permissions: sanitizePermissions(a.permissions),
         id: text(a.id, 32),
         name: text(a.name, 40),
         total: count(a.total),
+        flagged: Math.min(count(a.flagged), count(a.total)),
         sessions: count(a.sessions, 100000),
         tools: tools,
         otherTools: count(a.otherTools),
-        hourly: hourly
+        hourly: hourly,
+        flaggedHourly: flaggedHourly
       }
       total += agent.total
       agents.push(agent)

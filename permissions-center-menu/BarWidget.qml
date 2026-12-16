@@ -129,6 +129,16 @@ BarWidget {
               width: root.maxAgentTotal > 0 ? Math.max(modelData.total > 0 ? height : 0, parent.width * modelData.total / root.maxAgentTotal) : 0
               color: Commons.Color.accent
               Behavior on width { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
+
+              // Calls agent-guard blocked, asked about or flagged, in red at the bar's end.
+              Rectangle {
+                anchors.right: parent.right
+                height: parent.height
+                radius: parent.radius
+                visible: modelData.flagged > 0
+                width: modelData.total > 0 ? Math.max(height, parent.width * modelData.flagged / modelData.total) : 0
+                color: Commons.Color.urgent
+              }
             }
           }
         }

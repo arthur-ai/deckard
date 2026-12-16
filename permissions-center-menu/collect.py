@@ -374,8 +374,10 @@ def codex_permissions():
     return perms
 
 
-def guard_events(since):
-    """agent-guard's log of blocked, asked and flagged calls, per agent."""
+def guard_events(now, since):
+    """agent-guard's log of blocked, asked and flagged calls, per agent, with
+    the same hourly buckets as the tool counts and a count per tool name so the
+    bars can show the flagged share of each."""
     state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "agent-guard"
     per_agent = {}
     for path in (state / "events.jsonl.1", state / "events.jsonl"):
@@ -388,8 +390,13 @@ def guard_events(since):
             outcome = event.get("outcome")
             if outcome not in ("block", "ask", "flag"):
                 continue
-            agent = per_agent.setdefault(str(event.get("agent")), {"block": 0, "ask": 0, "flag": 0, "recent": []})
+            agent = per_agent.setdefault(str(event.get("agent")), {
+                "block": 0, "ask": 0, "flag": 0, "recent": [], "hourly": [0] * HOURS, "tools": {}})
             agent[outcome] += 1
+            bucket = HOURS - 1 - int((now - ts / 1000) // 3600)
+            agent["hourly"][max(0, min(HOURS - 1, bucket))] += 1
+            tool = clean_name(event.get("tool"))
+            agent["tools"][tool] = agent["tools"].get(tool, 0) + 1
             targets = event.get("targets") if isinstance(event.get("targets"), list) else []
             agent["recent"].append({
                 "ts": int(ts),
@@ -405,7 +412,7 @@ def guard_events(since):
 
 def main():
     now = time.time()
-    events = guard_events(now - HOURS * 3600)
+    events = guard_events(now, now - HOURS * 3600)
     since = now - HOURS * 3600
     agents = []
     for agent_id, name, scan, permissions in (
@@ -418,7 +425,15 @@ def main():
         except Exception as error:  # one broken agent must not hide the other
             print(f"{agent_id}: {error}", file=sys.stderr)
         record = tally.record()
-        record["guard"] = events.get(agent_id) or {"block": 0, "ask": 0, "flag": 0, "recent": []}
+        guard = events.get(agent_id) or {"block": 0, "ask": 0, "flag": 0, "recent": [], "hourly": [0] * HOURS, "tools": {}}
+        # A flagged call is also in the session log, so it is part of the
+        # counts already; clamp in case the two disagree at the window's edge.
+        record["flaggedHourly"] = [min(f, n) for f, n in zip(guard.pop("hourly"), record["hourly"])]
+        flagged_tools = guard.pop("tools")
+        for tool in record["tools"]:
+            tool["flagged"] = min(flagged_tools.get(tool["name"], 0), tool["count"])
+        record["flagged"] = min(guard["block"] + guard["ask"] + guard["flag"], record["total"])
+        record["guard"] = guard
         try:
             record["permissions"] = permissions()
         except Exception as error:
