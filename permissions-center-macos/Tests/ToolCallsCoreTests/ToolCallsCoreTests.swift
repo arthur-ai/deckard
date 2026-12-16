@@ -65,13 +65,15 @@ final class GuardStatusTests: XCTestCase {
         let status = GuardStatus.parse([
             "enabled": true,
             "policy": ["rules": [["id": "r1", "pattern": "~/.ssh", "access": "weird", "action": "flag", "reason": "keys"]]],
-            "proposed": ["summary": "s", "rules": [], "notes": ["check this"]],
+            "proposed": ["summary": "s", "rules": [], "notes": ["check this"],
+                         "remove": [["pattern": "~/Downloads", "access": "any", "action": "block", "reason": "d"]]],
             "hooks": ["claude": true, "codex": false],
             "codexInstalled": true, "hasKey": false, "venvReady": true,
         ])
         XCTAssertTrue(status.enabled)
         XCTAssertEqual(status.policy?.rules, [GuardRule(id: "r1", pattern: "~/.ssh", access: "any", action: "flag", reason: "keys")])
         XCTAssertEqual(status.proposal?.notes, ["check this"])
+        XCTAssertEqual(status.proposal?.removals.map(\.pattern), ["~/Downloads"])
         XCTAssertTrue(status.hookClaude)
         XCTAssertFalse(status.hookCodex)
         XCTAssertTrue(status.venvReady)

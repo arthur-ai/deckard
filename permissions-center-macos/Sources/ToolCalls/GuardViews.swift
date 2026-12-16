@@ -153,12 +153,13 @@ struct GuardPanel: View {
 struct GuardRuleRow: View {
     let rule: GuardRule
     var onRemove: (() -> Void)? = nil
+    var removing = false    // a proposal takes this rule away
 
     var body: some View {
         HStack(spacing: 8) {
-            Chip(text: actionName, color: Theme.outcomeColor(rule.action))
+            Chip(text: removing ? "Remove" : actionName, color: Theme.outcomeColor(removing ? "block" : rule.action))
             VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: rule.pattern).lineLimit(1).truncationMode(.middle)
+                Text(verbatim: rule.pattern).strikethrough(removing).lineLimit(1).truncationMode(.middle)
                 Text(verbatim: (rule.access == "write" ? "changes only" : "reading and changes")
                      + (rule.reason.isEmpty ? "" : " · " + rule.reason))
                     .font(.caption)
@@ -197,6 +198,10 @@ struct ProposalBox: View {
             ForEach(Array(proposal.rules.enumerated()), id: \.offset) { _, rule in
                 GuardRuleRow(rule: rule)
             }
+            ForEach(Array(proposal.removals.enumerated()), id: \.offset) { _, rule in
+                GuardRuleRow(rule: rule, removing: true)
+                    .opacity(0.75)
+            }
             ForEach(Array(proposal.notes.enumerated()), id: \.offset) { _, note in
                 Text(verbatim: "• " + note)
                     .font(.callout)
@@ -204,7 +209,7 @@ struct ProposalBox: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if replaces {
-                Text(verbatim: "Applying adds these to your current rules. A rule for a path that already has one replaces it.")
+                Text(verbatim: "Applying adds these to your current rules and takes away the ones marked Remove. A rule for a path that already has one replaces it.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

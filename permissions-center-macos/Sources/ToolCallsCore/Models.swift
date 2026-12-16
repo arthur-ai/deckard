@@ -210,6 +210,8 @@ public struct GuardPolicy: Equatable {
 public struct GuardProposal: Equatable {
     public let summary: String
     public let rules: [GuardRule]
+    /// Live rules this proposal takes away.
+    public let removals: [GuardRule]
     public let notes: [String]
 }
 
@@ -233,6 +235,7 @@ public struct GuardStatus: Equatable {
         var proposal: GuardProposal?
         if let p = object["proposed"] as? [String: Any] {
             proposal = GuardProposal(summary: Clean.text(p["summary"], max: 400), rules: rules(p["rules"]),
+                                     removals: rules(p["remove"]),
                                      notes: ((p["notes"] as? [Any]) ?? []).prefix(20).map { Clean.text($0, max: 400) })
         }
         return GuardStatus(enabled: (object["enabled"] as? Bool) ?? false, policy: policy, proposal: proposal,

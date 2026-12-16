@@ -3,6 +3,8 @@
 into an agent-guard policy proposal, with one Claude API call.
 
 Reads one JSON line on stdin: {"description": "..."}.
+The live rules go along as context, so a description can add rules, change
+one (same pattern), or take rules away (the proposal's "remove" list).
 Writes ~/.config/agent-guard/proposed.json and prints it; on failure prints
 {"error": "..."} and exits 1. Nothing is enforced until apply.py runs.
 
@@ -47,7 +49,11 @@ For each rule choose:
 
 Be specific but complete: cover common variants the person clearly means (for "SSH keys", the whole ~/.ssh folder; for ".env files", also .env.local and the like with "**/.env*"). Do not invent folders the person did not describe, and do not add rules that would block ordinary project work (source code, build output) unless asked.
 
-When something is ambiguous (a folder whose location you can't know, a name that could match too much), still write your best rule and say what to check in notes. Put a one-sentence plain summary of the whole policy in summary."""
+When something is ambiguous (a folder whose location you can't know, a name that could match too much), still write your best rule and say what to check in notes.
+
+The person may already have rules; they are listed after the description. Your rules are added to those. The person can also take rules away ("agents can go in Downloads again", "drop the .env rule"): put the exact pattern of each existing rule to drop in remove, copied character for character from the list. To loosen or tighten an existing rule instead, return a rule with the same pattern; it replaces the old one. Never put a pattern in remove that isn't in the list. Leave rules or remove empty when the person only adds or only takes away.
+
+Put a one-sentence plain summary of what this change does in summary."""
 
 SCHEMA = {
     "type": "object",
@@ -67,9 +73,10 @@ SCHEMA = {
                 "additionalProperties": False,
             },
         },
+        "remove": {"type": "array", "items": {"type": "string"}},
         "notes": {"type": "array", "items": {"type": "string"}},
     },
-    "required": ["summary", "rules", "notes"],
+    "required": ["summary", "rules", "remove", "notes"],
     "additionalProperties": False,
 }
 
@@ -106,20 +113,49 @@ def validate(data):
     return rules, notes
 
 
-def with_existing(description):
-    """The description, plus the rules already in force. New rules are added to
-    those, and a rule for a pattern that already has one replaces it."""
+def current_rules():
+    """The live policy's rules (only well-formed ones)."""
     try:
         rules = json.loads(POLICY.read_text()).get("rules", [])
     except (OSError, ValueError, AttributeError):
-        rules = []
-    lines = [f"- {clean(r.get('pattern'), 300)} (access {clean(r.get('access'), 10)}, {clean(r.get('action'), 10)})"
-             for r in rules[:MAX_RULES] if isinstance(r, dict) and r.get("pattern")]
+        return []
+    return [r for r in rules[:500] if isinstance(r, dict) and isinstance(r.get("pattern"), str) and r["pattern"]]
+
+
+def with_existing(description, existing):
+    """The description, plus the rules already in force. New rules are added to
+    those, a rule for a pattern that already has one replaces it, and patterns
+    in remove are taken away."""
+    lines = [f"- {clean(r['pattern'], 300)} (access {clean(r.get('access'), 10)}, {clean(r.get('action'), 10)})"
+             for r in existing[:MAX_RULES]]
     if not lines:
-        return description
-    return (description + "\n\n---\nRules already in force, kept as they are:\n" + "\n".join(lines) +
-            "\nReturn only rules that are new or that change one of these. To change one, return a rule "
-            "with exactly the same pattern; it replaces the old one. Don't repeat rules that stay the same.")
+        return description + "\n\n---\nThere are no rules yet, so remove stays empty."
+    return (description + "\n\n---\nRules already in force, kept unless you change or remove them:\n" + "\n".join(lines) +
+            "\nReturn only rules that are new or that change one of these, and the patterns to remove. "
+            "Don't repeat rules that stay the same.")
+
+
+def removals(data, existing, rules, notes):
+    """The live rules the model asked to take away: only exact patterns that are
+    in the policy, and not ones it also returned a new rule for."""
+    by_pattern = {r["pattern"]: r for r in existing}
+    replaced = {r["pattern"] for r in rules}
+    out, unknown = [], []
+    for raw in data.get("remove", [])[:MAX_RULES]:
+        pattern = clean(raw, 300).strip()
+        if pattern in replaced or any(r["pattern"] == pattern for r in out):
+            continue
+        if pattern in by_pattern:
+            r = by_pattern[pattern]
+            out.append({"pattern": pattern,
+                        "access": r.get("access") if r.get("access") in ("any", "write") else "any",
+                        "action": r.get("action") if r.get("action") in ("block", "ask", "flag") else "block",
+                        "reason": clean(r.get("reason", ""), 160)})
+        else:
+            unknown.append(pattern)
+    if unknown:
+        notes.append("Couldn't find these rules to remove: " + ", ".join(p or "(empty)" for p in unknown[:10]))
+    return out
 
 
 def write_private(path, payload):
@@ -141,6 +177,7 @@ def main():
     if not description:
         fail("Describe what agents should stay away from first.")
 
+    existing = current_rules()
     key = KEY_FILE.read_text().strip() if KEY_FILE.exists() else None
     try:
         client = anthropic.Anthropic(api_key=key, timeout=120) if key else anthropic.Anthropic(timeout=120)
@@ -152,7 +189,7 @@ def main():
             model=MODEL,
             max_tokens=16000,
             system=SYSTEM,
-            messages=[{"role": "user", "content": with_existing(description)}],
+            messages=[{"role": "user", "content": with_existing(description, existing)}],
             output_config={
                 "effort": "high",
                 "format": {"type": "json_schema", "schema": SCHEMA},
@@ -194,13 +231,15 @@ def main():
         fail("The model's answer wasn't valid JSON. Try again.")
 
     rules, notes = validate(data)
-    if not rules:
+    remove = removals(data, existing, rules, notes)
+    if not rules and not remove:
         fail("No usable rules came out of that description. Try naming the files or folders more directly.")
     proposal = {
         "version": 1,
         "description": description,
         "summary": clean(data.get("summary", ""), 400),
         "rules": rules,
+        "remove": remove,
         "notes": notes,
         "model": clean(getattr(response, "model", MODEL), 60),
         "createdAt": int(time.time() * 1000),

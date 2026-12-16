@@ -68,7 +68,7 @@ ColumnLayout {
   }
 
   function decisionColor(action) {
-    return action === "block" ? root.urgent : action === "ask" ? root.fg : root.accent
+    return action === "block" || action === "remove" ? root.urgent : action === "ask" ? root.fg : root.accent
   }
 
   Component.onCompleted: refresh()
@@ -169,13 +169,14 @@ ColumnLayout {
   component RuleRow: RowLayout {
     property var rule
     property bool removable: false
+    property bool removing: false    // a proposal takes this rule away
     Layout.fillWidth: true
     spacing: Style.space(8)
-    Chip { action: rule.action }
+    Chip { action: removing ? "remove" : rule.action }
     ColumnLayout {
       Layout.fillWidth: true
       spacing: 0
-      Label { Layout.fillWidth: true; elide: Text.ElideMiddle; text: rule.pattern }
+      Label { Layout.fillWidth: true; elide: Text.ElideMiddle; text: rule.pattern; font.strikeout: removing }
       Label {
         Layout.fillWidth: true
         elide: Text.ElideRight
@@ -262,6 +263,10 @@ ColumnLayout {
       Repeater {
         model: root.proposal ? root.proposal.rules : []
         RuleRow { required property var modelData; rule: modelData }
+      }
+      Repeater {
+        model: root.proposal && Array.isArray(root.proposal.remove) ? root.proposal.remove : []
+        RuleRow { required property var modelData; rule: modelData; removing: true; opacity: 0.75 }
       }
       Repeater {
         model: root.proposal ? root.proposal.notes : []
