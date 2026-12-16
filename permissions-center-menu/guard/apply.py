@@ -79,7 +79,11 @@ def backup(path):
 
 
 def hook_command(agent):
-    return f"python3 -I {shlex.quote(str(HOOK_DST))} --agent {agent}"
+    # On macOS an agent started from the Dock gets a bare PATH whose python3
+    # may be a stub that asks to install developer tools, so the hook names the
+    # interpreter that ran this script. Linux keeps python3 from PATH.
+    python = shlex.quote(sys.executable) if sys.platform == "darwin" and sys.executable else "python3"
+    return f"{python} -I {shlex.quote(str(HOOK_DST))} --agent {agent}"
 
 
 # ------------------------------------------------------------------ agents
@@ -204,6 +208,8 @@ def sync(enabled):
         SHARE.mkdir(parents=True, exist_ok=True)
         shutil.copy2(HOOK_SRC, HOOK_DST)
         os.chmod(HOOK_DST, 0o700)
+        # The hook protects its own source from agents: tell it where that is.
+        (SHARE / "source").write_text(str(HOOK_SRC.parent) + "\n")
     sync_claude(rules, enabled, applied)
     sync_codex(enabled)
     write_json(APPLIED, applied)

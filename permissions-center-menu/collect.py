@@ -11,11 +11,14 @@ Omarchy agent-account registry, when present. Only files modified inside the
 window are opened. Each call is counted once by its id, so a session that was
 resumed or forked into a second file is not double counted.
 
+Runs on Linux and macOS, with Python 3.9 or newer (the python3 macOS ships).
+
 Prints one JSON object on stdout.
 """
 
 import json
 import os
+import re
 import sys
 import time
 from datetime import datetime
@@ -37,11 +40,16 @@ CODEX_CALL_TYPES = {
 }
 
 
+FRACTION = re.compile(r"\.(\d+)")
+
+
 def parse_time(value):
     if not isinstance(value, str) or not value:
         return None
+    # Python before 3.11 only reads 3 or 6 fractional digits.
+    value = FRACTION.sub(lambda m: "." + (m.group(1) + "000000")[:6], value.replace("Z", "+00:00"), count=1)
     try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+        return datetime.fromisoformat(value).timestamp()
     except ValueError:
         return None
 
@@ -200,6 +208,8 @@ def scan_codex(tally):
 # read as data, bounded, and never executed.
 
 MAX_RULES = 300
+MANAGED_SETTINGS = Path("/Library/Application Support/ClaudeCode/managed-settings.json") if sys.platform == "darwin" \
+    else Path("/etc/claude-code/managed-settings.json")
 MAX_PROJECTS = 100
 MAX_TEXT = 200
 MAX_CONFIG = 8 * 1024 * 1024
@@ -227,7 +237,7 @@ def read_json(path):
 
 def claude_permissions():
     perms = {"settings": [], "rules": [], "projects": [], "projectKey": "mode", "hooks": 0}
-    managed = read_json(Path("/etc/claude-code/managed-settings.json"))
+    managed = read_json(MANAGED_SETTINGS)
     user_home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
     user = read_json(user_home / "settings.json")
 
@@ -326,13 +336,107 @@ def parse_codex_rules(path, scope, perms):
         perms["rules"].append({"decision": decision, "rule": short(" ".join(token(p) for p in pattern)), "scope": scope})
 
 
-def codex_permissions():
-    import tomllib
+# ------------------------------------------------------------------ toml
+#
+# tomllib arrived in Python 3.11; macOS's python3 is 3.9. Codex's config.toml
+# only needs plain tables and key = value lines here, so this reads that much
+# of TOML and skips what it doesn't understand (multi-line arrays and strings,
+# inline tables), rather than adding a dependency.
 
+TOML_KEY = re.compile(r'\s*(?:"((?:[^"\\]|\\.)*)"|\'([^\']*)\'|([A-Za-z0-9_-]+))\s*')
+
+
+def toml_keys(text):
+    """Parse a dotted key like a."b c".d; return (parts, rest) or (None, text)."""
+    parts, pos = [], 0
+    while True:
+        m = TOML_KEY.match(text, pos)
+        if not m:
+            return None, text
+        basic, literal, bare = m.groups()
+        parts.append(json.loads('"' + basic + '"') if basic is not None else literal if literal is not None else bare)
+        pos = m.end()
+        if pos < len(text) and text[pos] == ".":
+            pos += 1
+            continue
+        return parts, text[pos:]
+
+
+def toml_value(text):
+    text = text.strip()
+    if text.startswith('"') and not text.startswith('"""'):
+        m = re.match(r'"((?:[^"\\]|\\.)*)"\s*(#.*)?$', text)
+        return json.loads('"' + m.group(1) + '"') if m else None
+    if text.startswith("'") and not text.startswith("'''"):
+        m = re.match(r"'([^']*)'\s*(#.*)?$", text)
+        return m.group(1) if m else None
+    text = text.split("#", 1)[0].strip()
+    if text in ("true", "false"):
+        return text == "true"
+    if re.fullmatch(r"[+-]?\d[\d_]*", text):
+        return int(text.replace("_", ""))
+    if text.startswith("[") and text.endswith("]"):
+        items = [toml_value(item) for item in re.findall(r'"(?:[^"\\]|\\.)*"|\'[^\']*\'|[^,\s\[\]]+', text[1:-1])]
+        return [item for item in items if item is not None]
+    return None
+
+
+def toml_loads(text):
+    try:
+        import tomllib
+        return tomllib.loads(text)
+    except ImportError:
+        pass
+    root, table, fence = {}, None, None
+    table = root
+    for line in text.splitlines():
+        if fence:                                   # inside a multi-line string
+            if fence in line:
+                fence = None
+            continue
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if stripped.startswith("["):
+            array = stripped.startswith("[[")
+            parts, rest = toml_keys(stripped[2 if array else 1:])
+            if parts is None or not rest.strip().startswith("]]" if array else "]"):
+                table = {}                           # unreadable header: drop its keys
+                continue
+            if array:
+                table = {}                           # arrays of tables aren't needed here
+                continue
+            table = root
+            for part in parts:
+                nxt = table.get(part)
+                if not isinstance(nxt, dict):
+                    nxt = table[part] = {}
+                table = nxt
+            continue
+        parts, rest = toml_keys(stripped)
+        if parts is None or not rest.startswith("="):
+            continue
+        raw = rest[1:].strip()
+        for quote in ('"""', "'''"):
+            if raw.startswith(quote) and raw.count(quote) == 1:
+                fence = quote
+        target = table
+        for part in parts[:-1]:
+            nxt = target.get(part)
+            if not isinstance(nxt, dict):
+                nxt = target[part] = {}
+            target = nxt
+        value = toml_value(raw)
+        if value is not None:
+            target[parts[-1]] = value
+    return root
+
+
+def codex_permissions():
     perms = {"settings": [], "rules": [], "projects": [], "projectKey": "trust", "hooks": 0}
     home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     try:
-        config = tomllib.loads((home / "config.toml").read_text()) if (home / "config.toml").stat().st_size < MAX_CONFIG else {}
+        config = toml_loads((home / "config.toml").read_text()) if (home / "config.toml").stat().st_size < MAX_CONFIG else {}
     except (OSError, ValueError):
         config = {}
 

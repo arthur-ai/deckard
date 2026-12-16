@@ -38,7 +38,22 @@ STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") /
 SHARE = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "agent-guard"
 POLICY = CONFIG / "policy.json"
 EVENTS = STATE / "events.jsonl"
-PLUGIN_GUARD = Path.home() / ".config/omarchy/plugins/thomas.tool-calls/guard"
+
+
+
+def guard_source():
+    """The folder apply.py installed this hook from (recorded in SHARE/source,
+    resolved through symlinks), else the Omarchy plugin's own folder."""
+    try:
+        recorded = (SHARE / "source").read_text().strip()
+        if recorded.startswith("/"):
+            return Path(recorded)
+    except OSError:
+        pass
+    return Path.home() / ".config/omarchy/plugins/thomas.tool-calls/guard"
+
+
+PLUGIN_GUARD = guard_source()
 
 MAX_EVENTS_BYTES = 5 * 1024 * 1024
 MAX_GLOB_RESULTS = 500
@@ -371,14 +386,20 @@ def notify(agent, tool, hits, outcome):
     # Paths come from the agent: escape markup, and never let the text start
     # with "-" where the notifier would read it as an option.
     body = f"{tool} on {target[:160]}"
-    body = body.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    title = f"{verb}: {names.get(agent, agent)}"
+    if sys.platform == "darwin":
+        # Title and body go in as arguments, never into the script's source.
+        command = ["osascript", "-e", "on run argv", "-e",
+                   "display notification (item 2 of argv) with title (item 1 of argv)" + (
+                       ' sound name "Basso"' if outcome == "block" else ""),
+                   "-e", "end run", title, body]
+    else:
+        body = body.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        command = ["omarchy-notification-send", "-u", "normal" if outcome != "block" else "critical",
+                   "-g", "󰒃", "--app-name", "agent-guard", title, body]
     try:
-        subprocess.Popen(
-            ["omarchy-notification-send", "-u", "normal" if outcome != "block" else "critical",
-             "-g", "󰒃", "--app-name", "agent-guard",
-             f"{verb}: {names.get(agent, agent)}", body],
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            start_new_session=True)
+        subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
     except OSError:
         pass
 
