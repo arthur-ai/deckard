@@ -11,6 +11,10 @@ import { readFileSync } from "node:fs";
 
 const AGENT = "arthur.discovery.agent";
 const MCP_SERVER = "arthur.discovery.mcp_server";
+const AGENT_FRAMEWORK = "arthur.discovery.agent_framework";
+// What a scan finds, each an event type of its own, arthur.discovery.<kind>, holding the
+// record under the kind's name.
+export const KINDS = ["agent", "mcp_server", "agent_framework"];
 const OUTCOME = "arthur.discovery.scan_outcome";
 // Composite aggregations are paged; this many pages of PAGE buckets is the most it reads.
 const PAGE = 500;
@@ -137,6 +141,40 @@ function foundQuery(eventType, field) {
 export const agentsQuery = () => foundQuery(AGENT, "agent");
 // MCP servers are events of their own type, from a Deckard release that reports them.
 export const mcpServersQuery = () => foundQuery(MCP_SERVER, "mcp_server");
+// So are agent frameworks, from the sources that read machines, from Deckard 0.2.4.
+export const agentFrameworksQuery = () => foundQuery(AGENT_FRAMEWORK, "agent_framework");
+
+// The scan outcomes of a source that could report MCP servers. A release that says what
+// each source can report lists it in outcome.reports. Before it (Deckard 0.2.3 and
+// earlier), every outcome carried mcp_servers_published, 0 included, whether or not its
+// source could see a server, and only these gateway and registry vendors could. A machine
+// source learned to with Deckard 0.2.4, so its first scan on 0.2.4 is when its servers
+// begin, not its first scan on 0.2.3.
+const MCP_VENDORS_BEFORE_REPORTS = ["litellm", "aws_bedrock", "azure_api_management", "gcp_agent_registry", "kong"];
+export const reportsMcpServers = () => ({
+  bool: {
+    minimum_should_match: 1,
+    should: [
+      { term: { "outcome.reports": "mcp_server" } },
+      {
+        bool: {
+          must_not: [{ exists: { field: "outcome.reports" } }],
+          filter: [
+            { exists: { field: "outcome.mcp_servers_published" } },
+            { terms: { "outcome.vendor": MCP_VENDORS_BEFORE_REPORTS } },
+          ],
+        },
+      },
+    ],
+  },
+});
+
+// A source's first successful scan, of those filter picks if given: what it finds later is
+// new. A failed scan found nothing, though its outcome says what its source can report.
+const firstScan = (filter) => ({
+  filter: { bool: { filter: [{ term: { "outcome.succeeded": true } }, ...(filter ? [filter] : [])] } },
+  aggs: { at: { min: { field: "@timestamp" } } },
+});
 
 export function sourcesQuery() {
   return {
@@ -153,10 +191,13 @@ export function sourcesQuery() {
           ],
         },
         aggs: {
-          first: { min: { field: "@timestamp" } },
-          // The first scan from a release that reports MCP servers: its outcome carries
-          // mcp_servers_published, 0 included. Servers are new only after it.
-          first_mcp: { filter: { exists: { field: "outcome.mcp_servers_published" } }, aggs: { at: { min: { field: "@timestamp" } } } },
+          first: firstScan(),
+          // The source's first scan that could report MCP servers. Servers are new only
+          // after it.
+          first_mcp: firstScan(reportsMcpServers()),
+          // Likewise for agent frameworks, which no release sent before outcomes said
+          // what their source can report.
+          first_framework: firstScan({ term: { "outcome.reports": "agent_framework" } }),
           latest: { top_hits: { size: 1, sort: [{ "@timestamp": "desc" }], _source: { includes: ["source", "outcome", "@timestamp"] } } },
           last_ok: {
             filter: { term: { "outcome.succeeded": true } },
@@ -181,6 +222,7 @@ export function sourcesQuery() {
                   "outcome.succeeded",
                   "outcome.records_published",
                   "outcome.mcp_servers_published",
+                  "outcome.agent_frameworks_published",
                   "outcome.error_code",
                   "outcome.started_at",
                   "outcome.finished_at",
@@ -194,9 +236,9 @@ export function sourcesQuery() {
   };
 }
 
-// kind is "agent" or "mcp_server": which of the two the external ID names.
+// kind is one of KINDS: what the external ID names.
 export function sightingsQuery(sourceId, externalId, kind = "agent") {
-  const server = kind === "mcp_server";
+  if (!KINDS.includes(kind)) throw new Error(`kind is one of ${KINDS.join(", ")}`);
   return {
     size: 100,
     track_total_hits: true,
@@ -206,9 +248,9 @@ export function sightingsQuery(sourceId, externalId, kind = "agent") {
     query: {
       bool: {
         filter: [
-          { term: { event_type: server ? MCP_SERVER : AGENT } },
+          { term: { event_type: `arthur.discovery.${kind}` } },
           { term: { "source.id": sourceId } },
-          { term: { [server ? "mcp_server.external_id" : "agent.external_id"]: externalId } },
+          { term: { [`${kind}.external_id`]: externalId } },
         ],
       },
     },
@@ -236,8 +278,9 @@ export function shapeSources(buckets) {
       config_name: b.key.config_name,
       scans: b.doc_count,
       failed_scans: b.failed.doc_count,
-      first_scan_at: b.first.value_as_string ?? null,
+      first_scan_at: b.first?.at.value_as_string ?? null,
       first_mcp_scan_at: b.first_mcp?.at.value_as_string ?? null,
+      first_framework_scan_at: b.first_framework?.at.value_as_string ?? null,
       last_scan: {
         at: latest["@timestamp"] ?? null,
         succeeded: outcome.succeeded ?? null,
@@ -245,6 +288,7 @@ export function shapeSources(buckets) {
         finished_at: outcome.finished_at ?? null,
         records_published: outcome.records_published ?? null,
         mcp_servers_published: outcome.mcp_servers_published ?? null,
+        agent_frameworks_published: outcome.agent_frameworks_published ?? null,
         records_failed: outcome.records_failed ?? 0,
         failed_records: outcome.failed_records ?? [],
         error: outcome.error ?? null,
@@ -259,6 +303,7 @@ export function shapeSources(buckets) {
         succeeded: h._source.outcome?.succeeded ?? null,
         records_published: h._source.outcome?.records_published ?? null,
         mcp_servers_published: h._source.outcome?.mcp_servers_published ?? null,
+        agent_frameworks_published: h._source.outcome?.agent_frameworks_published ?? null,
         error_code: h._source.outcome?.error_code ?? null,
         started_at: h._source.outcome?.started_at ?? null,
         finished_at: h._source.outcome?.finished_at ?? null,
@@ -274,21 +319,60 @@ export function shapeSources(buckets) {
 //   unknown  no successful scan outcome to compare against (emit_scan_outcomes off, or
 //            every scan failed)
 // is_new: first reported in the last NEW_DAYS by a source that had already scanned before,
-// so a source's first scan doesn't call everything it finds new. For an MCP server, "scanned
-// before" means a scan that could report servers, so the first scan after an upgrade to a
-// release that sends them doesn't call every server new either.
+// so a source's first scan doesn't call everything it finds new. For an MCP server or an
+// agent framework, "scanned before" means a scan that could report one, so the first scan
+// after an upgrade that teaches its source to send them doesn't call every one new either.
 const NEW_DAYS = 7;
+// Per kind, the source's field holding the scan that is "scanned before".
+const FIRST_SCAN = { agent: "first_scan_at", mcp_server: "first_mcp_scan_at", agent_framework: "first_framework_scan_at" };
+// A minute's grace: a scan's records are written just after its outcome's timestamp.
+const GRACE_MS = 60000;
+
+// The machine a record from a machine source is on: its device, the left half of its
+// external_id. Null for a record from a gateway, a registry or a cloud.
+function machineOf(record, externalId) {
+  const cs = record?.creation_source;
+  if (cs?.type !== "ENDPOINT" && record?.runs_on !== "endpoint") return null;
+  return cs?.address?.instance ?? (externalId.includes(":") ? externalId.slice(0, externalId.indexOf(":")) : null);
+}
+
+// Per source and machine, when it first reported an MCP server or an agent framework there.
+// A machine reports them once the endpoint collector on it can, and through an MDM or a
+// cloud's tooling that collector is updated machine by machine, after Deckard is. So a
+// machine's first ones were there before; only one it reports later is new, though that
+// means a machine's very first one never is. pairs: [buckets, kind], one per kind.
+export function machineFirsts(pairs) {
+  const out = new Map();
+  for (const [buckets, field] of pairs) {
+    for (const b of buckets) {
+      const machine = machineOf(b.latest.hits.hits[0]?._source?.[field], b.key.external_id);
+      const first = b.first.value;
+      if (machine == null || first == null) continue;
+      const key = `${b.key.source_id}\u0000${machine}`;
+      if (!out.has(key) || first < out.get(key)) out.set(key, first);
+    }
+  }
+  return out;
+}
 
 export const shapeAgents = (buckets, sources, now = Date.now()) => shapeFound(buckets, sources, now, "agent");
 
 // One entry per MCP server, with the same status and is_new an agent has. Its record is
 // under mcp_server: how the source knows it is there (detection), the tools seen on it,
 // and used_by, the external_id of each agent of the same source seen using it.
-export const shapeMcpServers = (buckets, sources, now = Date.now()) => shapeFound(buckets, sources, now, "mcp_server");
+export const shapeMcpServers = (buckets, sources, now = Date.now(), machines = machineFirsts([[buckets, "mcp_server"]])) =>
+  shapeFound(buckets, sources, now, "mcp_server", machines);
 
-function shapeFound(buckets, sources, now, field) {
+// One entry per agent framework on one machine, with the same status and is_new. Its record
+// is under agent_framework, shaped as an agent on a machine is: creation_source says where
+// it is installed, every environment it is installed in (occurrences) and its version.
+export const shapeAgentFrameworks = (buckets, sources, now = Date.now(), machines = machineFirsts([[buckets, "agent_framework"]])) =>
+  shapeFound(buckets, sources, now, "agent_framework", machines);
+
+// machines, for an MCP server or a framework: machineFirsts' answer.
+function shapeFound(buckets, sources, now, field, machines = null) {
   const lastOk = new Map(sources.map((s) => [s.key, time(s.last_success_at)]));
-  const firstScan = new Map(sources.map((s) => [s.key, time(field === "mcp_server" ? s.first_mcp_scan_at : s.first_scan_at)]));
+  const firstScan = new Map(sources.map((s) => [s.key, time(s[FIRST_SCAN[field]])]));
   return buckets.map((b) => {
     const hit = b.latest.hits.hits[0]?._source ?? {};
     const record = hit[field] ?? {};
@@ -300,9 +384,11 @@ function shapeFound(buckets, sources, now, field) {
     if (okAt != null && last != null) status = last >= okAt ? "current" : "gone";
     const first = b.first.value;
     const scannedBefore = firstScan.get(key);
-    // A minute's grace: a scan's agents are written just after its outcome's timestamp.
+    const machine = machines && machineOf(record, b.key.external_id);
+    const machineFirst = machine == null ? null : machines.get(`${b.key.source_id}\u0000${machine}`);
     const isNew =
-      first != null && scannedBefore != null && first > scannedBefore + 60000 && now - first < NEW_DAYS * 86400000;
+      first != null && scannedBefore != null && first > scannedBefore + GRACE_MS && now - first < NEW_DAYS * 86400000 &&
+      (machineFirst == null || first > machineFirst + GRACE_MS);
     return {
       key: `${b.key.source_id}\u0000${b.key.external_id}`,
       external_id: b.key.external_id,
@@ -320,18 +406,23 @@ function shapeFound(buckets, sources, now, field) {
 
 // Everything the page shows, in one answer.
 export async function overview(cfg, call = es) {
-  const [s, a, m] = await Promise.all([
+  const [s, a, m, f] = await Promise.all([
     compositeBuckets(cfg, sourcesQuery(), call),
     compositeBuckets(cfg, agentsQuery(), call),
     compositeBuckets(cfg, mcpServersQuery(), call),
+    compositeBuckets(cfg, agentFrameworksQuery(), call),
   ]);
   const sources = shapeSources(s.buckets);
   const agents = shapeAgents(a.buckets, sources);
-  const mcpServers = shapeMcpServers(m.buckets, sources);
-  // Sources that sent agents or MCP servers but never a scan outcome still belong in the
-  // list.
+  // A machine's first MCP server or framework, whichever kind it is, came with its collector.
+  const machines = machineFirsts([[m.buckets, "mcp_server"], [f.buckets, "agent_framework"]]);
+  const now = Date.now();
+  const mcpServers = shapeMcpServers(m.buckets, sources, now, machines);
+  const frameworks = shapeAgentFrameworks(f.buckets, sources, now, machines);
+  // Sources that sent agents, MCP servers or frameworks but never a scan outcome still
+  // belong in the list.
   const known = new Set(sources.map((x) => x.key));
-  for (const ag of [...agents, ...mcpServers]) {
+  for (const ag of [...agents, ...mcpServers, ...frameworks]) {
     const key = sourceKey(ag.source.id, ag.source.config_name);
     if (known.has(key)) continue;
     known.add(key);
@@ -345,6 +436,7 @@ export async function overview(cfg, call = es) {
       failed_scans: 0,
       first_scan_at: null,
       first_mcp_scan_at: null,
+      first_framework_scan_at: null,
       last_scan: null,
       last_success_at: null,
       recent: [],
@@ -353,10 +445,11 @@ export async function overview(cfg, call = es) {
   return {
     generated_at: new Date().toISOString(),
     index: cfg.index,
-    truncated: s.truncated || a.truncated || m.truncated,
+    truncated: s.truncated || a.truncated || m.truncated || f.truncated,
     sources,
     agents,
     mcp_servers: mcpServers,
+    agent_frameworks: frameworks,
   };
 }
 

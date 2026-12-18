@@ -8,7 +8,7 @@ x-elastic-image: &elastic-image docker.elastic.co/elasticsearch/elasticsearch:${
 
 services:
   deckard:
-    image: arthurplatform/deckard:${DECKARD_VERSION-0.2.3}
+    image: arthurplatform/deckard:${DECKARD_VERSION-0.2.4}
     user: "65532:65532"
     restart: unless-stopped
     read_only: true
@@ -90,6 +90,11 @@ services:
       - /tmp
     working_dir: /viewer
     command: ["node", "server.mjs"]
+    # A digest of ./viewer, which ../start.sh sets: Node keeps the code it started with, and
+    # Compose recreates a container only when its configuration changes, which a bind mount's
+    # files are not part of. So after a git pull that changes the viewer, start.sh restarts it.
+    labels:
+      ai.arthur.deckard.viewer-code: ${VIEWER_CODE:-}
     environment:
       # Or your own Elasticsearch, once Deckard sends there: set VIEWER_ES_URL and
       # VIEWER_ES_API_KEY in .env (a key that can read logs-arthur.discovery-*).

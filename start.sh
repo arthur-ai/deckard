@@ -212,6 +212,13 @@ serve & serve_pid=$!
 #    --remove-orphans: the Kibana an older checkout ran, which the viewer replaced.
 #    VIEWER_UID: the viewer edits discovery.yaml, secrets/ and runner/ as you, who own them.
 export VIEWER_UID="${VIEWER_UID:-$(id -u)}"
+#    VIEWER_CODE: a digest of the viewer's code, which the Compose file labels its container
+#    with, so that once a git pull changes it, the viewer is recreated rather than left
+#    running the code it started with.
+sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi | cut -d' ' -f1; }
+VIEWER_CODE="$(cd viewer && find . -type f ! -path './test/*' | LC_ALL=C sort \
+  | while IFS= read -r f; do printf '%s\n' "$f"; cat "$f"; done | sha256)"
+export VIEWER_CODE
 was_running="$(docker compose ps -q --status running deckard 2>/dev/null || true)"
 first=""
 [ -n "$(docker compose images -q 2>/dev/null)" ] || first=" (the first start downloads about 1.4 GB)"

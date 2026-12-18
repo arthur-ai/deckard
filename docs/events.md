@@ -1,7 +1,9 @@
 # Events and alerting
 
-Deckard sends three kinds of event to its destination: one per agent found, one per MCP
-server found, and one per scan.
+Deckard sends four kinds of event to its destination: one per agent found, one per MCP
+server found, one per agent framework found, and one per scan. Each kind of thing a scan
+finds is an event type of its own, `arthur.discovery.<kind>`, so a search or an alert on
+agents never counts the others. More kinds may be added, each with its own event type.
 
 ## Discovered agents
 
@@ -30,7 +32,9 @@ Every scan sends what the source reports now, so the same agents arrive each tim
 
 ## Discovered MCP servers
 
-One event per MCP server per scan, from a source that can see them:
+One event per MCP server per scan, from a source that can see them: an LLM gateway or a
+registry, or a machine the endpoint collector scanned (`local`, `jamf_pro`,
+`gcp_compute_engine` and `aws_ec2`):
 
 ```json
 {
@@ -52,29 +56,89 @@ One event per MCP server per scan, from a source that can see them:
 An MCP server is never sent as an agent, so a search or an alert on
 `arthur.discovery.agent` does not count servers.
 
-- `detection` says how the source knows the server is there. `called` means tool calls to
-  it passed through a gateway the source reads.
+- `detection` says how the source knows the server is there. From a gateway or a registry:
+  `called`, tool calls to it passed through the gateway; `registered`, it is in the
+  gateway's or registry's own list of servers. From a machine, the strongest it showed:
+  `running`, a process of it is running; `configured`, an MCP client's configuration names
+  it; `installed`, its package is there. Treat a value not listed here as the server being
+  there.
 - `tools` lists the tools the source saw on it. It is left out when the source saw none.
 - `used_by` lists the `agent.external_id` of each agent from the same source seen using the
   server. It is left out when none was seen, and what that means depends on the source.
   LiteLLM records who calls a server, so there it means nothing called the server in the
   scan's lookback window, or every call to it failed. AgentCore, API Management, Agent
-  Registry and Kong record no callers, so there it is not the same as no agent using it.
+  Registry and Kong record no callers, and a machine cannot tell which agent launched a
+  server, so there it is not the same as no agent using it.
+- From a machine, `creation_source` says where the server is, as an agent's does: the
+  machine's name and user, and the package or process it was found by (`occurrences`).
+
+A machine finds a server by its package (one `npx` or `uvx` fetched) or its running
+process, and only a server the
+[catalog](https://github.com/arthur-ai/ai-detection-spec) lists. A remote server known
+only by its URL, such as Linear's or Sentry's, is not seen from a machine.
 
 Dedupe on `mcp_server.external_id` and `source.id`. The same server seen through two
-gateways is two events.
+gateways, or on two machines, is two events.
+
+## Discovered agent frameworks
+
+One event per agent framework per machine per scan, from the sources that read machines. A
+framework is a library an agent is built with, such as LangChain or the Vercel AI SDK, found
+where it is installed: in a Python environment or a `node_modules` folder. It says an agent
+may be built there, never that one is, so it is never sent or counted as an agent:
+
+```json
+{
+  "event_type": "arthur.discovery.agent_framework",
+  "schema_version": 1,
+  "observed_at": "2026-12-16T18:00:00.123456+00:00",
+  "source": {"id": "8c2e…", "name": "all-macs", "vendor": "jamf_pro", "config_name": "managed"},
+  "agent_framework": {
+    "external_id": "6F1A2B3C-0000-4000-8000-0123456789AB:langchain",
+    "name": "LangChain",
+    "last_seen": "2026-12-16T17:42:10+00:00",
+    "runs_on": "endpoint",
+    "platform": "darwin",
+    "creation_source": {
+      "type": "ENDPOINT",
+      "observations": {
+        "install_path": "~/proj/.venv/lib/python3.12/site-packages",
+        "version": "1.4.7",
+        "occurrences": [
+          {"kind": "pip", "path": "~/proj/.venv/lib/python3.12/site-packages", "version": "1.4.7"},
+          {"kind": "pip", "path": "~/other/.venv/lib/python3.12/site-packages", "version": "0.3.21"}
+        ],
+        "host_name": "nadia-mbp"
+      }
+    }
+  }
+}
+```
+
+`occurrences` lists each project or environment the framework is installed in, up to a
+cap. Dedupe on `agent_framework.external_id` and `source.id`.
 
 ## Scan outcomes
 
 With `emit_scan_outcomes: true`, each scan also sends one `arthur.discovery.scan_outcome`
-event saying whether it succeeded, how many agents and MCP servers it sent
-(`records_published` and `mcp_servers_published`), and why it failed if it did.
+event saying whether it succeeded, how many agents it sent (`records_published`), how many
+of each other kind (`mcp_servers_published`, `agent_frameworks_published`, 0 included),
+and why it failed if it did.
+
+`outcome.reports` lists the kinds the source can report at all, such as
+`["agent", "mcp_server"]`, so a 0 can be read: from a source that reports `mcp_server`, the
+scan sent no server, while one that does not report it could not have seen any. A source starts
+reporting a kind when a Deckard release teaches it to (the machine sources learned MCP
+servers and agent frameworks in Deckard 0.2.4), so its first outcome whose `reports` holds
+a kind is when that kind's events begin.
 
 ## What to alert on
 
 - **A new `agent.external_id`**: an agent nobody has seen before.
 - **A new `mcp_server.external_id`**: an MCP server nobody has seen before, and in
-  `used_by`, the agents already using it.
+  `used_by`, the agents already using it. Count a server as new only after its source's
+  first outcome whose `reports` holds `mcp_server`; otherwise the first scan after an
+  upgrade calls every server on every machine new.
 - **`outcome.succeeded: false`**: a source Deckard can no longer read. `error_code` says why
   (`authentication_failed`, `permission_denied`, …).
 - **A non-empty `outcome.denied_scopes`**: a cloud project or account inside the scope that

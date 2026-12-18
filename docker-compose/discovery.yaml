@@ -35,19 +35,24 @@ sources:
         # Publish a scan up to 7 days old; an older one fails, saying how old it is.
         lookback_window_seconds: 604800
 
-  # Vertex AI Agent Engine: lists the agent engines in one project and region.
+  # Vertex AI Agent Engine: lists the agent engines in the projects, in every region it
+  # finds one through Cloud Asset Inventory.
   # - name: vertex-prod
   #   vendor: gcp_vertex
   #   fields:
   #     - {key: project_id, value: my-gcp-project}
-  #     - {key: location, value: us-central1}
-  #     # A service account JSON key with permission to list Agent Engines.
+  #     # Or every project under an organization (or folder_ids), instead of project_id.
+  #     # - {key: organization_id, value: "123456789012"}
+  #     # Only these regions, instead of the ones Cloud Asset Inventory finds.
+  #     # - {key: location, value: us-central1}
+  #     # A service account JSON key with permission to list Agent Engines
+  #     # (roles/aiplatform.viewer), and to find their regions (roles/cloudasset.viewer).
   #     - {key: service_account_key, value: {file: secrets/gcp-key.json}}
   #   configs:
   #     - name: agent-engines
   #       query: ""
   #       query_language: none
-  #       # Not applied for Vertex: every scan lists every engine in the region.
+  #       # Not applied for Vertex: every scan lists every engine.
   #       lookback_window_seconds: 21600
 
   # AWS Bedrock: agents, AgentCore runtimes, and the IAM roles CloudTrail shows
