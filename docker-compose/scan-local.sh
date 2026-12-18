@@ -16,9 +16,9 @@ set -euo pipefail
 
 # The collector, pinned to the commit of the engine release Deckard runs, so it writes the
 # scan that release reads, and checked against these hashes. scripts/bump.sh moves all three.
-COLLECTOR_REF=9d5d86f2d4ec1c39346a4e6e2ed592b8389d6dbb
-COLLECT_SH_SHA256=f5bb42d7b5fa3adf5e8f48b653683e3510194daced9f4df9178754b0412b0455
-COLLECT_LINUX_SH_SHA256=33a343437b930b5ae570db909979e0e634250f5dfc214b97c94b250a30490278
+COLLECTOR_REF=7f4f636c84793493576ba23dbe99c94b726b97d0
+COLLECT_SH_SHA256=d9d6758ef351176b3a589e9626dceb50e4dd766e4851ec73f46f34143d6d672d
+COLLECT_LINUX_SH_SHA256=f378a3d5fa4c96d873f1770526e136ea19f95a3e50668f373e52a8e565b48bb2
 COLLECTOR_URL="https://raw.githubusercontent.com/arthur-ai/arthur-engine/${COLLECTOR_REF}/integrations/endpoint-ai-discovery/dist"
 
 here="$(cd "$(dirname "$0")" && pwd)"
