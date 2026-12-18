@@ -52,7 +52,9 @@ that, and leaves Deckard running. It installs nothing
 and never runs `sudo`: if something is missing, it stops and prints the command to run
 yourself. The scan lists what's installed on this machine using the osquery queries from
 [ai-detection-spec](https://github.com/arthur-ai/ai-detection-spec), our open format and
-catalog for finding AI agents on a machine. It changes nothing and doesn't need root.
+catalog for finding AI agents on a machine. Beside agents, it reports the MCP servers and
+agent frameworks it finds, for which it also looks in the Python environments and
+`node_modules` folders under your home. It changes nothing and doesn't need root.
 
 ```text
 Deckard · scanning my-laptop
@@ -60,7 +62,7 @@ Deckard · scanning my-laptop
 ✓ Machine ready      Docker 29.9.2 · 63 GB RAM · osquery 5.24.0
 ✓ Viewer running     Elasticsearch + viewer · 8s
 ✓ Viewer opened      http://localhost:7493 · add your cloud, MDM and SIEM sources there
-✓ Scanned            6s
+✓ Scanned            38s
 ✓ Deckard running    5s
 ✓ Scan published     4 AI agents found
 
@@ -82,7 +84,9 @@ it is, when it was first and last seen, and whether the latest scan still report
 viewer also shows how each source's scans are going, and puts what needs attention at the top:
 new agents, failing scans, and cloud scopes or machines Deckard couldn't read. Click an agent
 for everything its source reported. The **MCP servers** tab lists the MCP servers your
-sources report, with the tools seen on each and the agents using it. While `./start.sh` runs,
+sources report, with the tools seen on each and the agents using it. The **Agent
+frameworks** tab lists the libraries agents are built with, such as LangChain, found on each
+machine, with every environment they're installed in. While `./start.sh` runs,
 **Scan now** on this machine's source rescans it (or run `./start.sh` again); each cloud, MDM
 and SIEM source has a **Scan now** button on the Sources tab, and **Add source** there
 adds one, with a connection test first.

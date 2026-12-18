@@ -13,7 +13,7 @@ into four classes, and each class sees agents a different way:
 | Class | What Deckard reads | What it finds |
 |---|---|---|
 | **Cloud AI platforms** | The platform's own inventory of deployed agents, and its audit trail | Every agent deployed in a project, account and region, and the identities calling hosted models |
-| **Endpoints and servers** | What Arthur's open-source endpoint collector reports through your MDM or cloud tooling | Agentic coding tools, autonomous local agents, AI browsers and extensions, on laptops, VMs and dev boxes |
+| **Endpoints and servers** | What Arthur's open-source endpoint collector reports through your MDM or cloud tooling | Agentic coding tools, autonomous local agents, AI browsers and extensions, on laptops, VMs and dev boxes, and the MCP servers and agent frameworks installed beside them |
 | **Network and gateway logs** | DNS query logs, flow logs and gateway logs | Internal workloads making requests to GenAI providers or your own LLM gateway, whether or not anyone registered them |
 | **Security telemetry** | Your SIEM, through your own SPL or ES\|QL search | Agents that show up in the logs and events you already collect |
 
@@ -40,9 +40,9 @@ of your AI workloads instead of a sliver of each.
 
 | Class | Integration | `vendor` | What it reads |
 |---|---|---|---|
-| Cloud AI platforms | Google Cloud Vertex AI Agent Engine | `gcp_vertex` | Every Agent Engine in a project and region |
+| Cloud AI platforms | Google Cloud Vertex AI Agent Engine | `gcp_vertex` | Every Agent Engine in projects, folders or an organization, in every region it finds one |
 | | AWS Bedrock and AgentCore | `aws_bedrock` | Bedrock agents and AgentCore runtimes, and the IAM roles CloudTrail shows calling Bedrock models |
-| | Google Cloud Run and GKE | `gcp_containers` | Cloud Run services and jobs and GKE workloads that run an agent's image or call Vertex AI models |
+| | Google Cloud Run and GKE | `gcp_containers` | Cloud Run services and jobs and GKE workloads, across projects, folders or an organization, that run an agent's image or call Vertex AI models |
 | | AWS ECS and EKS | `aws_containers` | ECS services and tasks and EKS workloads that run an agent's image or run as a role that calls Bedrock models |
 | | Vercel | `vercel_ai` | A team's projects that call an LLM or run an agent, by their keys, integrations and traffic |
 | Endpoints and servers | Jamf Pro | `jamf_pro` | The endpoint collector's inventory on each managed Mac |
@@ -75,7 +75,8 @@ You give Deckard one config file, which names three things:
 - **A schedule:** how often each scan runs. Deckard scans once at startup, then on the
   interval.
 - **One destination:** Elasticsearch, Splunk HEC or any HTTPS webhook. Every scan sends one
-  event per agent found, plus one event saying how the scan went. See
+  event per agent, MCP server and agent framework found, plus one event saying how the scan
+  went. See
   [Events and alerting](events.md).
 
 `${NAME}` in the config reads an environment variable and `{file: path}` reads a file beside

@@ -1,7 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { config, es, EsError, mcpServersQuery, overview, sightingsQuery, shapeAgents, shapeMcpServers, shapeSources } from "../lib.mjs";
-import { agentBuckets, fakeEs, mcpServerBuckets, NOW, sourceBuckets } from "./fixtures.mjs";
+import {
+  agentFrameworksQuery,
+  config,
+  es,
+  EsError,
+  mcpServersQuery,
+  overview,
+  reportsMcpServers,
+  shapeAgentFrameworks,
+  shapeAgents,
+  shapeMcpServers,
+  shapeSources,
+  sightingsQuery,
+  sourcesQuery,
+} from "../lib.mjs";
+import { agentBuckets, fakeEs, frameworkBuckets, mcpServerBuckets, NOW, sourceBuckets } from "./fixtures.mjs";
 
 const cfg = config({ ES_URL: "http://es:9200/", ES_USERNAME: "u", ES_PASSWORD: "p" });
 
@@ -49,6 +63,7 @@ test("overview follows composite pages and lists sources that sent no outcomes",
   const o = await overview(cfg, call);
   assert.equal(o.agents.length, agentBuckets.length);
   assert.equal(o.mcp_servers.length, mcpServerBuckets.length);
+  assert.equal(o.agent_frameworks.length, frameworkBuckets.length);
   assert.equal(o.sources.length, 4);
   const gateway = o.sources.find((s) => s.name === "llm-gateway");
   assert.equal(gateway.last_scan, null, "a source that sent only MCP servers is listed too");
@@ -102,11 +117,63 @@ test("an MCP server is new only after its source's first scan that could report 
   assert.equal(servers.bigquery.is_new, true);
 });
 
+test("a source could report MCP servers from its first outcome whose reports names them", () => {
+  assert.deepEqual(sourcesQuery().aggs.c.aggs.first_mcp.filter, reportsMcpServers());
+  const [byReports, beforeReports] = reportsMcpServers().bool.should;
+  assert.deepEqual(byReports, { term: { "outcome.reports": "mcp_server" } });
+  // Before outcomes said what their source can report, every outcome carried
+  // mcp_servers_published, a machine source's too, which could not see servers until
+  // Deckard 0.2.4: only a gateway's or a registry's counts.
+  assert.deepEqual(beforeReports.bool.must_not, [{ exists: { field: "outcome.reports" } }]);
+  assert.deepEqual(beforeReports.bool.filter[0], { exists: { field: "outcome.mcp_servers_published" } });
+  const vendors = beforeReports.bool.filter[1].terms["outcome.vendor"];
+  assert.ok(vendors.includes("litellm"));
+  for (const machine of ["local", "jamf_pro", "gcp_compute_engine", "aws_ec2"]) assert.ok(!vendors.includes(machine), machine);
+});
+
 test("a scan's outcome says how many MCP servers it sent, when the release reports them", () => {
   const [jamf, vertex] = shapeSources(sourceBuckets);
   assert.equal(jamf.last_scan.mcp_servers_published, null);
   assert.equal(vertex.last_scan.mcp_servers_published, 2);
   assert.equal(vertex.recent[0].mcp_servers_published, 2);
+});
+
+test("a scan's outcome says how many agent frameworks it sent, when the release reports them", () => {
+  const [jamf, vertex] = shapeSources(sourceBuckets);
+  assert.equal(jamf.last_scan.agent_frameworks_published, null);
+  assert.equal(vertex.last_scan.agent_frameworks_published, 0);
+  assert.equal(vertex.recent[0].agent_frameworks_published, 0);
+});
+
+test("sightings asks for an agent framework by its own event type and field, and nothing else", () => {
+  const q = sightingsQuery("src", "ext", "agent_framework");
+  assert.deepEqual(q.query.bool.filter, [
+    { term: { event_type: "arthur.discovery.agent_framework" } },
+    { term: { "source.id": "src" } },
+    { term: { "agent_framework.external_id": "ext" } },
+  ]);
+  assert.throws(() => sightingsQuery("src", "ext", "scan_outcome"), /kind is one of/);
+});
+
+test("agent frameworks are read from their own events, never counted among agents", () => {
+  const q = agentFrameworksQuery();
+  assert.deepEqual(q.query.bool.filter, [{ term: { event_type: "arthur.discovery.agent_framework" } }]);
+  assert.deepEqual(q.aggs.c.composite.sources[1], { external_id: { terms: { field: "agent_framework.external_id" } } });
+  assert.deepEqual(q.aggs.c.aggs.latest.top_hits._source.includes, ["agent_framework", "source", "@timestamp"]);
+});
+
+test("an agent framework is new only after its source's first scan that could report one", () => {
+  assert.deepEqual(sourcesQuery().aggs.c.aggs.first_framework.filter, { term: { "outcome.reports": "agent_framework" } });
+  const [jamf, vertex] = shapeSources(sourceBuckets);
+  assert.equal(jamf.first_framework_scan_at, "2026-11-10T10:00:00.000Z");
+  assert.equal(vertex.first_framework_scan_at, null);
+  const fw = Object.fromEntries(shapeAgentFrameworks(frameworkBuckets, [jamf, vertex], NOW).map((x) => [x.name, x]));
+  assert.equal(fw.LangChain.is_new, true);
+  assert.equal(fw.LangChain.status, "current", "reported by the last successful scan; the failed one after doesn't count");
+  assert.equal(fw.LangGraph.is_new, false, "found by the first scan that could report frameworks");
+  assert.equal(fw.CrewAI.status, "gone");
+  assert.equal(fw.LangChain.agent_framework.creation_source.observations.occurrences.length, 2);
+  assert.equal(fw.LangChain.agent, undefined);
 });
 
 test("es() says what went wrong", async () => {

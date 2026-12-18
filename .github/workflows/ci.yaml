@@ -160,6 +160,10 @@ jobs:
           curl -fsS http://127.0.0.1:7493/api/overview \
             | jq -e '.agents[] | select(.name == "Claude Code" and .status == "current")' >/dev/null \
             || { echo "::error::the viewer does not show Claude Code as current"; exit 1; }
+          # Each kind a scan finds is read with its own query: a broken one fails the page.
+          curl -fsS http://127.0.0.1:7493/api/overview \
+            | jq -e '(.mcp_servers | type == "array") and (.agent_frameworks | type == "array")' >/dev/null \
+            || { echo "::error::the viewer's overview has no MCP servers or agent frameworks list"; exit 1; }
           # Scan now: answered whether or not this Deckard has the control API, and refused
           # to any page but the viewer's own.
           curl -fsS http://127.0.0.1:7493/api/scans \
