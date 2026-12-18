@@ -19,7 +19,8 @@ export const sourceBuckets = [
   {
     key: { source_id: "jamf-1", config_name: "all-macs" },
     doc_count: 40,
-    first: t("2026-10-01T00:00:00.000Z"),
+    // Its first successful scan.
+    first: { doc_count: 38, at: t("2026-10-01T00:00:00.000Z") },
     // On a release that doesn't report MCP servers.
     first_mcp: { doc_count: 0, at: { value: null } },
     // Upgraded to a release that reports agent frameworks three days ago.
@@ -58,7 +59,7 @@ export const sourceBuckets = [
   {
     key: { source_id: "vertex-1", config_name: "engines" },
     doc_count: 10,
-    first: t("2026-11-01T00:00:00.000Z"),
+    first: { doc_count: 10, at: t("2026-11-01T00:00:00.000Z") },
     // Upgraded to a release that reports MCP servers four days in.
     first_mcp: { doc_count: 9, at: t("2026-11-05T00:00:00.000Z") },
     // A cloud source: it can't report agent frameworks.
@@ -168,6 +169,7 @@ export const mcpServerBuckets = [
 ];
 
 const framework = (id, name, first, last, observations = {}) => ({
+  // The device is the left half of the external_id, as the engine makes it.
   key: { source_id: "jamf-1", external_id: id },
   doc_count: 4,
   first: t(first),
@@ -184,7 +186,11 @@ const framework = (id, name, first, last, observations = {}) => ({
             last_seen: last,
             runs_on: "endpoint",
             platform: "darwin",
-            creation_source: { type: "ENDPOINT", observations: { host_name: "anas-mac", ...observations } },
+            creation_source: {
+              type: "ENDPOINT",
+              address: { instance: id.slice(0, id.indexOf(":")) },
+              observations: { host_name: id.startsWith("mac-1:") ? "anas-mac" : "bens-mac", ...observations },
+            },
           },
         },
       }],
@@ -210,6 +216,10 @@ export const frameworkBuckets = [
   }),
   // Last reported before Jamf's last successful scan: gone.
   framework("mac-1:crewai", "CrewAI", "2026-11-10T10:00:00.500Z", "2026-11-12T10:00:00.500Z"),
+  // A second Mac, whose collector was updated two days after Deckard: its first reports
+  // were there before, so not new, though after the source's first scan that could report.
+  framework("mac-2:langchain", "LangChain", "2026-11-12T09:00:00.500Z", "2026-11-13T10:00:00.500Z"),
+  framework("mac-2:vercel-ai", "Vercel AI SDK", "2026-11-12T09:00:00.700Z", "2026-11-13T10:00:00.500Z"),
 ];
 
 const BUCKETS = {

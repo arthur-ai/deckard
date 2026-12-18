@@ -90,6 +90,11 @@ services:
       - /tmp
     working_dir: /viewer
     command: ["node", "server.mjs"]
+    # A digest of ./viewer, which ../start.sh sets: Node keeps the code it started with, and
+    # Compose recreates a container only when its configuration changes, which a bind mount's
+    # files are not part of. So after a git pull that changes the viewer, start.sh restarts it.
+    labels:
+      ai.arthur.deckard.viewer-code: ${VIEWER_CODE:-}
     environment:
       # Or your own Elasticsearch, once Deckard sends there: set VIEWER_ES_URL and
       # VIEWER_ES_API_KEY in .env (a key that can read logs-arthur.discovery-*).

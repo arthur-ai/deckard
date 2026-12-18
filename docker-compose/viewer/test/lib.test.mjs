@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   agentFrameworksQuery,
+  machineFirsts,
   config,
   es,
   EsError,
@@ -118,7 +119,7 @@ test("an MCP server is new only after its source's first scan that could report 
 });
 
 test("a source could report MCP servers from its first outcome whose reports names them", () => {
-  assert.deepEqual(sourcesQuery().aggs.c.aggs.first_mcp.filter, reportsMcpServers());
+  assert.deepEqual(sourcesQuery().aggs.c.aggs.first_mcp.filter.bool.filter[1], reportsMcpServers());
   const [byReports, beforeReports] = reportsMcpServers().bool.should;
   assert.deepEqual(byReports, { term: { "outcome.reports": "mcp_server" } });
   // Before outcomes said what their source can report, every outcome carried
@@ -163,17 +164,56 @@ test("agent frameworks are read from their own events, never counted among agent
 });
 
 test("an agent framework is new only after its source's first scan that could report one", () => {
-  assert.deepEqual(sourcesQuery().aggs.c.aggs.first_framework.filter, { term: { "outcome.reports": "agent_framework" } });
+  assert.deepEqual(sourcesQuery().aggs.c.aggs.first_framework.filter.bool.filter[1], { term: { "outcome.reports": "agent_framework" } });
   const [jamf, vertex] = shapeSources(sourceBuckets);
   assert.equal(jamf.first_framework_scan_at, "2026-11-10T10:00:00.000Z");
   assert.equal(vertex.first_framework_scan_at, null);
-  const fw = Object.fromEntries(shapeAgentFrameworks(frameworkBuckets, [jamf, vertex], NOW).map((x) => [x.name, x]));
+  const fw = Object.fromEntries(shapeAgentFrameworks(frameworkBuckets.filter((b) => b.key.external_id.startsWith("mac-1:")), [jamf, vertex], NOW).map((x) => [x.name, x]));
   assert.equal(fw.LangChain.is_new, true);
   assert.equal(fw.LangChain.status, "current", "reported by the last successful scan; the failed one after doesn't count");
   assert.equal(fw.LangGraph.is_new, false, "found by the first scan that could report frameworks");
   assert.equal(fw.CrewAI.status, "gone");
   assert.equal(fw.LangChain.agent_framework.creation_source.observations.occurrences.length, 2);
   assert.equal(fw.LangChain.agent, undefined);
+});
+
+test("newness counts only a source's successful scans: a failed one found nothing", () => {
+  const aggs = sourcesQuery().aggs.c.aggs;
+  for (const name of ["first", "first_mcp", "first_framework"]) {
+    assert.deepEqual(aggs[name].filter.bool.filter[0], { term: { "outcome.succeeded": true } }, name);
+    assert.deepEqual(aggs[name].aggs.at, { min: { field: "@timestamp" } }, name);
+  }
+  const [jamf] = shapeSources(sourceBuckets);
+  assert.equal(jamf.first_scan_at, "2026-10-01T00:00:00.000Z");
+});
+
+test("on a machine, an MCP server or framework is new only after the first the machine reported", () => {
+  const sources = shapeSources(sourceBuckets);
+  const fw = shapeAgentFrameworks(frameworkBuckets, sources, NOW);
+  const on = (machine, name) => fw.find((x) => x.external_id === `${machine}:${name}`);
+  // Mac 2's collector was updated after the source's first scan that could report
+  // frameworks: what it reported first was there before.
+  assert.equal(on("mac-2", "langchain").is_new, false);
+  assert.equal(on("mac-2", "vercel-ai").is_new, false, "reported in the same scan as the machine's first");
+  assert.equal(on("mac-1", "langchain").is_new, true, "two days after Mac 1's first");
+
+  // The two kinds share the machine's start: its collector brought both.
+  const server = {
+    key: { source_id: "jamf-1", external_id: "mac-2:playwright" },
+    doc_count: 1,
+    first: { value: Date.parse("2026-11-12T09:00:00.900Z"), value_as_string: "2026-11-12T09:00:00.900Z" },
+    last: { value: Date.parse("2026-11-13T10:00:00.500Z"), value_as_string: "2026-11-13T10:00:00.500Z" },
+    latest: { hits: { hits: [{ _source: {
+      source: { id: "jamf-1", name: "corp-macs", vendor: "jamf_pro", config_name: "all-macs" },
+      mcp_server: { external_id: "mac-2:playwright", name: "Playwright MCP", detection: "running", creation_source: { type: "ENDPOINT", address: { instance: "mac-2" } } },
+    } }] } },
+  };
+  const machines = machineFirsts([[[server], "mcp_server"], [frameworkBuckets, "agent_framework"]]);
+  assert.equal(machines.get("jamf-1\u0000mac-2"), Date.parse("2026-11-12T09:00:00.500Z"));
+  const canReport = sources.map((s) => (s.id === "jamf-1" ? { ...s, first_mcp_scan_at: "2026-11-10T10:00:00.000Z" } : s));
+  assert.equal(shapeMcpServers([server], canReport, NOW, machines)[0].is_new, false);
+  // A gateway's server has no machine: only its source's start counts.
+  assert.equal(machineFirsts([[mcpServerBuckets, "mcp_server"]]).size, 0);
 });
 
 test("es() says what went wrong", async () => {

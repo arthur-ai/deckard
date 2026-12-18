@@ -169,6 +169,13 @@ export const reportsMcpServers = () => ({
   },
 });
 
+// A source's first successful scan, of those filter picks if given: what it finds later is
+// new. A failed scan found nothing, though its outcome says what its source can report.
+const firstScan = (filter) => ({
+  filter: { bool: { filter: [{ term: { "outcome.succeeded": true } }, ...(filter ? [filter] : [])] } },
+  aggs: { at: { min: { field: "@timestamp" } } },
+});
+
 export function sourcesQuery() {
   return {
     size: 0,
@@ -184,13 +191,13 @@ export function sourcesQuery() {
           ],
         },
         aggs: {
-          first: { min: { field: "@timestamp" } },
+          first: firstScan(),
           // The source's first scan that could report MCP servers. Servers are new only
           // after it.
-          first_mcp: { filter: reportsMcpServers(), aggs: { at: { min: { field: "@timestamp" } } } },
+          first_mcp: firstScan(reportsMcpServers()),
           // Likewise for agent frameworks, which no release sent before outcomes said
           // what their source can report.
-          first_framework: { filter: { term: { "outcome.reports": "agent_framework" } }, aggs: { at: { min: { field: "@timestamp" } } } },
+          first_framework: firstScan({ term: { "outcome.reports": "agent_framework" } }),
           latest: { top_hits: { size: 1, sort: [{ "@timestamp": "desc" }], _source: { includes: ["source", "outcome", "@timestamp"] } } },
           last_ok: {
             filter: { term: { "outcome.succeeded": true } },
@@ -271,7 +278,7 @@ export function shapeSources(buckets) {
       config_name: b.key.config_name,
       scans: b.doc_count,
       failed_scans: b.failed.doc_count,
-      first_scan_at: b.first.value_as_string ?? null,
+      first_scan_at: b.first?.at.value_as_string ?? null,
       first_mcp_scan_at: b.first_mcp?.at.value_as_string ?? null,
       first_framework_scan_at: b.first_framework?.at.value_as_string ?? null,
       last_scan: {
@@ -318,20 +325,52 @@ export function shapeSources(buckets) {
 const NEW_DAYS = 7;
 // Per kind, the source's field holding the scan that is "scanned before".
 const FIRST_SCAN = { agent: "first_scan_at", mcp_server: "first_mcp_scan_at", agent_framework: "first_framework_scan_at" };
+// A minute's grace: a scan's records are written just after its outcome's timestamp.
+const GRACE_MS = 60000;
+
+// The machine a record from a machine source is on: its device, the left half of its
+// external_id. Null for a record from a gateway, a registry or a cloud.
+function machineOf(record, externalId) {
+  const cs = record?.creation_source;
+  if (cs?.type !== "ENDPOINT" && record?.runs_on !== "endpoint") return null;
+  return cs?.address?.instance ?? (externalId.includes(":") ? externalId.slice(0, externalId.indexOf(":")) : null);
+}
+
+// Per source and machine, when it first reported an MCP server or an agent framework there.
+// A machine reports them once the endpoint collector on it can, and through an MDM or a
+// cloud's tooling that collector is updated machine by machine, after Deckard is. So a
+// machine's first ones were there before; only one it reports later is new, though that
+// means a machine's very first one never is. pairs: [buckets, kind], one per kind.
+export function machineFirsts(pairs) {
+  const out = new Map();
+  for (const [buckets, field] of pairs) {
+    for (const b of buckets) {
+      const machine = machineOf(b.latest.hits.hits[0]?._source?.[field], b.key.external_id);
+      const first = b.first.value;
+      if (machine == null || first == null) continue;
+      const key = `${b.key.source_id}\u0000${machine}`;
+      if (!out.has(key) || first < out.get(key)) out.set(key, first);
+    }
+  }
+  return out;
+}
 
 export const shapeAgents = (buckets, sources, now = Date.now()) => shapeFound(buckets, sources, now, "agent");
 
 // One entry per MCP server, with the same status and is_new an agent has. Its record is
 // under mcp_server: how the source knows it is there (detection), the tools seen on it,
 // and used_by, the external_id of each agent of the same source seen using it.
-export const shapeMcpServers = (buckets, sources, now = Date.now()) => shapeFound(buckets, sources, now, "mcp_server");
+export const shapeMcpServers = (buckets, sources, now = Date.now(), machines = machineFirsts([[buckets, "mcp_server"]])) =>
+  shapeFound(buckets, sources, now, "mcp_server", machines);
 
 // One entry per agent framework on one machine, with the same status and is_new. Its record
 // is under agent_framework, shaped as an agent on a machine is: creation_source says where
 // it is installed, every environment it is installed in (occurrences) and its version.
-export const shapeAgentFrameworks = (buckets, sources, now = Date.now()) => shapeFound(buckets, sources, now, "agent_framework");
+export const shapeAgentFrameworks = (buckets, sources, now = Date.now(), machines = machineFirsts([[buckets, "agent_framework"]])) =>
+  shapeFound(buckets, sources, now, "agent_framework", machines);
 
-function shapeFound(buckets, sources, now, field) {
+// machines, for an MCP server or a framework: machineFirsts' answer.
+function shapeFound(buckets, sources, now, field, machines = null) {
   const lastOk = new Map(sources.map((s) => [s.key, time(s.last_success_at)]));
   const firstScan = new Map(sources.map((s) => [s.key, time(s[FIRST_SCAN[field]])]));
   return buckets.map((b) => {
@@ -345,9 +384,11 @@ function shapeFound(buckets, sources, now, field) {
     if (okAt != null && last != null) status = last >= okAt ? "current" : "gone";
     const first = b.first.value;
     const scannedBefore = firstScan.get(key);
-    // A minute's grace: a scan's agents are written just after its outcome's timestamp.
+    const machine = machines && machineOf(record, b.key.external_id);
+    const machineFirst = machine == null ? null : machines.get(`${b.key.source_id}\u0000${machine}`);
     const isNew =
-      first != null && scannedBefore != null && first > scannedBefore + 60000 && now - first < NEW_DAYS * 86400000;
+      first != null && scannedBefore != null && first > scannedBefore + GRACE_MS && now - first < NEW_DAYS * 86400000 &&
+      (machineFirst == null || first > machineFirst + GRACE_MS);
     return {
       key: `${b.key.source_id}\u0000${b.key.external_id}`,
       external_id: b.key.external_id,
@@ -373,8 +414,11 @@ export async function overview(cfg, call = es) {
   ]);
   const sources = shapeSources(s.buckets);
   const agents = shapeAgents(a.buckets, sources);
-  const mcpServers = shapeMcpServers(m.buckets, sources);
-  const frameworks = shapeAgentFrameworks(f.buckets, sources);
+  // A machine's first MCP server or framework, whichever kind it is, came with its collector.
+  const machines = machineFirsts([[m.buckets, "mcp_server"], [f.buckets, "agent_framework"]]);
+  const now = Date.now();
+  const mcpServers = shapeMcpServers(m.buckets, sources, now, machines);
+  const frameworks = shapeAgentFrameworks(f.buckets, sources, now, machines);
   // Sources that sent agents, MCP servers or frameworks but never a scan outcome still
   // belong in the list.
   const known = new Set(sources.map((x) => x.key));
