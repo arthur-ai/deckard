@@ -232,9 +232,9 @@ struct PopupView: View {
     private var buttons: some View {
         HStack(spacing: 8) {
             Button {
-                MainWindowController.shared.show(page: .activity)
+                MainWindowController.shared.show(page: .live)
             } label: {
-                Text(verbatim: "Open activity window").frame(maxWidth: .infinity)
+                Text(verbatim: "Open tool calls").frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)

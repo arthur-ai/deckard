@@ -15,6 +15,7 @@ RowLayout {
   id: root
   required property var stats
   property string eventId: ""
+  property string backLabel: strings.t("detail.back")
   property var detail: null
   property bool failed: false
   signal back()
@@ -103,7 +104,7 @@ RowLayout {
     Layout.alignment: Qt.AlignTop
     spacing: Style.space(8)
     Txt {
-      text: "‹ " + strings.t("detail.back")
+      text: "‹ " + root.backLabel
       color: Commons.Color.accent
       MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.back() }
     }

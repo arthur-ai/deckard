@@ -14,6 +14,11 @@ resumed or forked into a second file is not double counted.
 Runs on Linux and macOS, with Python 3.9 or newer (the python3 macOS ships).
 
 Prints one JSON object on stdout.
+
+  collect.py                 counts for the last 24 hours
+  collect.py --hours 168     counts for the last 7 days
+  collect.py --event ID      one guarded action and the session around it
+  collect.py --live          the newest tool calls, one by one, for the live table
 """
 
 import json
@@ -671,7 +676,7 @@ def summarize(tool_input):
             if isinstance(value, list):
                 value = " ".join(str(v) for v in value)
             if isinstance(value, str) and value:
-                return tidy_path(value) if value.startswith("/") else short(value)
+                return tidy_path(value) if value.startswith("/") else short(" ".join(value.split()))
         if isinstance(tool_input.get("input"), str):     # apply_patch
             m = re.search(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", tool_input["input"], re.M)
             if m:
@@ -852,8 +857,204 @@ def event_detail(event_id):
     return detail
 
 
+# ------------------------------------------------------------------ live feed
+#
+# The newest tool calls across agents, newest first. Only the ends of the most
+# recently written logs are read, so this stays cheap enough to run every few
+# seconds while the window is open.
+
+MAX_LIVE = 200
+LIVE_TAIL = 2 * 1024 * 1024     # first read from the end of each log, doubled as needed
+LIVE_MAX_TAIL = 64 * 1024 * 1024
+LIVE_HOURS = 24
+BIG_LINE = 64 * 1024            # result lines bigger than this (screenshots) aren't parsed whole
+RESULT_ID = re.compile(rb'"tool_use_id":\s*"([^"]{1,200})"')
+RESULT_ERROR = re.compile(rb'"is_error":\s*true')
+LIVE_NEEDLES = {"claude": (b'"tool_use"', b'"tool_result"'),
+                "codex": (b'_call"', b'_output"', b'"turn_context"')}
+
+
+def tail_lines(path, agent, limit):
+    """The lines of the last `limit` bytes of a log that can hold a tool call
+    or its result, and whether that reached the start of the file. Big Claude
+    result lines become a stub with just the id and the error flag."""
+    try:
+        with open(path, "rb") as handle:
+            size = handle.seek(0, 2)
+            handle.seek(max(0, size - limit))
+            if size > limit:
+                handle.readline()               # drop the partial first line
+            data = handle.read()
+    except OSError:
+        return [], True
+    needles = LIVE_NEEDLES[agent]
+    out = []
+    for raw in data.splitlines():
+        if len(raw) > MAX_LINE or not any(n in raw for n in needles):
+            continue
+        if agent == "claude" and len(raw) > BIG_LINE and b'"tool_use"' not in raw:
+            ident = RESULT_ID.search(raw)
+            if ident:
+                out.append({"type": "user", "message": {"content": [{
+                    "type": "tool_result", "tool_use_id": ident.group(1).decode("utf-8", "replace"),
+                    "is_error": bool(RESULT_ERROR.search(raw))}]}})
+            continue
+        try:
+            out.append(json.loads(raw))
+        except (ValueError, UnicodeDecodeError):
+            continue
+    return out, size <= limit
+
+
+def codex_cwd(path):
+    """A Codex log's working folder, from its first line (session_meta)."""
+    try:
+        with open(path, "rb") as handle:
+            first = json.loads(handle.readline(MAX_LINE))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return ""
+    payload = first.get("payload") if isinstance(first, dict) else None
+    return payload.get("cwd", "") if isinstance(payload, dict) and isinstance(payload.get("cwd"), str) else ""
+
+
+def live_entries(agent, path, since):
+    """Tool calls in the end of one log back to `since`: [{id, ts, tool, text,
+    cwd, session}], and each finished call's result {id: is_error}. Reads
+    further back, doubling, until it reaches `since` or the file's start."""
+    limit = LIVE_TAIL
+    while True:
+        entries, whole = tail_lines(path, agent, limit)
+        calls, results = parse_live(agent, path, entries)
+        stamps = [c["ts"] for c in calls if c["ts"] is not None]
+        if whole or limit >= LIVE_MAX_TAIL or (stamps and min(stamps) <= since):
+            return calls, results
+        limit *= 2
+
+
+def parse_live(agent, path, entries):
+    calls, results = [], {}
+    cwd = codex_cwd(path) if agent == "codex" else ""
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        stamp = parse_time(entry.get("timestamp"))
+        if agent == "claude":
+            message = entry.get("message") if isinstance(entry.get("message"), dict) else {}
+            content = message.get("content")
+            if not isinstance(content, list):
+                continue
+            for block in content:
+                if not isinstance(block, dict):
+                    continue
+                if entry.get("type") == "assistant" and block.get("type") == "tool_use":
+                    calls.append({"id": str(block.get("id") or ""), "ts": stamp, "tool": clean_name(block.get("name")),
+                                  "text": summarize(block.get("input")), "cwd": str(entry.get("cwd") or ""),
+                                  "session": str(entry.get("sessionId") or path.stem)})
+                elif entry.get("type") == "user" and block.get("type") == "tool_result":
+                    results[str(block.get("tool_use_id") or "")] = bool(block.get("is_error"))
+        else:
+            payload = entry.get("payload") if isinstance(entry.get("payload"), dict) else {}
+            kind = payload.get("type")
+            if entry.get("type") == "turn_context" and isinstance(payload.get("cwd"), str):
+                cwd = payload["cwd"]
+            if entry.get("type") != "response_item":
+                continue
+            if kind in CODEX_CALL_TYPES:
+                args = payload.get("arguments", payload.get("input", payload.get("action")))
+                calls.append({"id": str(payload.get("call_id") or payload.get("id") or ""), "ts": stamp,
+                              "tool": CODEX_CALL_TYPES[kind] or clean_name(payload.get("name"), kind),
+                              "text": summarize(args), "cwd": cwd, "session": path.stem})
+                if kind in ("web_search_call", "image_generation_call", "tool_search_call"):
+                    results[calls[-1]["id"]] = False     # these have no separate output item
+            elif kind in ("function_call_output", "custom_tool_call_output", "local_shell_call_output"):
+                output = payload.get("output")
+                failed = False
+                if isinstance(output, str) and output.startswith("{"):
+                    try:
+                        meta = json.loads(output).get("metadata") or {}
+                        failed = isinstance(meta, dict) and meta.get("exit_code") not in (0, None)
+                    except (ValueError, AttributeError):
+                        pass
+                results[str(payload.get("call_id") or "")] = failed
+    return calls, results
+
+
+def live_calls(limit=MAX_LIVE):
+    now = time.time()
+    since = now - LIVE_HOURS * 3600
+    logs = [("claude", p) for p in recent_jsonl(claude_roots(), since)] + \
+           [("codex", p) for p in recent_jsonl(codex_roots(), since)]
+    stamped = []
+    for agent, path in logs:
+        try:
+            stamped.append((path.stat().st_mtime, agent, path))
+        except OSError:
+            continue
+    stamped.sort(key=lambda t: -t[0])
+
+    calls, seen = [], set()
+    for mtime, agent, path in stamped:
+        # Logs are newest first: once enough calls are newer than this whole
+        # log, nothing in it or older ones can make the list.
+        cutoff = sorted((c["ts"] for c in calls), reverse=True)[limit - 1] if len(calls) >= limit else since
+        if mtime < cutoff:
+            break
+        entries, results = live_entries(agent, path, cutoff)
+        for call in entries:
+            if call["ts"] is None or call["ts"] < since or not call["id"] or call["id"] in seen:
+                continue
+            seen.add(call["id"])
+            if call["id"] in results:
+                call["status"] = "failed" if results[call["id"]] else "done"
+            else:
+                # A call that never got an answer is running, unless it's old.
+                call["status"] = "running" if now - call["ts"] < 1800 else "unknown"
+            call["agent"] = agent
+            calls.append(call)
+    calls.sort(key=lambda c: -c["ts"])
+    calls = calls[:limit]
+
+    # What the guard did with any of them: by the tool call's id, else the same
+    # session and tool within a few seconds.
+    events = read_events(since - 60)
+    by_use = {str(e.get("toolUseId")): e for e in events if e.get("toolUseId")}
+    by_session = {}
+    for e in events:
+        by_session.setdefault((str(e.get("session") or ""), clean_name(e.get("tool"))), []).append(e)
+    out = []
+    for call in calls:
+        event = by_use.get(call["id"])
+        if event is None:
+            for e in by_session.get((call["session"], call["tool"]), []):
+                if abs(e["ts"] / 1000 - call["ts"]) < 5:
+                    event = e
+                    break
+        guard = None
+        if event is not None:
+            rule = rule_of(event)
+            guard = {"outcome": event["outcome"], "event": event["id"], "rule": rule["name"] or rule["pattern"]}
+            if event["outcome"] == "block":
+                call["status"] = "blocked"
+        out.append({
+            "id": short(call["id"], 80),
+            "ts": int(call["ts"] * 1000),
+            "agent": call["agent"],
+            "tool": call["tool"],
+            "category": category(call["tool"]),
+            "text": call["text"],
+            "project": tidy_path(call["cwd"]) if call["cwd"].startswith("/") else "",
+            "session": short(call["session"], 80),
+            "status": call["status"],
+            "guard": guard,
+        })
+    return {"generatedAt": int(now * 1000), "calls": out}
+
+
 def main():
     args = sys.argv[1:]
+    if "--live" in args:
+        json.dump(live_calls(), sys.stdout)
+        return
     if "--event" in args:
         i = args.index("--event")
         json.dump(event_detail(args[i + 1] if i + 1 < len(args) else ""), sys.stdout)

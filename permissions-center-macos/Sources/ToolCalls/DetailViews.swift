@@ -13,11 +13,11 @@ struct GuardedPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Button {
-                window.open(.activity)
+                window.open(window.returnPage)
             } label: {
                 HStack(spacing: 3) {
                     Image(systemName: "chevron.left")
-                    Text(verbatim: "Activity")
+                    Text(verbatim: window.returnPage == .live ? "Tool calls" : "Activity")
                 }
                 .font(.callout)
             }

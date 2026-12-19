@@ -208,6 +208,58 @@ public enum ParseError: Error {
     case badShape
 }
 
+/// One tool call in the live table, from `collect.py --live`. Everything in it
+/// comes from an agent's log, so it is bounded and kept to known values.
+public struct LiveCall: Equatable, Identifiable {
+    public let id: String
+    public let ts: Int64              // milliseconds since 1970
+    public let agent: String          // claude | codex | other
+    public let tool: String
+    public let category: String       // read | run | edit | other
+    public let text: String
+    public let project: String
+    public let status: String         // running | done | failed | blocked | unknown
+    public let guardOutcome: String?  // block | ask | flag
+    public let guardEvent: String     // the guard event's id, for its detail page
+    public let guardRule: String
+
+    /// "mcp__ccd_turn__update_plan" reads as "update_plan".
+    public var shortTool: String {
+        guard tool.hasPrefix("mcp__") else { return tool }
+        return tool.components(separatedBy: "__").last.flatMap { $0.isEmpty ? nil : $0 } ?? tool
+    }
+
+    /// The project's own folder name.
+    public var projectName: String {
+        let trimmed = project.hasSuffix("/") ? String(project.dropLast()) : project
+        return trimmed.components(separatedBy: "/").last.flatMap { $0.isEmpty ? nil : $0 } ?? project
+    }
+
+    public static func parseList(_ object: [String: Any]) -> [LiveCall] {
+        Clean.list(object["calls"], max: 200).compactMap { c in
+            let id = Clean.text(c["id"], max: 80)
+            guard !id.isEmpty else { return nil }
+            let g = c["guard"] as? [String: Any]
+            let outcome = Clean.outcome(g?["outcome"])
+            let event = Clean.text(g?["event"], max: 40)
+            let agent = Clean.text(c["agent"], max: 10)
+            let category = Clean.text(c["category"], max: 10)
+            let status = Clean.text(c["status"], max: 10)
+            return LiveCall(
+                id: id, ts: Clean.ms(c["ts"]),
+                agent: ["claude", "codex"].contains(agent) ? agent : "other",
+                tool: Clean.text(c["tool"], max: 80),
+                category: ["read", "run", "edit", "other"].contains(category) ? category : "other",
+                text: Clean.text(c["text"], max: 300),
+                project: Clean.text(c["project"], max: 300),
+                status: ["running", "done", "failed", "blocked", "unknown"].contains(status) ? status : "unknown",
+                guardOutcome: outcome,
+                guardEvent: event.range(of: "^[0-9]{10,16}-[0-9a-z]{1,12}$", options: .regularExpression) != nil ? event : "",
+                guardRule: Clean.text(g?["rule"], max: 80))
+        }
+    }
+}
+
 enum Clean {
     /// A non-negative whole number, like ToolStats.qml's count().
     static func count(_ value: Any?, cap: Double = 100_000_000) -> Int {
@@ -787,7 +839,7 @@ public enum Fmt {
         DateFormatter.localizedString(from: date(ms), dateStyle: .none, timeStyle: .short)
     }
 
-    static func date(_ ms: Int64) -> Date {
+    public static func date(_ ms: Int64) -> Date {
         Date(timeIntervalSince1970: Double(ms) / 1000)
     }
 

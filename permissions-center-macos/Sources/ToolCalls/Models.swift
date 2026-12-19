@@ -86,8 +86,70 @@ final class StatsModel: ObservableObject {
     }
 }
 
+/// The live tool-call table: `collect.py --live` every two seconds while the
+/// Tool calls page is showing and not paused.
+@MainActor
+final class LiveModel: ObservableObject {
+    static let shared = LiveModel()
+
+    @Published private(set) var calls: [LiveCall] = []
+    @Published private(set) var failed = false
+    /// Calls that arrived since the previous refresh, to flash once.
+    @Published private(set) var fresh: Set<String> = []
+    @Published var paused = false { didSet { schedule() } }
+    @Published var agentFilter = "all"     // all | claude | codex
+    @Published var guardedOnly = false
+
+    private var active = false
+    private var running = false
+    private var timer: Timer?
+    private var known: Set<String> = []
+    private var primed = false
+
+    var rows: [LiveCall] {
+        calls.filter { (agentFilter == "all" || $0.agent == agentFilter) && (!guardedOnly || $0.guardOutcome != nil) }
+    }
+
+    func setActive(_ active: Bool) {
+        self.active = active
+        schedule()
+    }
+
+    private func schedule() {
+        timer?.invalidate()
+        timer = nil
+        guard active && !paused else { return }
+        refresh()
+        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
+            Task { @MainActor in LiveModel.shared.refresh() }
+        }
+    }
+
+    func refresh() {
+        guard !running else { return }
+        running = true
+        Task {
+            let result = await Scripts.live()
+            running = false
+            guard let object = result.object else {
+                failed = true
+                return
+            }
+            failed = false
+            let next = LiveCall.parseList(object)
+            guard next != calls else { return }
+            let ids = Set(next.map(\.id))
+            fresh = primed ? ids.subtracting(known) : []
+            known.formUnion(ids)
+            primed = true
+            calls = next
+        }
+    }
+}
+
 /// The window's pages.
 enum Page: Equatable {
+    case live
     case activity
     case protected
     case guarded
@@ -99,7 +161,9 @@ enum Page: Equatable {
 final class WindowModel: ObservableObject {
     static let shared = WindowModel()
 
-    @Published var page: Page = .activity
+    @Published var page: Page = .live
+    /// Where the guarded-action page's Back goes.
+    @Published private(set) var returnPage: Page = .activity
     @Published var showAllPermissions = false
     @Published private(set) var selectedID: String?
     @Published private(set) var detail: EventDetail?
@@ -107,7 +171,11 @@ final class WindowModel: ObservableObject {
     @Published private(set) var detailError = ""
 
     func open(_ page: Page, event: String? = nil) {
+        if page == .guarded && self.page != .guarded {
+            returnPage = self.page == .live ? .live : .activity
+        }
         self.page = page
+        LiveModel.shared.setActive(page == .live)
         if page == .guarded {
             if let event = event {
                 select(event)

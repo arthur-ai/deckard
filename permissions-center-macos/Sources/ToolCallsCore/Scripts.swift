@@ -147,6 +147,12 @@ public enum Scripts {
     }
 
     /// One guarded action's detail: `collect.py --event <id>`.
+    /// The newest tool calls, for the live table.
+    public static func live() async -> ScriptResult {
+        await ScriptRunner.run(Paths.python, ["-I", Paths.script("collect.py"), "--live"],
+                               environment: Paths.environment)
+    }
+
     public static func event(id: String) async -> ScriptResult {
         await ScriptRunner.run(Paths.python, ["-I", Paths.script("collect.py"), "--event", id],
                                environment: Paths.environment)

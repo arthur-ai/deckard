@@ -14,12 +14,13 @@ final class MainWindowController: NSObject, NSWindowDelegate {
 
     /// Open the window in front, on `page`; for .guarded, on `event` (else
     /// the newest guarded action).
-    func show(page: Page = .activity, event: String? = nil) {
+    func show(page: Page = .live, event: String? = nil) {
         if window == nil {
             let host = NSHostingController(rootView: MainWindowView()
                 .environmentObject(StatsModel.shared)
                 .environmentObject(GuardModel.shared)
-                .environmentObject(WindowModel.shared))
+                .environmentObject(WindowModel.shared)
+                .environmentObject(LiveModel.shared))
             host.sizingOptions = []
             let window = NSWindow(contentViewController: host)
             window.title = "Deckard"
@@ -56,6 +57,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         timer?.invalidate()
         timer = nil
+        LiveModel.shared.setActive(false)
     }
 }
 
@@ -82,6 +84,7 @@ struct MainWindowView: View {
     @ViewBuilder
     private var page: some View {
         switch window.page {
+        case .live: LivePage()
         case .activity: ActivityPage()
         case .protected: ProtectedPage()
         case .guarded: GuardedPage()
@@ -121,11 +124,16 @@ struct Sidebar: View {
             }
             .padding(.bottom, 14)
 
+            SidebarItem(title: "Tool calls", icon: "list.bullet.rectangle",
+                        selected: window.page == .live || (window.page == .guarded && window.returnPage == .live)) {
+                window.open(.live)
+            }
+            SidebarItem(title: "Activity", icon: "chart.bar",
+                        selected: window.page == .activity || (window.page == .guarded && window.returnPage == .activity)) {
+                window.open(.activity)
+            }
             SidebarItem(title: "Protected files", icon: "lock", selected: window.page == .protected) {
                 window.open(.protected)
-            }
-            SidebarItem(title: "Activity", icon: "chart.bar", selected: window.page != .protected) {
-                window.open(.activity)
             }
 
             Spacer()

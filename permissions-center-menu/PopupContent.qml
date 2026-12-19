@@ -199,10 +199,10 @@ ColumnLayout {
     spacing: Style.space(8)
     Button {
       Layout.fillWidth: true
-      text: strings.t("popup.openActivity")
+      text: strings.t("popup.openWindow")
       bordered: true
       foreground: Commons.Color.popups.text
-      onClicked: column.openWindow("activity", "")
+      onClicked: column.openWindow("live", "")
     }
     Button {
       text: strings.t("popup.protected")

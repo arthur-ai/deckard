@@ -379,3 +379,37 @@ final class CollectorTests: XCTestCase {
         XCTAssertNil(result.errorMessage, result.stdout + result.stderr)
     }
 }
+
+final class LiveCallParsingTests: XCTestCase {
+    func testParsesAndBoundsLiveCalls() {
+        let object: [String: Any] = ["generatedAt": 1, "calls": [
+            ["id": "toolu_1", "ts": 1_797_652_512_221, "agent": "claude", "tool": "mcp__ccd_turn__update_plan",
+             "category": "other", "text": String(repeating: "x", count: 900), "project": "~/arthur/deckard/",
+             "status": "done", "guard": NSNull()],
+            ["id": "call_2", "ts": -5, "agent": "someone", "tool": "Bash", "category": "weird",
+             "text": "rm -rf ~/x", "project": "", "status": "exploded",
+             "guard": ["outcome": "block", "event": "1797652512221-ab12", "rule": "Private notes"]],
+            ["id": "call_3", "agent": "codex", "guard": ["outcome": "ask", "event": "not an id"]],
+            ["id": "", "tool": "dropped"],
+        ]]
+        let calls = LiveCall.parseList(object)
+        XCTAssertEqual(calls.count, 3)
+        XCTAssertEqual(calls[0].shortTool, "update_plan")
+        XCTAssertEqual(calls[0].projectName, "deckard")
+        XCTAssertEqual(calls[0].text.count, 300)
+        XCTAssertNil(calls[0].guardOutcome)
+        XCTAssertEqual(calls[1].agent, "other")
+        XCTAssertEqual(calls[1].ts, 0)
+        XCTAssertEqual(calls[1].category, "other")
+        XCTAssertEqual(calls[1].status, "unknown")
+        XCTAssertEqual(calls[1].guardOutcome, "block")
+        XCTAssertEqual(calls[1].guardEvent, "1797652512221-ab12")
+        XCTAssertEqual(calls[2].guardOutcome, "ask")
+        XCTAssertEqual(calls[2].guardEvent, "")
+    }
+
+    func testLiveScriptRuns() async {
+        let result = await Scripts.live()
+        XCTAssertNotNil(result.object?["calls"] as? [Any], result.stdout + result.stderr)
+    }
+}

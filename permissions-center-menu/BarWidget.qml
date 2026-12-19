@@ -14,10 +14,10 @@ BarWidget {
   property bool popupOpen: false
   function close() { popupOpen = false }
 
-  // Opens the window on a page: "activity", "protected", or "guarded" with an event id.
+  // Opens the window on a page: "live", "activity", "protected", or "guarded" with an event id.
   function openWindow(page, eventId) {
     root.popupOpen = false
-    var payload = { page: page || "activity" }
+    var payload = { page: page || "live" }
     if (eventId) payload.event = eventId
     if (root.bar && root.bar.shell && typeof root.bar.shell.summon === "function")
       root.bar.shell.summon("thomas.tool-calls", JSON.stringify(payload))
@@ -52,7 +52,7 @@ BarWidget {
     dimmed: toolStats.result !== null && toolStats.total === 0
     tooltipText: root.popupOpen ? "" : strings.tn("tooltip", toolStats.total).arg(Commons.I18n.formatNumber(toolStats.total))
     onPressed: function(mouseButton) {
-      if (mouseButton === Qt.MiddleButton) root.openWindow("activity")
+      if (mouseButton === Qt.MiddleButton) root.openWindow("live")
       else root.popupOpen = !root.popupOpen
     }
 

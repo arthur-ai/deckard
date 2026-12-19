@@ -36,9 +36,10 @@ from another folder.
 | Omarchy plugin | macOS app |
 | --- | --- |
 | Bar widget: the owl | Menu-bar item: the owl, with the 24-hour count in its tooltip |
-| Popup card: the day's total per agent, a bar of its reads, runs, edits and other calls, the three newest guarded actions, and **Open activity window** / **Protected files** | Same, in the menu-bar item's popup; it also has a Quit button. Clicking a guarded action opens it in the window |
-| Middle-click the widget to open the window | Use **Open activity window** in the popup |
-| Window sidebar: **Protected files** and **Activity**, and the guard's status | Same |
+| Popup card: the day's total per agent, a bar of its reads, runs, edits and other calls, the three newest guarded actions, and **Open tool calls** / **Protected files** | Same, in the menu-bar item's popup; it also has a Quit button. Clicking a guarded action opens it in the window |
+| Middle-click the widget to open the window | Use **Open tool calls** in the popup |
+| Window sidebar: **Tool calls**, **Activity** and **Protected files**, and the guard's status | Same |
+| Tool calls, the page the window opens on: every tool call as it happens, newest first, refreshed every 2 seconds while it shows (time, agent, tool, the command or path, project, and the guard's outcome or whether it ran, failed or is still running), filtered by agent or to guarded calls, with **Pause**. A new row flashes; clicking a guarded row opens its detail, any other row shows all of it | Same |
 | Activity: per-agent and guarded totals, actions per hour (stacked per agent, guarded calls red at the top), each agent's most used tools (red at the end for caught calls), the guarded actions, and each agent's permission settings, for the last 24 hours or 7 days | Same; **Show all rules and projects** reveals every rule and project setting |
 | Guarded action detail: what happened, the matched rule, the session, the tool call's input and the calls around it, and **Open session log** | Same; the log opens in the app macOS has for `.jsonl` files |
 | Protected files: describe a change, review the drafted ADD / CHANGE / REMOVE rows (change a row's action, keep a rule it would remove), apply or discard; the active rules with their hits in the last 24 hours; drafting with the Anthropic API, Claude Code or Codex | Same |
@@ -64,14 +65,18 @@ Written while the app had only been built on Linux, where the Swift couldn't be 
 3. Clicking it opens the popup: "Last 24 hours", a card per agent whose kind-of-action bar and
    counts add up to its total, "Guard on" or "Guard off", and up to three guarded actions from the
    last day. The **Updated** time moves forward each time you open it.
-4. **Open activity window** opens the window in front on Activity, **Protected files** on that
+4. **Open tool calls** opens the window in front on Tool calls, **Protected files** on that
    page, and a guarded action in the popup on its detail. `⌘R` refreshes, `Esc` and `⌘W` close it.
-5. Activity: the per-hour chart and most-used tools match the Claude Code and Codex use of the last
+5. Tool calls: running Claude Code or Codex adds a row within about 2 seconds, which flashes;
+   **Running** turns into **Done** or **Failed**. **Pause** stops it, the agent menu and **Guarded**
+   filter it, a click shows a long command whole, and a guarded row opens its detail, whose Back
+   returns to Tool calls.
+6. Activity: the per-hour chart and most-used tools match the Claude Code and Codex use of the last
    day. **7 days** switches to 28 six-hour columns labelled by weekday, and back.
-6. Permission settings list your `~/.claude/settings.json` and `~/.codex/config.toml` mode,
+7. Permission settings list your `~/.claude/settings.json` and `~/.codex/config.toml` mode,
    sandbox and user allow rules. **Show all rules and projects** shows Codex's trusted projects,
    even on Python 3.9.
-7. Guard, start to finish:
+8. Guard, start to finish:
    - **Set up** installs the SDK (needs uv), and the description box becomes usable.
    - Paste an API key into the key field with `⌘V`, and save it.
    - Under **Draft rules with**, switch to Claude Code (and Codex, if installed), draft a change

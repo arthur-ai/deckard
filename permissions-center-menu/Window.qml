@@ -7,8 +7,8 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// The window: a sidebar with the Protected files and Activity pages, plus the
-// guarded-action detail page they lead to. Opened from the popup, a guard
+// The window: a sidebar with the live Tool calls, Activity and Protected files
+// pages, plus the guarded-action detail page they lead to. Opened from the popup, a guard
 // notification, or a middle click on the bar widget, through the shell's
 // panel loader, with a payload such as {"page":"guarded","event":"<id>"}.
 Item {
@@ -16,14 +16,16 @@ Item {
 
   property var shell: null
   property bool closingFromHost: false
-  property string page: "activity"     // activity | protected | guarded
+  property string page: "live"         // live | activity | protected | guarded
+  property string returnPage: "activity"   // where the detail page's Back goes
 
   function open(payloadJson) {
     closingFromHost = false
     var payload = {}
     try { payload = JSON.parse(payloadJson || "{}") || {} } catch (e) { payload = {} }
-    if (payload.page === "protected" || payload.page === "activity" || payload.page === "guarded") root.page = payload.page
-    if (payload.page === "guarded" && typeof payload.event === "string") detail.eventId = payload.event.slice(0, 40)
+    if (["live", "protected", "activity", "guarded"].indexOf(payload.page) !== -1) root.page = payload.page
+    else root.page = "live"
+    if (payload.page === "guarded" && typeof payload.event === "string") { detail.eventId = payload.event.slice(0, 40); root.returnPage = "activity" }
     window.visible = true
     toolStats.refresh()
     guardState.refresh()
@@ -43,6 +45,7 @@ Item {
   }
 
   function go(page) {
+    if (page === "guarded" && root.page !== "guarded") root.returnPage = root.page
     root.page = page
     scroll.ScrollBar.vertical.position = 0
   }
@@ -51,6 +54,10 @@ Item {
 
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
   ToolStats { id: toolStats }
+  LiveFeed {
+    id: liveFeed
+    active: window.visible && root.page === "live" && !livePage.paused
+  }
   GuardState {
     id: guardState
     onChanged: toolStats.refresh()
@@ -70,7 +77,7 @@ Item {
     property string label: ""
     property string glyph: ""
     property int badge: 0
-    readonly property bool chosen: root.page === pageName || (pageName === "activity" && root.page === "guarded")
+    readonly property bool chosen: root.page === pageName || (root.page === "guarded" && root.returnPage === pageName)
     Layout.fillWidth: true
     implicitHeight: navRow.implicitHeight + Style.space(14)
     radius: Style.space(5)
@@ -108,7 +115,7 @@ Item {
       focus: true
       Keys.onPressed: function(event) {
         if (event.key === Qt.Key_Escape) {
-          if (root.page === "guarded") root.go("activity"); else root.requestClose()
+          if (root.page === "guarded") root.go(root.returnPage); else root.requestClose()
           event.accepted = true
         } else if (event.key === Qt.Key_Q) { root.requestClose(); event.accepted = true }
         else if (event.key === Qt.Key_R) { toolStats.refresh(); guardState.refresh(); event.accepted = true }
@@ -151,8 +158,9 @@ Item {
               Txt { text: strings.t("nav.title"); font.pixelSize: Style.font.heading; font.bold: true }
             }
 
-            NavItem { pageName: "protected"; label: strings.t("nav.protected"); glyph: "󰒃" }
+            NavItem { pageName: "live"; label: strings.t("nav.live"); glyph: "󰑮" }
             NavItem { pageName: "activity"; label: strings.t("nav.activity"); glyph: "󰄨"; badge: toolStats.guarded.length }
+            NavItem { pageName: "protected"; label: strings.t("nav.protected"); glyph: "󰒃" }
 
             Item { Layout.fillHeight: true }
 
@@ -205,6 +213,13 @@ Item {
               y: Style.space(28)
               width: parent.width - Style.space(56)
 
+              LivePage {
+                id: livePage
+                visible: root.page === "live"
+                Layout.fillWidth: true
+                feed: liveFeed
+                onOpenGuarded: function(eventId) { detail.eventId = eventId; root.go("guarded") }
+              }
               ActivityPage {
                 visible: root.page === "activity"
                 Layout.fillWidth: true
@@ -223,7 +238,8 @@ Item {
                 visible: root.page === "guarded"
                 Layout.fillWidth: true
                 stats: toolStats
-                onBack: root.go("activity")
+                backLabel: root.returnPage === "live" ? strings.t("nav.live") : strings.t("detail.back")
+                onBack: root.go(root.returnPage)
                 onEditRule: function(pattern) { protectedPage.highlightPattern = pattern; root.go("protected") }
               }
             }
