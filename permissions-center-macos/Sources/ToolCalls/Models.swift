@@ -151,6 +151,7 @@ final class LiveModel: ObservableObject {
 enum Page: Equatable {
     case live
     case activity
+    case swarm
     case protected
     case guarded
 }
@@ -176,6 +177,7 @@ final class WindowModel: ObservableObject {
         }
         self.page = page
         LiveModel.shared.setActive(page == .live)
+        SwarmModel.shared.setActive(page == .swarm)
         if page == .guarded {
             if let event = event {
                 select(event)

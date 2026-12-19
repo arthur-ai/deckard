@@ -20,7 +20,8 @@ final class MainWindowController: NSObject, NSWindowDelegate {
                 .environmentObject(StatsModel.shared)
                 .environmentObject(GuardModel.shared)
                 .environmentObject(WindowModel.shared)
-                .environmentObject(LiveModel.shared))
+                .environmentObject(LiveModel.shared)
+                .environmentObject(SwarmModel.shared))
             host.sizingOptions = []
             let window = NSWindow(contentViewController: host)
             window.title = "Deckard"
@@ -58,6 +59,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         timer?.invalidate()
         timer = nil
         LiveModel.shared.setActive(false)
+        SwarmModel.shared.setActive(false)
     }
 }
 
@@ -86,6 +88,7 @@ struct MainWindowView: View {
         switch window.page {
         case .live: LivePage()
         case .activity: ActivityPage()
+        case .swarm: SwarmPage()
         case .protected: ProtectedPage()
         case .guarded: GuardedPage()
         }
@@ -131,6 +134,9 @@ struct Sidebar: View {
             SidebarItem(title: "Activity", icon: "chart.bar",
                         selected: window.page == .activity || (window.page == .guarded && window.returnPage == .activity)) {
                 window.open(.activity)
+            }
+            SidebarItem(title: "Swarm", icon: "point.3.connected.trianglepath.dotted", selected: window.page == .swarm) {
+                window.open(.swarm)
             }
             SidebarItem(title: "Protected files", icon: "lock", selected: window.page == .protected) {
                 window.open(.protected)

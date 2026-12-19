@@ -413,3 +413,57 @@ final class LiveCallParsingTests: XCTestCase {
         XCTAssertNotNil(result.object?["calls"] as? [Any], result.stdout + result.stderr)
     }
 }
+
+final class SwarmTests: XCTestCase {
+    func testParsesAndBoundsTheSwarm() {
+        let object: [String: Any] = ["minutes": 60, "nodes": [
+            ["id": "claude:s1", "agent": "claude", "kind": "session", "label": "deckard", "calls": 12, "active": true,
+             "firstTs": 1000, "lastTs": 5000],
+            ["id": "claude:agent:a1", "agent": "claude", "kind": "subagent", "label": "Explore", "parent": "claude:s1",
+             "detail": String(repeating: "d", count: 500), "finished": true],
+            ["id": "codex:run:x", "agent": "codex", "kind": "weird", "parent": "missing"],
+            ["id": "", "label": "dropped"],
+        ], "edges": [
+            ["from": "claude:s1", "to": "claude:agent:a1", "kind": "agent", "events": [
+                ["ts": 2000, "dir": "out", "text": "Find the files"], ["ts": 4000, "dir": "back", "text": "Done"],
+                ["ts": 4500, "dir": "sideways"]]],
+            ["from": "claude:s1", "to": "nobody", "events": [["ts": 1, "dir": "out"]]],
+        ]]
+        let graph = SwarmGraph.parse(object)
+        XCTAssertEqual(graph.nodes.count, 3)
+        XCTAssertEqual(graph.nodes[1].detail.count, 160)
+        XCTAssertEqual(graph.nodes[2].kind, "session")
+        XCTAssertEqual(graph.nodes[2].parent, "")
+        XCTAssertEqual(graph.edges.count, 1)
+        XCTAssertEqual(graph.edges[0].events.map(\.dir), ["out", "back", "out"])
+        XCTAssertTrue(graph.nodes[0].active)
+    }
+
+    func testLayoutPutsTreesAboveSolosAndInsideTheArea() {
+        let nodes = [
+            SwarmNode(id: "root", firstTs: 1),
+            SwarmNode(id: "a", kind: "subagent", parent: "root", firstTs: 2),
+            SwarmNode(id: "b", kind: "subagent", parent: "root", firstTs: 3),
+            SwarmNode(id: "c", kind: "subagent", parent: "a", firstTs: 4),
+            SwarmNode(id: "solo1", lastTs: 9),
+            SwarmNode(id: "solo2", lastTs: 8),
+        ]
+        let layout = SwarmLayout.compute(nodes, width: 800, height: 600)
+        XCTAssertEqual(layout.positions.count, nodes.count)
+        let soloTop = try? XCTUnwrap(layout.soloTop)
+        for (id, p) in layout.positions {
+            XCTAssertTrue((0...800).contains(p.x) && (0...600).contains(p.y), id)
+            if id.hasPrefix("solo") { XCTAssertGreaterThanOrEqual(p.y, soloTop ?? 0) }
+            else { XCTAssertLessThan(p.y, soloTop ?? 600) }
+        }
+        // The grandchild sits further from the root than its parent does.
+        let root = layout.positions["root"]!, a = layout.positions["a"]!, c = layout.positions["c"]!
+        XCTAssertGreaterThan(hypot(c.x - root.x, c.y - root.y), hypot(a.x - root.x, a.y - root.y))
+        XCTAssertTrue(SwarmLayout.compute([], width: 800, height: 600).positions.isEmpty)
+    }
+
+    func testSwarmScriptRuns() async {
+        let result = await Scripts.swarm(minutes: 15)
+        XCTAssertNotNil(result.object?["nodes"] as? [Any], result.stdout + result.stderr)
+    }
+}

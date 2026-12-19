@@ -19,6 +19,8 @@ Prints one JSON object on stdout.
   collect.py --hours 168     counts for the last 7 days
   collect.py --event ID      one guarded action and the session around it
   collect.py --live          the newest tool calls, one by one, for the live table
+  collect.py --swarm [--minutes 60]
+                             the agents active lately and the messages between them
 """
 
 import json
@@ -874,7 +876,7 @@ LIVE_NEEDLES = {"claude": (b'"tool_use"', b'"tool_result"'),
                 "codex": (b'_call"', b'_output"', b'"turn_context"')}
 
 
-def tail_lines(path, agent, limit):
+def tail_lines(path, agent, limit, needles=None):
     """The lines of the last `limit` bytes of a log that can hold a tool call
     or its result, and whether that reached the start of the file. Big Claude
     result lines become a stub with just the id and the error flag."""
@@ -887,7 +889,7 @@ def tail_lines(path, agent, limit):
             data = handle.read()
     except OSError:
         return [], True
-    needles = LIVE_NEEDLES[agent]
+    needles = needles or LIVE_NEEDLES[agent]
     out = []
     for raw in data.splitlines():
         if len(raw) > MAX_LINE or not any(n in raw for n in needles):
@@ -1050,8 +1052,337 @@ def live_calls(limit=MAX_LIVE):
     return {"generatedAt": int(now * 1000), "calls": out}
 
 
+# ------------------------------------------------------------------ swarm
+#
+# Which agents ran lately and how they talked to each other: a Claude Code
+# session starting or messaging a subagent, a subagent handing its report
+# back, Codex threads and their subagents, and one agent running the other
+# (`codex exec`, `claude -p`). Read from the same logs:
+#   Claude Code  <project>/<session>.jsonl and <project>/<session>/subagents/
+#                agent-<id>.jsonl, whose agent-<id>.meta.json names the call
+#                that started it (toolUseId), its type and its description
+#   Codex        session_meta: source.subagent and parent_thread_id
+
+MAX_SWARM_NODES = 60
+MAX_EDGE_EVENTS = 30
+SWARM_ACTIVE = 90               # seconds since its last call for a node to count as working
+SPAWN_TOOLS = {"Agent", "Task"}
+# The program where a shell command starts: at the start or after ; & | ( $(
+# or a newline, past env/timeout wrappers and VAR=value assignments.
+COMMAND_START = r"(?:^|[;&|(\n]|\$\()\s*(?:(?:env|timeout|nice|nohup|command|time)\s+(?:-\S+\s+|\d+\S*\s+)*)*(?:\w+=\S*\s+)*(?:\S*/)?"
+CODEX_RUN = re.compile(COMMAND_START + r"codex(?:\s+-{1,2}[\w-]+(?:[= ]\S+)?)*\s+(?:exec|e)\b")
+CLAUDE_RUN = re.compile(COMMAND_START + r"claude\b[^;&|\n]*?\s(?:-p|--print)\b")
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?(?:\n\s*\2\s*(?:\n|$)|$)", re.S)
+QUOTED = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
+
+
+def runs_agent(command, pattern):
+    """Whether a shell command runs that agent, not just mentions it: heredoc
+    bodies and quoted text are data."""
+    if not command or len(command) > 100_000:
+        return False
+    return bool(pattern.search(QUOTED.sub("''", HEREDOC.sub("\n", command))))
+SWARM_NEEDLES = {"claude": (b'"tool_use"', b'"tool_result"'),
+                 "codex": (b'_call"', b'_output"', b'"turn_context"', b'"task_complete"')}
+
+
+def window_entries(agent, path, since):
+    """The parsed lines of a log back to `since` (or its start), reading the
+    end first and further back as needed."""
+    limit = LIVE_TAIL
+    while True:
+        entries, whole = tail_lines(path, agent, limit, SWARM_NEEDLES[agent])
+        stamps = [parse_time(e.get("timestamp")) for e in entries if isinstance(e, dict)]
+        stamps = [t for t in stamps if t is not None]
+        if whole or limit >= LIVE_MAX_TAIL or (stamps and min(stamps) <= since):
+            return entries
+        limit *= 2
+
+
+def codex_meta(path):
+    try:
+        with open(path, "rb") as handle:
+            first = json.loads(handle.readline(MAX_LINE))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return {}
+    payload = first.get("payload") if isinstance(first, dict) else None
+    return payload if isinstance(payload, dict) else {}
+
+
+def input_text(value, *keys):
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return value
+    if not isinstance(value, dict):
+        return ""
+    for key in keys:
+        if isinstance(value.get(key), str):
+            return value[key]
+    return ""
+
+
+def read_claude_log(path, since):
+    """Tool calls in the window [{id, ts, tool, input}], each call's result
+    time {id: ts}, the working folder and how the session was started."""
+    calls, results, cwd, entrypoint = [], {}, "", ""
+    for entry in window_entries("claude", path, since):
+        if not isinstance(entry, dict):
+            continue
+        stamp = parse_time(entry.get("timestamp"))
+        cwd = str(entry.get("cwd") or cwd)
+        entrypoint = str(entry.get("entrypoint") or entrypoint)
+        message = entry.get("message") if isinstance(entry.get("message"), dict) else {}
+        content = message.get("content")
+        if not isinstance(content, list) or stamp is None:
+            continue
+        for block in content:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "tool_use":
+                calls.append({"id": str(block.get("id") or ""), "ts": stamp, "tool": clean_name(block.get("name")),
+                              "input": block.get("input")})
+            elif block.get("type") == "tool_result":
+                results[str(block.get("tool_use_id") or "")] = stamp
+    return calls, results, cwd, entrypoint
+
+
+def read_codex_log(path, since):
+    calls, results, cwd, done = [], {}, "", None
+    for entry in window_entries("codex", path, since):
+        if not isinstance(entry, dict):
+            continue
+        stamp = parse_time(entry.get("timestamp"))
+        payload = entry.get("payload") if isinstance(entry.get("payload"), dict) else {}
+        kind = payload.get("type")
+        if entry.get("type") == "turn_context" and isinstance(payload.get("cwd"), str):
+            cwd = payload["cwd"]
+        if stamp is None:
+            continue
+        if kind == "task_complete":
+            done = stamp
+        if entry.get("type") != "response_item":
+            continue
+        if kind in CODEX_CALL_TYPES:
+            calls.append({"id": str(payload.get("call_id") or payload.get("id") or ""), "ts": stamp,
+                          "tool": CODEX_CALL_TYPES[kind] or clean_name(payload.get("name"), kind),
+                          "input": payload.get("arguments", payload.get("input", payload.get("action")))})
+        elif kind in ("function_call_output", "custom_tool_call_output", "local_shell_call_output"):
+            results[str(payload.get("call_id") or "")] = stamp
+    return calls, results, cwd, done
+
+
+def swarm(minutes):
+    now = time.time()
+    since = now - minutes * 60
+    nodes, edges = {}, {}
+
+    def node(ident, **fields):
+        n = nodes.setdefault(ident, {"id": ident, "agent": "other", "kind": "session", "label": "", "detail": "",
+                                     "model": "", "project": "", "parent": "", "firstTs": None, "lastTs": None,
+                                     "calls": 0, "finished": False})
+        for key, value in fields.items():
+            if value not in (None, ""):
+                n[key] = value
+        return n
+
+    def seen(n, ts):
+        if ts is None:
+            return
+        n["firstTs"] = ts if n["firstTs"] is None else min(n["firstTs"], ts)
+        n["lastTs"] = ts if n["lastTs"] is None else max(n["lastTs"], ts)
+
+    def message(source, target, kind, ts, direction, text):
+        """One message along the edge source -> target: "out" from source to
+        target, "back" from target to source."""
+        if ts is None or ts < since:
+            return
+        edge = edges.setdefault((source, target), {"from": source, "to": target, "kind": kind, "events": []})
+        edge["events"].append({"ts": ts, "dir": direction, "text": short(" ".join(str(text or "").split()), 160) or ""})
+
+    spawns = {}      # Agent tool call id -> (node id, ts, result ts, input)
+    runs = []        # (caller node, agent run, call)
+    sends = []       # (node id, call) for SendMessage
+
+    for path in recent_jsonl(claude_roots(), since):
+        calls, results, cwd, entrypoint = read_claude_log(path, since)
+        if path.parent.name == "subagents":
+            agent_id = path.stem[len("agent-"):] if path.stem.startswith("agent-") else path.stem
+            meta = read_json(path.with_name(path.stem + ".meta.json")) or {}
+            n = node("claude:agent:" + agent_id, agent="claude", kind="subagent",
+                     label=clean_name(meta.get("agentType"), "subagent"), detail=short(meta.get("description"), 160),
+                     model=short(meta.get("model"), 60), project=tidy_path(cwd) if cwd.startswith("/") else "",
+                     finished=bool(meta.get("finished")))
+            n["spawnedBy"] = str(meta.get("toolUseId") or "")
+            n["session"] = "claude:" + path.parent.parent.name
+        else:
+            n = node("claude:" + path.stem, agent="claude", project=tidy_path(cwd) if cwd.startswith("/") else "")
+            n["entrypoint"] = entrypoint
+        for call in calls:
+            if call["ts"] < since:
+                continue
+            n["calls"] += 1
+            seen(n, call["ts"])
+            if call["tool"] in SPAWN_TOOLS:
+                spawns[call["id"]] = (n["id"], call["ts"], results.get(call["id"]), call["input"])
+            elif call["tool"] == "SendMessage":
+                sends.append((n["id"], call))
+            elif call["tool"] == "SubagentHandback" and n["kind"] == "subagent":
+                n.setdefault("handbacks", []).append((call["ts"], input_text(call["input"], "message")))
+            else:
+                command = input_text(call["input"], "command", "cmd")
+                if runs_agent(command, CODEX_RUN):
+                    runs.append((n["id"], "codex", call, results.get(call["id"]), command))
+        if n["lastTs"] is None:
+            seen(n, min(now, path.stat().st_mtime))
+
+    codex_threads = {}
+    for path in recent_jsonl(codex_roots(), since):
+        meta = codex_meta(path)
+        ident = "codex:" + str(meta.get("id") or path.stem)
+        calls, results, cwd, done = read_codex_log(path, since)
+        source = meta.get("source")
+        sub = source.get("subagent") if isinstance(source, dict) else None
+        kind = "subagent" if sub else "session"
+        label = ""
+        if isinstance(sub, dict):
+            label = clean_name(next(iter(sub.values()), "") if sub else "", "subagent")
+        elif isinstance(sub, str):
+            label = clean_name(sub, "subagent")
+        cwd = cwd or str(meta.get("cwd") or "")
+        n = node(ident, agent="codex", kind=kind, label=label, project=tidy_path(cwd) if cwd.startswith("/") else "",
+                 finished=done is not None and (not calls or done >= max(c["ts"] for c in calls)))
+        n["originator"] = str(meta.get("originator") or "")
+        n["startTs"] = parse_time(meta.get("timestamp"))
+        if meta.get("parent_thread_id"):
+            n["parentThread"] = "codex:" + str(meta["parent_thread_id"])
+        for call in calls:
+            if call["ts"] < since:
+                continue
+            n["calls"] += 1
+            seen(n, call["ts"])
+            text = input_text(call["input"], "cmd", "command") or (call["input"] if isinstance(call["input"], str) else "")
+            if runs_agent(text, CLAUDE_RUN):
+                runs.append((ident, "claude", call, results.get(call["id"]), text))
+        if n["lastTs"] is None:
+            seen(n, min(now, path.stat().st_mtime))
+        codex_threads[ident] = n
+
+    # Claude Code subagents: started by an Agent call, messaged with
+    # SendMessage, reporting back with SubagentHandback.
+    for n in list(nodes.values()):
+        if n["agent"] != "claude" or n["kind"] != "subagent":
+            continue
+        spawn = spawns.get(n.get("spawnedBy", ""))
+        parent = spawn[0] if spawn else n["session"]
+        if parent not in nodes:
+            node(parent, agent="claude", label="")
+        n["parent"] = parent
+        if spawn:
+            message(parent, n["id"], "agent", spawn[1], "out", input_text(spawn[3], "description", "prompt"))
+        handbacks = n.get("handbacks") or []
+        for ts, text in handbacks:
+            message(parent, n["id"], "agent", ts, "back", text)
+        if spawn and not handbacks and spawn[2] is not None and n["finished"] and \
+                input_text(spawn[3], "run_in_background") != "true":
+            message(parent, n["id"], "agent", spawn[2], "back", "")
+    by_agent_id = {n["id"][len("claude:agent:"):]: n["id"] for n in nodes.values() if n["id"].startswith("claude:agent:")}
+    for sender, call in sends:
+        target = by_agent_id.get(input_text(call["input"], "to", "recipient"))
+        if target:
+            parent = nodes[target]["parent"] or sender
+            direction = "out" if sender == parent else "back"
+            message(parent, target, "agent", call["ts"], direction,
+                    input_text(call["input"], "summary") or input_text(call["input"], "message", "content"))
+
+    # Codex subagents: started when their thread began, back when it finished.
+    for n in codex_threads.values():
+        parent = n.get("parentThread")
+        if not parent:
+            continue
+        if parent not in nodes:
+            node(parent, agent="codex")
+        n["parent"] = parent
+        message(parent, n["id"], "agent", n.get("startTs") or n["firstTs"], "out", n["label"])
+        if n["finished"]:
+            message(parent, n["id"], "agent", n["lastTs"], "back", "")
+
+    # One agent running the other: link to the session it started when one
+    # began during the call, else to a node for that run alone.
+    for caller, target_agent, call, result_ts, command in runs:
+        end = result_ts if result_ts is not None else now
+        target = None
+        for n in nodes.values():
+            if n["agent"] != target_agent or n["kind"] != "session" or n["parent"] or n["id"] == caller:
+                continue
+            start = n.get("startTs") if target_agent == "codex" else n["firstTs"]
+            launched = n.get("originator", "").startswith("codex_exec") or n.get("originator") == "codex_exec" \
+                if target_agent == "codex" else n.get("entrypoint") in ("sdk-cli", "cli")
+            if start is not None and call["ts"] - 2 <= start <= end + 2 and (launched or target_agent == "claude"):
+                target = n["id"]
+                break
+        if target is None:
+            target = node("%s:run:%s" % (target_agent, call["id"]), agent=target_agent, kind="run",
+                          label="codex exec" if target_agent == "codex" else "claude -p",
+                          finished=result_ts is not None)["id"]
+            seen(nodes[target], call["ts"])
+            seen(nodes[target], result_ts)
+        nodes[target]["parent"] = nodes[target]["parent"] or caller
+        message(caller, target, "run", call["ts"], "out", command)
+        if result_ts is not None:
+            message(caller, target, "run", result_ts, "back", "")
+
+    # Labels for sessions: their project folder.
+    for n in nodes.values():
+        if not n["label"]:
+            folder = n["project"].rstrip("/").split("/")[-1] if n["project"] else ""
+            n["label"] = folder or ("Claude Code" if n["agent"] == "claude" else "Codex")
+        n["active"] = not n["finished"] and n["lastTs"] is not None and now - n["lastTs"] < SWARM_ACTIVE
+
+    # Keep the most recent nodes, plus every ancestor of a kept one.
+    ranked = sorted(nodes.values(), key=lambda n: -(n["lastTs"] or 0))
+    keep = set()
+    for n in ranked:
+        if len(keep) >= MAX_SWARM_NODES:
+            break
+        chain = n
+        while chain and chain["id"] not in keep:
+            keep.add(chain["id"])
+            chain = nodes.get(chain["parent"])
+
+    out_nodes = []
+    for n in ranked:
+        if n["id"] not in keep:
+            continue
+        out_nodes.append({
+            "id": short(n["id"], 120), "agent": n["agent"], "kind": n["kind"], "label": short(n["label"], 80),
+            "detail": n["detail"] or "", "model": n["model"] or "", "project": n["project"] or "",
+            "parent": short(n["parent"], 120) if n["parent"] in keep else "",
+            "firstTs": int((n["firstTs"] or now) * 1000), "lastTs": int((n["lastTs"] or now) * 1000),
+            "calls": n["calls"], "active": n["active"], "finished": n["finished"],
+        })
+    out_edges = []
+    for (source, target), edge in edges.items():
+        if source not in keep or target not in keep:
+            continue
+        events = sorted(edge["events"], key=lambda e: e["ts"])[-MAX_EDGE_EVENTS:]
+        out_edges.append({"from": short(source, 120), "to": short(target, 120), "kind": edge["kind"],
+                          "events": [{"ts": int(e["ts"] * 1000), "dir": e["dir"], "text": e["text"]} for e in events]})
+    return {"generatedAt": int(now * 1000), "minutes": minutes, "nodes": out_nodes, "edges": out_edges}
+
+
 def main():
     args = sys.argv[1:]
+    if "--swarm" in args:
+        minutes = 60
+        if "--minutes" in args[:-1]:
+            try:
+                minutes = max(1, min(int(args[args.index("--minutes") + 1]), 7 * 24 * 60))
+            except ValueError:
+                pass
+        json.dump(swarm(minutes), sys.stdout)
+        return
     if "--live" in args:
         json.dump(live_calls(), sys.stdout)
         return

@@ -252,5 +252,64 @@
   "live.status.done": "Done",
   "live.status.failed": "Failed",
   "live.status.blocked": "Blocked",
-  "live.status.unknown": "No answer"
+  "live.status.unknown": "No answer",
+  "nav.swarm": "Swarm",
+  "swarm.title": "Swarm",
+  "swarm.subtitle": "The agents Deckard has seen and the messages between them. Click an agent for details.",
+  "swarm.15m": "15 min",
+  "swarm.1h": "1 hour",
+  "swarm.6h": "6 hours",
+  "swarm.24h": "24 hours",
+  "swarm.none": "No agents ran in this time.",
+  "swarm.solo": "Working alone",
+  "swarm.summary": "Summary",
+  "swarm.sessions": {
+    "one": "%1 session",
+    "other": "%1 sessions"
+  },
+  "swarm.subagents": {
+    "one": "%1 subagent",
+    "other": "%1 subagents"
+  },
+  "swarm.runs": {
+    "one": "%1 run",
+    "other": "%1 runs"
+  },
+  "swarm.requests": "Sent to an agent",
+  "swarm.replies": "Reported back",
+  "swarm.working": "Working now",
+  "swarm.nobodyWorking": "No agent is working right now.",
+  "swarm.links": "Busiest links",
+  "swarm.noLinks": "No agent has messaged another in this time.",
+  "swarm.messagesCount": {
+    "one": "%1 message",
+    "other": "%1 messages"
+  },
+  "swarm.legendTitle": "Reading the graph",
+  "swarm.legend": "A dot travels from the agent that sent a message to the one that got it, in the sender's colour. A spreading ring means the agent is working.",
+  "swarm.kind.session": "Session",
+  "swarm.kind.subagent": "Subagent",
+  "swarm.kind.run": "Run",
+  "swarm.status.working": "Working",
+  "swarm.status.finished": "Finished",
+  "swarm.status.idle": "Idle",
+  "swarm.clear": "Summary",
+  "swarm.model": "Model",
+  "swarm.project": "Project",
+  "swarm.started": "First seen",
+  "swarm.lastActive": "Last active",
+  "swarm.calls": "Tool calls",
+  "swarm.messages": "Messages",
+  "swarm.noMessages": "No messages to or from this agent in this time.",
+  "swarm.to": "To %1",
+  "swarm.from": "From %1",
+  "swarm.ago.now": "just now",
+  "swarm.ago.min": {
+    "one": "%1 min ago",
+    "other": "%1 min ago"
+  },
+  "swarm.ago.hour": {
+    "one": "%1 hour ago",
+    "other": "%1 hours ago"
+  }
 }

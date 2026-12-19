@@ -16,14 +16,14 @@ Item {
 
   property var shell: null
   property bool closingFromHost: false
-  property string page: "live"         // live | activity | protected | guarded
+  property string page: "live"         // live | activity | swarm | protected | guarded
   property string returnPage: "activity"   // where the detail page's Back goes
 
   function open(payloadJson) {
     closingFromHost = false
     var payload = {}
     try { payload = JSON.parse(payloadJson || "{}") || {} } catch (e) { payload = {} }
-    if (["live", "protected", "activity", "guarded"].indexOf(payload.page) !== -1) root.page = payload.page
+    if (["live", "protected", "activity", "swarm", "guarded"].indexOf(payload.page) !== -1) root.page = payload.page
     else root.page = "live"
     if (payload.page === "guarded" && typeof payload.event === "string") { detail.eventId = payload.event.slice(0, 40); root.returnPage = "activity" }
     window.visible = true
@@ -54,6 +54,10 @@ Item {
 
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
   ToolStats { id: toolStats }
+  SwarmFeed {
+    id: swarmFeed
+    active: window.visible && root.page === "swarm"
+  }
   LiveFeed {
     id: liveFeed
     active: window.visible && root.page === "live" && !livePage.paused
@@ -160,6 +164,7 @@ Item {
 
             NavItem { pageName: "live"; label: strings.t("nav.live"); glyph: "󰑮" }
             NavItem { pageName: "activity"; label: strings.t("nav.activity"); glyph: "󰄨"; badge: toolStats.guarded.length }
+            NavItem { pageName: "swarm"; label: strings.t("nav.swarm"); glyph: "󱁉" }
             NavItem { pageName: "protected"; label: strings.t("nav.protected"); glyph: "󰒃" }
 
             Item { Layout.fillHeight: true }
@@ -225,6 +230,12 @@ Item {
                 Layout.fillWidth: true
                 stats: toolStats
                 onOpenGuarded: function(eventId) { detail.eventId = eventId; root.go("guarded") }
+              }
+              SwarmPage {
+                visible: root.page === "swarm"
+                Layout.fillWidth: true
+                feed: swarmFeed
+                viewHeight: scroll.availableHeight - Style.space(56)
               }
               ProtectedPage {
                 id: protectedPage

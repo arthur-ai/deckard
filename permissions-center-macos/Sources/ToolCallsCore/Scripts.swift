@@ -153,6 +153,12 @@ public enum Scripts {
                                environment: Paths.environment)
     }
 
+    /// The agents active in the last `minutes` and the messages between them.
+    public static func swarm(minutes: Int) async -> ScriptResult {
+        await ScriptRunner.run(Paths.python, ["-I", Paths.script("collect.py"), "--swarm", "--minutes", String(minutes)],
+                               environment: Paths.environment)
+    }
+
     public static func event(id: String) async -> ScriptResult {
         await ScriptRunner.run(Paths.python, ["-I", Paths.script("collect.py"), "--event", id],
                                environment: Paths.environment)
