@@ -12,9 +12,11 @@ writes, installs and enforces the guard's rules. `build.sh` copies them into the
 ## Build and run
 
 You need macOS 13 or later, Xcode or Apple's command-line tools (`xcode-select --install`), and
-a `python3` of 3.9 or newer. Apple's command-line tools include one, and so does Homebrew. For
-the guard's "Draft rule changes" button you also need [uv](https://docs.astral.sh/uv/), to install
-Anthropic's Python SDK into the guard's private environment.
+a `python3` of 3.9 or newer. Apple's command-line tools include one, and so does Homebrew. The
+guard's "Draft rule changes" button drafts with Claude Code or Codex if either is installed and
+signed in (no API key needed), or with the Anthropic API. The API needs
+[uv](https://docs.astral.sh/uv/), to install Anthropic's Python SDK into the guard's private
+environment.
 
 ```bash
 ./build.sh
@@ -39,7 +41,7 @@ from another folder.
 | Window sidebar: **Protected files** and **Activity**, and the guard's status | Same |
 | Activity: per-agent and guarded totals, actions per hour (stacked per agent, guarded calls red at the top), each agent's most used tools (red at the end for caught calls), the guarded actions, and each agent's permission settings, for the last 24 hours or 7 days | Same; **Show all rules and projects** reveals every rule and project setting |
 | Guarded action detail: what happened, the matched rule, the session, the tool call's input and the calls around it, and **Open session log** | Same; the log opens in the app macOS has for `.jsonl` files |
-| Protected files: describe a change, review the drafted ADD / CHANGE / REMOVE rows (change a row's action, keep a rule it would remove), apply or discard; the active rules with their hits in the last 24 hours; the Anthropic API key | Same |
+| Protected files: describe a change, review the drafted ADD / CHANGE / REMOVE rows (change a row's action, keep a rule it would remove), apply or discard; the active rules with their hits in the last 24 hours; drafting with the Anthropic API, Claude Code or Codex | Same |
 | Refresh every 5 minutes, on opening the popup, and every minute while the window is open | Same |
 | `R` refreshes, `Esc` or `Q` closes the window | `⌘R` refreshes, `Esc` or `⌘W` closes the window, `⌘Q` quits |
 | `Ctrl+Enter` sends a description to Claude | `⌘↩` |
@@ -72,6 +74,8 @@ Written while the app had only been built on Linux, where the Swift couldn't be 
 7. Guard, start to finish:
    - **Set up** installs the SDK (needs uv), and the description box becomes usable.
    - Paste an API key into the key field with `⌘V`, and save it.
+   - Under **Draft rules with**, switch to Claude Code (and Codex, if installed), draft a change
+     with each, and discard it. Then switch back to Anthropic API.
    - Describe something, for example "flag anything that reads ~/guard-test.txt", and send it
      with `⌘↩`. A review card appears with an ADD row. Switch its action to Block and back to Flag,
      then **Apply** it.

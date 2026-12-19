@@ -23,6 +23,10 @@ Item {
   readonly property bool enabled: !!(status && status.enabled)
   readonly property var rules: policy && Array.isArray(policy.rules) ? policy.rules : []
   readonly property string home: Quickshell.env("HOME")
+  // How rules get drafted: "api" (Anthropic SDK in the private venv), "claude" or "codex".
+  readonly property string drafter: status && status.drafter ? status.drafter : "api"
+  readonly property bool drafterReady: !!(status && status.drafters && status.drafters[drafter])
+  property string translateDrafter: "api"
 
   signal changed()                 // the live policy changed: refresh what depends on it
   signal translated()              // a description became a proposal
@@ -45,7 +49,8 @@ Item {
   function translate(description) {
     if (translateProc.running || description.trim() === "") return
     root.error = ""
-    root.pendingDescription = JSON.stringify({ description: description.trim() })
+    root.translateDrafter = root.drafter
+    root.pendingDescription = JSON.stringify({ description: description.trim(), drafter: root.drafter })
     translateProc.running = true
   }
 
@@ -94,7 +99,8 @@ Item {
 
   Process {
     id: translateProc
-    command: [root.home + "/.local/share/agent-guard/venv/bin/python", "-I", root.path("translate.py")]
+    // Only the API drafter needs the venv's SDK; the command lines need plain python3.
+    command: [root.translateDrafter === "api" ? root.home + "/.local/share/agent-guard/venv/bin/python" : "python3", "-I", root.path("translate.py")]
     stdinEnabled: true
     onRunningChanged: if (running && root.pendingDescription !== "") { write(root.pendingDescription + "\n"); root.pendingDescription = "" }
     stdout: StdioCollector {

@@ -12,6 +12,9 @@
                                  (indexes into its remove list, "0,2")
     apply.py set-key             one JSON line on stdin: {"key": "..."}; empty deletes
     apply.py setup               create the private venv with the Anthropic SDK
+    apply.py set-drafter <api|claude|codex>
+                                 how translate.py drafts rules: the Anthropic API, or the
+                                 Claude Code or Codex command line the person is signed in to
 
 Agent config files are backed up before every change and only entries this
 script added are ever removed (tracked in ~/.config/agent-guard/applied.json).
@@ -37,6 +40,11 @@ POLICY = CONFIG / "policy.json"
 PROPOSED = CONFIG / "proposed.json"
 APPLIED = CONFIG / "applied.json"
 KEY_FILE = CONFIG / "api-key"
+SETTINGS = CONFIG / "settings.json"
+DRAFTERS = ("api", "claude", "codex")
+# GUI sessions often start with a short PATH; translate.py looks in the same places.
+CLI_DIRS = [HOME / ".local/bin", HOME / ".local/state/omarchy/agent-accounts/bin", HOME / ".claude/local",
+            HOME / ".npm-global/bin", HOME / ".bun/bin", Path("/opt/homebrew/bin"), Path("/usr/local/bin"), Path("/usr/bin")]
 VENV = SHARE / "venv"
 HOOK_SRC = Path(__file__).resolve().parent / "hook.py"
 HOOK_DST = SHARE / "hook.py"
@@ -235,9 +243,42 @@ def sync(enabled):
 
 # ------------------------------------------------------------------ commands
 
+def find_cli(name):
+    path = os.environ.get("PATH", "") + os.pathsep + os.pathsep.join(str(d) for d in CLI_DIRS)
+    return shutil.which(name, path=path)
+
+
+def drafters():
+    """Which ways of drafting rules can work here."""
+    return {"api": (VENV / "bin/python").exists(), "claude": bool(find_cli("claude")), "codex": bool(find_cli("codex"))}
+
+
+def drafter(available):
+    """The chosen drafter; with no choice saved, the API for anyone already set
+    up for it, otherwise the first command line that's installed."""
+    settings = read_json(SETTINGS, {})
+    chosen = settings.get("drafter") if isinstance(settings, dict) else None
+    if chosen in DRAFTERS:
+        return chosen
+    if KEY_FILE.exists() or available["api"]:
+        return "api"
+    return next((d for d in ("claude", "codex") if available[d]), "api")
+
+
+def set_drafter(name):
+    if name not in DRAFTERS:
+        fail("Unknown way to draft rules.")
+    settings = read_json(SETTINGS, {})
+    settings = settings if isinstance(settings, dict) else {}
+    settings["drafter"] = name
+    write_json(SETTINGS, settings)
+    out({"ok": True, "drafter": name})
+
+
 def status():
     policy = read_json(POLICY, None)
     proposed = read_json(PROPOSED, None)
+    available = drafters()
     out({
         "enabled": bool(isinstance(policy, dict) and policy.get("enabled", True) and hook_registered(CLAUDE_SETTINGS) | hook_registered(CODEX_HOOKS)),
         "policy": policy if isinstance(policy, dict) else None,
@@ -246,6 +287,8 @@ def status():
         "codexInstalled": CODEX_HOOKS.parent.exists(),
         "hasKey": KEY_FILE.exists(),
         "venvReady": (VENV / "bin/python").exists(),
+        "drafter": drafter(available),
+        "drafters": available,
     })
 
 
@@ -387,6 +430,8 @@ def main():
             set_key()
         elif command == "setup":
             setup()
+        elif command == "set-drafter":
+            set_drafter(sys.argv[2] if len(sys.argv) > 2 else "")
         else:
             fail(f"Unknown command {command!r}.")
     except (OSError, RuntimeError, subprocess.SubprocessError) as error:

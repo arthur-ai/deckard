@@ -159,9 +159,10 @@ public enum Scripts {
                                stdin: stdin, environment: Paths.environment)
     }
 
-    public static func translate(description: String) async -> ScriptResult {
-        await ScriptRunner.run(Paths.venvPython, ["-I", Paths.script("guard/translate.py")],
-                               stdin: jsonLine(["description": description]), environment: Paths.environment)
+    /// Only the API drafter needs the venv's SDK; Claude Code and Codex need plain python3.
+    public static func translate(description: String, drafter: String) async -> ScriptResult {
+        await ScriptRunner.run(drafter == "api" ? Paths.venvPython : Paths.python, ["-I", Paths.script("guard/translate.py")],
+                               stdin: jsonLine(["description": description, "drafter": drafter]), environment: Paths.environment)
     }
 
     public static func setKey(_ key: String) async -> ScriptResult {
@@ -184,6 +185,11 @@ public enum GuardCommand {
     /// Change the action of proposed rules: `proposal-set r1,r2 block`.
     public static func proposalSet(_ ids: [String], action: String) -> [String] {
         ["proposal-set", ids.joined(separator: ","), action]
+    }
+
+    /// How rules get drafted: `set-drafter api|claude|codex`.
+    public static func setDrafter(_ name: String) -> [String] {
+        ["set-drafter", name]
     }
 
     /// Keep live rules the proposal would remove: `proposal-keep 0,2`.

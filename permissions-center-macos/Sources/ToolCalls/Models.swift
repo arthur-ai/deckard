@@ -173,6 +173,8 @@ final class GuardModel: ObservableObject {
     var busy: Bool { actionRunning || keyRunning || translating }
     var enabled: Bool { status?.enabled ?? false }
     var venvReady: Bool { status?.venvReady ?? false }
+    var drafter: String { status?.drafter ?? "api" }
+    var drafterReady: Bool { status?.drafterReady ?? false }
 
     func refresh() {
         guard !statusRunning else {
@@ -200,6 +202,7 @@ final class GuardModel: ObservableObject {
     func removeRule(ids: [String]) { run(GuardCommand.removeRule(ids)) }
     func setProposalAction(ids: [String], action: String) { run(GuardCommand.proposalSet(ids, action: action)) }
     func keepRules(indexes: [Int]) { run(GuardCommand.proposalKeep(indexes)) }
+    func setDrafter(_ name: String) { run(GuardCommand.setDrafter(name)) }
 
     /// apply | on | off | discard | setup, and the GuardCommand ones.
     func run(_ arguments: [String]) {
@@ -222,7 +225,7 @@ final class GuardModel: ObservableObject {
         error = ""
         translating = true
         Task {
-            let result = await Scripts.translate(description: description)
+            let result = await Scripts.translate(description: description, drafter: drafter)
             if let message = result.errorMessage {
                 error = message
             } else {

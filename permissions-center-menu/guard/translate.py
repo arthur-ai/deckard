@@ -1,28 +1,31 @@
 #!/usr/bin/env python3
 """Translate a plain-language description of what agents must stay away from
-into an agent-guard policy proposal, with one Claude API call.
+into an agent-guard policy proposal, with one model call: the Claude API, or
+the Claude Code or Codex command line, signed in as the person already is.
 
-Reads one JSON line on stdin: {"description": "..."}.
+Reads one JSON line on stdin: {"description": "...", "drafter": "api"|"claude"|"codex"}.
 The live rules go along as context, so a description can add rules, change
 one (same pattern), or take rules away (the proposal's "remove" list).
 Writes ~/.config/agent-guard/proposed.json and prints it; on failure prints
 {"error": "..."} and exits 1. Nothing is enforced until apply.py runs.
 
-Credentials: ~/.config/agent-guard/api-key when it exists, otherwise the SDK's
-own lookup (ANTHROPIC_API_KEY, or a profile from `ant auth login`).
-
-Runs under the private venv at ~/.local/share/agent-guard/venv.
+Credentials for "api": ~/.config/agent-guard/api-key when it exists, otherwise
+the SDK's own lookup (ANTHROPIC_API_KEY, or a profile from `ant auth login`).
+"api" runs under the private venv at ~/.local/share/agent-guard/venv; the
+command-line drafters need only python3. They run with no tools, no hooks and
+no saved session, in an empty private folder, and their answer is checked the
+same way as the API's.
 """
 
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
-
-import anthropic
 
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "agent-guard"
 PROPOSED = CONFIG / "proposed.json"
@@ -31,6 +34,11 @@ KEY_FILE = CONFIG / "api-key"
 MODEL = "claude-opus-5-5"
 MAX_DESCRIPTION = 4000
 MAX_RULES = 100
+CLI_TIMEOUT = 300
+HOME = Path.home()
+# GUI sessions often start with a short PATH, so look where these get installed too.
+CLI_DIRS = [HOME / ".local/bin", HOME / ".local/state/omarchy/agent-accounts/bin", HOME / ".claude/local",
+            HOME / ".npm-global/bin", HOME / ".bun/bin", Path("/opt/homebrew/bin"), Path("/usr/local/bin"), Path("/usr/bin")]
 
 SYSTEM = """You turn a person's plain-language description of files and folders that AI coding agents (Claude Code, Codex) must not touch into a precise policy of path patterns.
 
@@ -162,26 +170,17 @@ def removals(data, existing, rules, notes):
     return out
 
 
-def write_private(path, payload):
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".")
-    with os.fdopen(fd, "w") as handle:
-        json.dump(payload, handle, indent=2)
-        handle.write("\n")
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, path)
+def find_cli(name):
+    path = os.environ.get("PATH", "") + os.pathsep + os.pathsep.join(str(d) for d in CLI_DIRS)
+    return shutil.which(name, path=path)
 
 
-def main():
+def draft_api(prompt):
+    """One Claude API call. Returns (data, model)."""
     try:
-        request = json.loads(sys.stdin.readline() or "{}")
-    except ValueError:
-        fail("Couldn't read the description.")
-    description = clean(request.get("description", ""), MAX_DESCRIPTION).strip()
-    if not description:
-        fail("Describe what agents should stay away from first.")
-
-    existing = current_rules()
+        import anthropic
+    except ImportError:
+        fail("The Anthropic SDK isn't set up. Set it up under Anthropic API, or draft with Claude Code or Codex.")
     key = KEY_FILE.read_text().strip() if KEY_FILE.exists() else None
     try:
         client = anthropic.Anthropic(api_key=key, timeout=120) if key else anthropic.Anthropic(timeout=120)
@@ -193,7 +192,7 @@ def main():
             model=MODEL,
             max_tokens=16000,
             system=SYSTEM,
-            messages=[{"role": "user", "content": with_existing(description, existing)}],
+            messages=[{"role": "user", "content": prompt}],
             output_config={
                 "effort": "high",
                 "format": {"type": "json_schema", "schema": SCHEMA},
@@ -230,9 +229,108 @@ def main():
         fail("The description produced too many rules. Try splitting it up.")
     text = next((b.text for b in response.content if b.type == "text"), "")
     try:
-        data = json.loads(text)
+        return json.loads(text), clean(getattr(response, "model", MODEL), 60)
     except ValueError:
         fail("The model's answer wasn't valid JSON. Try again.")
+
+
+def run_cli(name, command, prompt, workdir):
+    try:
+        return subprocess.run(command, input=prompt, capture_output=True, text=True, timeout=CLI_TIMEOUT, cwd=workdir)
+    except subprocess.TimeoutExpired:
+        fail(f"{name} took too long to answer. Try again.")
+    except OSError as error:
+        fail(f"Couldn't start {name}: {clean(error, 200)}")
+
+
+def cli_error(name, result):
+    lines = (result.stderr or result.stdout or "").strip().splitlines()
+    tail = clean(lines[-1], 240) if lines else ""
+    return f"{name} couldn't draft rules" + (f": {tail}" if tail else ". Check that it's installed and signed in.")
+
+
+def draft_claude(prompt):
+    """Claude Code in print mode, with no tools, hooks, MCP servers or skills.
+    Returns (data, model)."""
+    cli = find_cli("claude")
+    if not cli:
+        fail("Claude Code isn't installed, or isn't on the PATH.")
+    with tempfile.TemporaryDirectory(prefix="agent-guard-") as workdir:
+        result = run_cli("Claude Code", [
+            cli, "-p", "--output-format", "json", "--json-schema", json.dumps(SCHEMA),
+            "--system-prompt", SYSTEM, "--model", "opus", "--effort", "high",
+            "--tools", "", "--strict-mcp-config", "--disable-slash-commands", "--no-chrome",
+            "--no-session-persistence", "--exclude-dynamic-system-prompt-sections",
+            "--settings", json.dumps({"disableAllHooks": True}),
+        ], prompt, workdir)
+    try:
+        answer = json.loads(result.stdout)
+    except ValueError:
+        fail(cli_error("Claude Code", result))
+    if not isinstance(answer, dict) or answer.get("is_error") or not isinstance(answer.get("structured_output"), dict):
+        message = clean(answer.get("result", ""), 240) if isinstance(answer, dict) else ""
+        fail(f"Claude Code couldn't draft rules: {message}" if message else cli_error("Claude Code", result))
+    models = list(answer.get("modelUsage") or {})
+    return answer["structured_output"], clean("Claude Code" + (f" ({models[0]})" if models else ""), 60)
+
+
+def draft_codex(prompt):
+    """Codex exec, ephemeral, in a read-only sandbox, without the person's own
+    config (so no MCP servers or hooks). Returns (data, model)."""
+    cli = find_cli("codex")
+    if not cli:
+        fail("Codex isn't installed, or isn't on the PATH.")
+    with tempfile.TemporaryDirectory(prefix="agent-guard-") as workdir:
+        schema_file = Path(workdir) / "schema.json"
+        answer_file = Path(workdir) / "answer.json"
+        schema_file.write_text(json.dumps(SCHEMA))
+        result = run_cli("Codex", [
+            cli, "exec", "--ephemeral", "--ignore-user-config", "--sandbox", "read-only",
+            "--skip-git-repo-check", "--cd", workdir, "--color", "never",
+            "-c", 'approval_policy="never"', "-c", 'model_reasoning_effort="high"',
+            "--output-schema", str(schema_file), "--output-last-message", str(answer_file), "-",
+        ], SYSTEM + "\n\nDo not run any commands or read any files: answer from the text below only.\n\n" + prompt, workdir)
+        text = answer_file.read_text() if answer_file.exists() else ""
+    if result.returncode != 0 or not text.strip():
+        fail(cli_error("Codex", result))
+    try:
+        data = json.loads(text)
+    except ValueError:
+        fail("Codex's answer wasn't valid JSON. Try again.")
+    model = re.search(r"^model: *(\S+)", result.stderr or "", re.M)
+    return data, clean("Codex" + (f" ({model.group(1)})" if model else ""), 60)
+
+
+DRAFTERS = {"api": draft_api, "claude": draft_claude, "codex": draft_codex}
+
+
+def write_private(path, payload):
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".")
+    with os.fdopen(fd, "w") as handle:
+        json.dump(payload, handle, indent=2)
+        handle.write("\n")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+
+
+def main():
+    try:
+        request = json.loads(sys.stdin.readline() or "{}")
+    except ValueError:
+        fail("Couldn't read the description.")
+    description = clean(request.get("description", ""), MAX_DESCRIPTION).strip()
+    if not description:
+        fail("Describe what agents should stay away from first.")
+
+    drafter = request.get("drafter", "api")
+    if drafter not in DRAFTERS:
+        fail("Unknown way to draft rules.")
+
+    existing = current_rules()
+    data, model = DRAFTERS[drafter](with_existing(description, existing))
+    if not isinstance(data, dict):
+        fail("The model's answer wasn't the expected shape. Try again.")
 
     rules, notes = validate(data)
     remove = removals(data, existing, rules, notes)
@@ -245,7 +343,7 @@ def main():
         "rules": rules,
         "remove": remove,
         "notes": notes,
-        "model": clean(getattr(response, "model", MODEL), 60),
+        "model": model,
         "createdAt": int(time.time() * 1000),
     }
     write_private(PROPOSED, proposal)

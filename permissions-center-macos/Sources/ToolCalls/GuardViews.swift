@@ -73,7 +73,7 @@ struct DescribeCard: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
-                if model.status != nil && !model.venvReady {
+                if model.status != nil && model.drafter == "api" && !model.venvReady {
                     if model.actionRunning { ProgressView().controlSize(.small) }
                     Button("Set up") { model.run(["setup"]) }
                         .disabled(model.actionRunning)
@@ -82,10 +82,15 @@ struct DescribeCard: View {
                     draftButton
                 }
             }
-            if model.status != nil && !model.venvReady {
-                Text(verbatim: "Drafting rules needs Anthropic's Python SDK, installed privately for this app.")
+            if model.status != nil && model.drafter == "api" && !model.venvReady {
+                Text(verbatim: "Drafting with the API needs Anthropic's Python SDK, installed privately for this app. Or draft with Claude Code or Codex below.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if model.status != nil && !model.drafterReady {
+                Text(verbatim: "\(drafterLabel(model.drafter)) isn't installed, or isn't on the PATH.")
+                    .font(.caption)
+                    .foregroundColor(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !model.error.isEmpty {
@@ -109,7 +114,7 @@ struct DescribeCard: View {
         .keyboardShortcut(.return, modifiers: .command)
         .help("⌘↩")
         .disabled(model.describeText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                  || model.busy || !model.venvReady)
+                  || model.busy || !model.drafterReady)
     }
 
     private var editor: some View {
@@ -117,7 +122,7 @@ struct DescribeCard: View {
             .font(.body)
             .scrollContentBackground(.hidden)
             .padding(6)
-            .disabled(model.translating || !model.venvReady)
+            .disabled(model.translating || !model.drafterReady)
             .frame(height: 80)
             .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.04)))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.2)))
@@ -346,16 +351,53 @@ struct OwlRuleRow: View {
     }
 }
 
-// ------------------------------------------------------------------ API key
+// ------------------------------------------------------------------ drafting and API key
+
+func drafterLabel(_ name: String) -> String {
+    switch name {
+    case "claude": return "Claude Code"
+    case "codex": return "Codex"
+    default: return "Anthropic API"
+    }
+}
 
 struct APIKeySection: View {
     @EnvironmentObject private var model: GuardModel
     @FocusState private var keyFocused: Bool
 
+    private var drafterChoice: Binding<String> {
+        Binding(get: { model.drafter }, set: { model.setDrafter($0) })
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(verbatim: "Anthropic API").font(.headline)
-            if let status = model.status {
+            HStack {
+                Text(verbatim: "Draft rules with").font(.headline)
+                Spacer()
+                if let status = model.status {
+                    Picker("Draft rules with", selection: drafterChoice) {
+                        ForEach(GuardStatus.drafterNames.filter { $0 == "api" || status.drafters[$0] == true }, id: \.self) { name in
+                            Text(verbatim: drafterLabel(name)).tag(name)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .fixedSize()
+                    .disabled(model.actionRunning)
+                }
+            }
+            if let status = model.status, status.drafters["claude"] != true || status.drafters["codex"] != true {
+                Text(verbatim: "Claude Code and Codex show up here when they're installed.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if model.drafter != "api" {
+                Text(verbatim: "Uses \(drafterLabel(model.drafter)) as you're signed in to it, with no tools, so it only reads your description and current rules. No API key needed.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if let status = model.status {
+                Text(verbatim: "Anthropic API").font(.subheadline.weight(.semibold)).padding(.top, 4)
                 if status.hasKey && !model.editingKey {
                     HStack {
                         Text(verbatim: "API key saved").foregroundStyle(.secondary)

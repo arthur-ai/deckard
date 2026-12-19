@@ -139,6 +139,7 @@ final class GuardStatusTests: XCTestCase {
                          "remove": [["pattern": "~/Downloads", "access": "any", "action": "block", "reason": "d"]]],
             "hooks": ["claude": true, "codex": false],
             "codexInstalled": true, "hasKey": false, "venvReady": true,
+            "drafter": "claude", "drafters": ["api": true, "claude": true, "codex": "yes"],
         ])
         XCTAssertTrue(status.enabled)
         XCTAssertEqual(status.policy?.rules, [
@@ -150,6 +151,12 @@ final class GuardStatusTests: XCTestCase {
         XCTAssertTrue(status.hookClaude)
         XCTAssertFalse(status.hookCodex)
         XCTAssertTrue(status.venvReady)
+        XCTAssertEqual(status.drafter, "claude")
+        XCTAssertEqual(status.drafters, ["api": true, "claude": true, "codex": false])
+        XCTAssertTrue(status.drafterReady)
+        XCTAssertEqual(GuardStatus.parse(["drafter": "gpt"]).drafter, "api")
+        XCTAssertFalse(GuardStatus.parse([:]).drafterReady)
+        XCTAssertEqual(GuardCommand.setDrafter("codex"), ["set-drafter", "codex"])
     }
 
     func testMissingPolicy() {

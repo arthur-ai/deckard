@@ -501,6 +501,14 @@ public struct GuardStatus: Equatable {
     public let codexInstalled: Bool
     public let hasKey: Bool
     public let venvReady: Bool
+    /// How rules get drafted: "api", "claude" or "codex".
+    public let drafter: String
+    /// Which drafters can work here.
+    public let drafters: [String: Bool]
+
+    public static let drafterNames = ["api", "claude", "codex"]
+
+    public var drafterReady: Bool { drafters[drafter] ?? false }
 
     public static func parse(_ object: [String: Any]) -> GuardStatus {
         let hooks = (object["hooks"] as? [String: Any]) ?? [:]
@@ -518,7 +526,11 @@ public struct GuardStatus: Equatable {
                            hookClaude: (hooks["claude"] as? Bool) ?? false, hookCodex: (hooks["codex"] as? Bool) ?? false,
                            codexInstalled: (object["codexInstalled"] as? Bool) ?? false,
                            hasKey: (object["hasKey"] as? Bool) ?? false,
-                           venvReady: (object["venvReady"] as? Bool) ?? false)
+                           venvReady: (object["venvReady"] as? Bool) ?? false,
+                           drafter: drafterNames.contains(object["drafter"] as? String ?? "") ? object["drafter"] as! String : "api",
+                           drafters: Dictionary(uniqueKeysWithValues: drafterNames.map { name in
+                               (name, ((object["drafters"] as? [String: Any])?[name] as? Bool) ?? false)
+                           }))
     }
 
     static func rules(_ value: Any?) -> [GuardRule] {

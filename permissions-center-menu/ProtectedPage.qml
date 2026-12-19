@@ -20,7 +20,10 @@ ColumnLayout {
   readonly property var ruleRows: Owl.groupRules(guard.rules)
   readonly property var ruleHits: stats.result ? stats.result.ruleHits : ({})
   readonly property int builtinHits: stats.result ? stats.result.builtinHits : 0
-  readonly property bool ready: !!guard.status && guard.status.venvReady
+  readonly property bool ready: guard.drafterReady
+  readonly property var drafterOptions: ["api", "claude", "codex"]
+    .filter(function(d) { return d === "api" || (root.guard.status && root.guard.status.drafters && root.guard.status.drafters[d]) })
+    .map(function(d) { return { value: d, label: strings.t("drafter." + d) } })
 
   function focusDescribe() { describeField.forceActiveFocus() }
   // Scroll target from the detail page's "Edit this rule".
@@ -117,6 +120,14 @@ ColumnLayout {
       }
     }
     Txt { visible: root.guard.error !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Commons.Color.urgent; text: root.errorText() }
+    Txt {
+      visible: !!root.guard.status && !root.ready
+      Layout.fillWidth: true
+      wrapMode: Text.Wrap
+      color: Commons.Color.warning
+      font.pixelSize: Style.font.bodySmall
+      text: root.guard.drafter === "api" ? strings.t("drafter.notReady.api") : strings.t("drafter.notReady.cli").arg(strings.t("drafter." + root.guard.drafter))
+    }
   }
 
   // ---- review the draft
@@ -354,27 +365,56 @@ ColumnLayout {
     }
   }
 
-  // ---- Anthropic API
+  // ---- how rules get drafted, and the Anthropic API setup when that's the way
   Card {
     Layout.fillWidth: true
     spacing: Style.space(8)
-    Heading { text: strings.t("guard.key.title") }
     RowLayout {
       Layout.fillWidth: true
-      visible: !!root.guard.status && !root.guard.status.venvReady
+      spacing: Style.space(12)
+      Heading { Layout.fillWidth: true; text: strings.t("drafter.title") }
+      Dropdown {
+        Layout.preferredWidth: Math.max(Style.space(160), root.width * 0.25)
+        showLabel: false
+        options: root.drafterOptions
+        value: root.guard.drafter
+        enabled: !root.guard.busy
+        onChanged: function(value) { if (value !== root.guard.drafter) root.guard.run(["set-drafter", value]) }
+      }
+    }
+    Txt {
+      visible: root.guard.drafter !== "api"
+      Layout.fillWidth: true
+      wrapMode: Text.Wrap
+      opacity: 0.7
+      font.pixelSize: Style.font.bodySmall
+      text: strings.t("drafter.cliHint").arg(strings.t("drafter." + root.guard.drafter))
+    }
+    Txt {
+      visible: root.drafterOptions.length < 3
+      Layout.fillWidth: true
+      wrapMode: Text.Wrap
+      opacity: 0.5
+      font.pixelSize: Style.font.caption
+      text: strings.t("drafter.missing")
+    }
+    Txt { visible: root.guard.drafter === "api"; Layout.topMargin: Style.space(4); text: strings.t("guard.key.title"); font.bold: true }
+    RowLayout {
+      Layout.fillWidth: true
+      visible: root.guard.drafter === "api" && !!root.guard.status && !root.guard.status.venvReady
       Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.75; text: strings.t("guard.setup.text") }
       Button { text: strings.t("guard.setup.button"); bordered: true; iconSpinning: root.guard.running; onClicked: root.guard.run(["setup"]) }
     }
     RowLayout {
       Layout.fillWidth: true
-      visible: !!root.guard.status && root.guard.status.hasKey && !root.editingKey
+      visible: root.guard.drafter === "api" && !!root.guard.status && root.guard.status.hasKey && !root.editingKey
       Txt { Layout.fillWidth: true; opacity: 0.75; text: strings.t("guard.key.saved") }
       Button { text: strings.t("guard.key.change"); onClicked: { root.editingKey = true; keyField.forceActiveFocus() } }
       Button { text: strings.t("guard.key.remove"); onClicked: root.guard.saveKey("") }
     }
     RowLayout {
       Layout.fillWidth: true
-      visible: !!root.guard.status && (!root.guard.status.hasKey || root.editingKey)
+      visible: root.guard.drafter === "api" && !!root.guard.status && (!root.guard.status.hasKey || root.editingKey)
       spacing: Style.space(8)
       TextField {
         id: keyField
@@ -389,6 +429,6 @@ ColumnLayout {
       }
       Button { text: strings.t("guard.key.save"); bordered: true; enabled: keyField.text.trim() !== ""; onClicked: root.guard.saveKey(keyField.text) }
     }
-    Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.55; font.pixelSize: Style.font.caption; text: strings.t("guard.key.hint") }
+    Txt { visible: root.guard.drafter === "api"; Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.55; font.pixelSize: Style.font.caption; text: strings.t("guard.key.hint") }
   }
 }
