@@ -17,7 +17,8 @@ struct GuardedPage: View {
             } label: {
                 HStack(spacing: 3) {
                     Image(systemName: "chevron.left")
-                    Text(verbatim: window.returnPage == .live ? "Tool calls" : "Activity")
+                    Text(verbatim: window.returnPage == .live ? "Tool calls"
+                         : window.returnPage == .agent ? (AgentsModel.shared.agent(window.agentId)?.label ?? "Agents") : "Activity")
                 }
                 .font(.callout)
             }

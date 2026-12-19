@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import ToolCallsCore
 
-/// The detached window: a sidebar with the Protected files and Activity
+/// The detached window: a sidebar with the Govern and Activity
 /// pages, and the guarded-action detail page. An AppKit window rather than a
 /// SwiftUI scene, so it opens only when asked and its timer stops when it closes.
 @MainActor
@@ -21,7 +21,8 @@ final class MainWindowController: NSObject, NSWindowDelegate {
                 .environmentObject(GuardModel.shared)
                 .environmentObject(WindowModel.shared)
                 .environmentObject(LiveModel.shared)
-                .environmentObject(SwarmModel.shared))
+                .environmentObject(SwarmModel.shared)
+                .environmentObject(AgentsModel.shared))
             host.sizingOptions = []
             let window = NSWindow(contentViewController: host)
             window.title = "Deckard"
@@ -60,6 +61,8 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         timer = nil
         LiveModel.shared.setActive(false)
         SwarmModel.shared.setActive(false)
+        LiveModel.agentCalls.setActive(false)
+        AgentsModel.shared.setActive(false)
     }
 }
 
@@ -89,6 +92,8 @@ struct MainWindowView: View {
         case .live: LivePage()
         case .activity: ActivityPage()
         case .swarm: SwarmPage()
+        case .agents: AgentsPage()
+        case .agent: AgentPage()
         case .protected: ProtectedPage()
         case .guarded: GuardedPage()
         }
@@ -138,7 +143,11 @@ struct Sidebar: View {
             SidebarItem(title: "Swarm", icon: "point.3.connected.trianglepath.dotted", selected: window.page == .swarm) {
                 window.open(.swarm)
             }
-            SidebarItem(title: "Protected files", icon: "lock", selected: window.page == .protected) {
+            SidebarItem(title: "Agents", icon: "cpu",
+                        selected: [.agents, .agent].contains(window.page) || (window.page == .guarded && window.returnPage == .agent)) {
+                window.open(.agents)
+            }
+            SidebarItem(title: "Govern", icon: "lock", selected: window.page == .protected) {
                 window.open(.protected)
             }
 

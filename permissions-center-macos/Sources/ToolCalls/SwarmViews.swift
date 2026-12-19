@@ -370,6 +370,7 @@ func kindName(_ kind: String) -> String {
 
 struct SwarmNodeDetail: View {
     @EnvironmentObject private var swarm: SwarmModel
+    @EnvironmentObject private var window: WindowModel
     let node: SwarmNode
 
     private struct Message: Identifiable {
@@ -420,6 +421,9 @@ struct SwarmNodeDetail: View {
             if !node.detail.isEmpty {
                 Text(verbatim: node.detail).font(.callout).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
             }
+            Button("Open agent page") { window.openAgent(node.id) }
+                .buttonStyle(.link)
+                .padding(.top, 4)
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 4) {
                 if !node.model.isEmpty { row("Model", node.model) }
                 if !node.project.isEmpty { row("Project", node.project) }

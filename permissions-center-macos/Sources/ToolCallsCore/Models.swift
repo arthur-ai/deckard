@@ -222,6 +222,7 @@ public struct LiveCall: Equatable, Identifiable {
     public let guardOutcome: String?  // block | ask | flag
     public let guardEvent: String     // the guard event's id, for its detail page
     public let guardRule: String
+    public var agentId: String = ""   // the agent that made it, as `--agents` names it
 
     /// "mcp__ccd_turn__update_plan" reads as "update_plan".
     public var shortTool: String {
@@ -245,7 +246,7 @@ public struct LiveCall: Equatable, Identifiable {
             let agent = Clean.text(c["agent"], max: 10)
             let category = Clean.text(c["category"], max: 10)
             let status = Clean.text(c["status"], max: 10)
-            return LiveCall(
+            var call = LiveCall(
                 id: id, ts: Clean.ms(c["ts"]),
                 agent: ["claude", "codex"].contains(agent) ? agent : "other",
                 tool: Clean.text(c["tool"], max: 80),
@@ -256,6 +257,8 @@ public struct LiveCall: Equatable, Identifiable {
                 guardOutcome: outcome,
                 guardEvent: event.range(of: "^[0-9]{10,16}-[0-9a-z]{1,12}$", options: .regularExpression) != nil ? event : "",
                 guardRule: Clean.text(g?["rule"], max: 80))
+            call.agentId = Clean.text(c["agentId"], max: 120)
+            return call
         }
     }
 }
@@ -543,6 +546,32 @@ public struct GuardProposal: Equatable {
     public let notes: [String]
 }
 
+/// A set of rules on the Govern page that one click puts in the review.
+public struct PremadePolicy: Equatable, Identifiable {
+    public let id: String
+    public let title: String
+    public let description: String
+    /// none | partial | added | staged (some of it waits in the review).
+    public let state: String
+    public let rules: [GuardRule]
+
+    public var actions: [String] {
+        rules.reduce(into: [String]()) { if !$0.contains($1.action) { $0.append($1.action) } }
+    }
+
+    static func parseList(_ value: Any?) -> [PremadePolicy] {
+        Clean.list(value, max: 40).compactMap { p in
+            let id = Clean.text(p["id"], max: 40)
+            guard id.range(of: "^[a-z0-9-]+$", options: .regularExpression) != nil else { return nil }
+            let state = Clean.text(p["state"], max: 10)
+            return PremadePolicy(id: id, title: Clean.text(p["title"], max: 80),
+                                 description: Clean.text(p["description"], max: 200),
+                                 state: ["partial", "added", "staged"].contains(state) ? state : "none",
+                                 rules: GuardStatus.rules(p["rules"]))
+        }
+    }
+}
+
 /// `apply.py status`.
 public struct GuardStatus: Equatable {
     public let enabled: Bool
@@ -557,6 +586,8 @@ public struct GuardStatus: Equatable {
     public let drafter: String
     /// Which drafters can work here.
     public let drafters: [String: Bool]
+    /// The pre-made policies and how much of each is in force.
+    public var policies: [PremadePolicy] = []
 
     public static let drafterNames = ["api", "claude", "codex"]
 
@@ -574,7 +605,7 @@ public struct GuardStatus: Equatable {
                                      removals: rules(p["remove"]),
                                      notes: ((p["notes"] as? [Any]) ?? []).prefix(20).map { Clean.text($0, max: 400) })
         }
-        return GuardStatus(enabled: (object["enabled"] as? Bool) ?? false, policy: policy, proposal: proposal,
+        var status = GuardStatus(enabled: (object["enabled"] as? Bool) ?? false, policy: policy, proposal: proposal,
                            hookClaude: (hooks["claude"] as? Bool) ?? false, hookCodex: (hooks["codex"] as? Bool) ?? false,
                            codexInstalled: (object["codexInstalled"] as? Bool) ?? false,
                            hasKey: (object["hasKey"] as? Bool) ?? false,
@@ -583,6 +614,8 @@ public struct GuardStatus: Equatable {
                            drafters: Dictionary(uniqueKeysWithValues: drafterNames.map { name in
                                (name, ((object["drafters"] as? [String: Any])?[name] as? Bool) ?? false)
                            }))
+        status.policies = PremadePolicy.parseList(object["policies"])
+        return status
     }
 
     static func rules(_ value: Any?) -> [GuardRule] {

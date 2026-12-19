@@ -289,7 +289,132 @@ def status():
         "venvReady": (VENV / "bin/python").exists(),
         "drafter": drafter(available),
         "drafters": available,
+        "policies": policy_states(policy if isinstance(policy, dict) else None,
+                                  proposed if isinstance(proposed, dict) else None),
     })
+
+
+# ------------------------------------------------------------------ pre-made policies
+#
+# Sets of rules added with one click on the Govern page. Clicking stages them
+# in the review card like a drafted change, so nothing applies until Apply.
+# Rules in a policy share a name, so the review card shows them as one row.
+
+MAC = sys.platform == "darwin"
+
+
+def _rules(name, reason, action, patterns, access="any"):
+    return [{"pattern": p, "access": access, "action": action, "name": name, "reason": reason} for p in patterns]
+
+
+POLICIES = [
+    {"id": "media", "title": "Don't access my media",
+     "description": "Keep agents out of your pictures, videos and music.",
+     "rules": _rules("Media folders", "Your pictures, videos and music", "block",
+                     ["~/Pictures", "~/Movies", "~/Music"] if MAC else ["~/Pictures", "~/Videos", "~/Music"])},
+    {"id": "secrets", "title": "Protect keys and secrets",
+     "description": "Block SSH, GPG and cloud credentials; ask before reading .env files.",
+     "rules": _rules("Keys and credentials", "SSH, GPG and cloud credentials", "block",
+                     ["~/.ssh", "~/.gnupg", "~/.aws", "~/.azure", "~/.config/gcloud", "~/.kube",
+                      "~/.docker/config.json", "~/.netrc", "~/.pgpass", "~/.npmrc", "~/.pypirc"])
+              + _rules(".env files", "Project secrets in .env files", "ask", ["**/.env", "**/.env.*"])},
+    {"id": "documents", "title": "Stay out of my documents",
+     "description": "Keep agents out of your Documents and Desktop folders.",
+     "rules": _rules("Documents and Desktop", "Your personal documents", "block", ["~/Documents", "~/Desktop"])},
+    {"id": "downloads", "title": "Stay out of my downloads",
+     "description": "Keep agents out of your Downloads folder.",
+     "rules": _rules("Downloads folder", "Your downloaded files", "block", ["~/Downloads"])},
+    {"id": "browsers", "title": "Protect browser data",
+     "description": "Block browser profiles: cookies, saved logins and history.",
+     "rules": _rules("Browser profiles", "Cookies, saved logins and history", "block",
+                     ["~/Library/Application Support/Google/Chrome", "~/Library/Application Support/Firefox",
+                      "~/Library/Safari", "~/Library/Application Support/BraveSoftware",
+                      "~/Library/Application Support/Arc", "~/Library/Cookies"] if MAC else
+                     ["~/.mozilla", "~/.config/google-chrome", "~/.config/chromium", "~/.config/BraveSoftware",
+                      "~/.config/vivaldi", "~/.config/microsoft-edge", "~/.zen"])},
+    {"id": "passwords", "title": "Protect passwords",
+     "description": "Block password stores and keychains.",
+     "rules": _rules("Password stores", "Passwords and keychains", "block",
+                     ["~/Library/Keychains", "~/Library/Application Support/1Password",
+                      "~/Library/Application Support/Bitwarden"] if MAC else
+                     ["~/.password-store", "~/.local/share/keyrings", "~/.config/Bitwarden", "~/.config/1Password",
+                      "~/.local/share/KeePassXC"])},
+    {"id": "messages", "title": "Keep out of my chats and mail",
+     "description": "Block messaging apps' and mail clients' data.",
+     "rules": _rules("Chats and mail", "Messages and mail", "block",
+                     ["~/Library/Messages", "~/Library/Mail", "~/Library/Application Support/Signal",
+                      "~/Library/Application Support/Slack", "~/Library/Application Support/discord",
+                      "~/Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram"] if MAC else
+                     ["~/.config/Signal", "~/.config/Slack", "~/.config/discord", "~/.local/share/TelegramDesktop",
+                      "~/.thunderbird", "~/.local/share/evolution"])},
+    {"id": "shell", "title": "Ask before changing my setup",
+     "description": "Ask before agents edit shell startup files, git config or system files.",
+     "rules": _rules("Shell and system config", "Shell startup files, git config and system files", "ask",
+                     ["~/.bashrc", "~/.bash_profile", "~/.zshrc", "~/.zprofile", "~/.profile", "~/.config/fish",
+                      "~/.gitconfig", "/etc"], access="write")},
+]
+
+
+def policy_states(policy, proposed):
+    """Each policy and how much of it is in force: none, partial, added, or
+    staged (some of it waits in the review card)."""
+    live = {r.get("pattern") for r in (policy or {}).get("rules", []) if isinstance(r, dict)}
+    staged = {r.get("pattern") for r in (proposed or {}).get("rules", []) if isinstance(r, dict)}
+    out = []
+    for p in POLICIES:
+        patterns = [r["pattern"] for r in p["rules"]]
+        have = sum(1 for x in patterns if x in live)
+        state = "staged" if any(x in staged for x in patterns) else \
+            "added" if have == len(patterns) else "partial" if have else "none"
+        out.append({"id": p["id"], "title": p["title"], "description": p["description"], "state": state,
+                    "rules": [{k: r[k] for k in ("pattern", "access", "action", "name")} for r in p["rules"]]})
+    return out
+
+
+def find_policy(policy_id):
+    for p in POLICIES:
+        if p["id"] == policy_id:
+            return p
+    fail("Unknown policy.")
+
+
+def stage_policy(policy_id):
+    """Put a policy's rules in the review card, alongside any drafted change."""
+    p = find_policy(policy_id)
+    proposed = read_json(PROPOSED, None)
+    if not isinstance(proposed, dict):
+        proposed = {"version": 1, "description": "", "summary": "", "rules": [], "remove": [], "notes": [],
+                    "model": "Pre-made policy", "createdAt": int(time.time() * 1000)}
+    patterns = {r["pattern"] for r in p["rules"]}
+    rules = [r for r in proposed.get("rules", []) if isinstance(r, dict) and r.get("pattern") not in patterns]
+    rules += [dict(r) for r in p["rules"]]
+    for i, rule in enumerate(rules, 1):
+        rule["id"] = f"r{i}"
+    proposed["rules"] = rules
+    # A removal of one of these patterns no longer makes sense.
+    proposed["remove"] = [r for r in proposed.get("remove", []) if isinstance(r, dict) and r.get("pattern") not in patterns]
+    line = "Pre-made policy: " + p["title"]
+    lines = [d for d in (proposed.get("description") or "").split("\n") if d]
+    if line not in lines:
+        proposed["description"] = "\n".join(lines + [line])
+        proposed["summary"] = (proposed["summary"] + " " if proposed.get("summary") else "") + p["description"]
+    write_json(PROPOSED, proposed)
+    out({"ok": True})
+
+
+def remove_policy(policy_id):
+    """Take a policy's rules out of force, whatever their action now."""
+    p = find_policy(policy_id)
+    policy = read_json(POLICY, None)
+    if not isinstance(policy, dict):
+        fail("There's no policy.")
+    patterns = {r["pattern"] for r in p["rules"]}
+    policy["rules"] = [r for r in policy.get("rules", []) if r.get("pattern") not in patterns]
+    for i, rule in enumerate(policy["rules"], 1):
+        rule["id"] = f"r{i}"
+    write_json(POLICY, policy)
+    sync(policy.get("enabled", True))
+    out({"ok": True})
 
 
 def merge(policy, proposed):
@@ -430,6 +555,10 @@ def main():
             set_key()
         elif command == "setup":
             setup()
+        elif command == "stage-policy":
+            stage_policy(sys.argv[2] if len(sys.argv) > 2 else "")
+        elif command == "remove-policy":
+            remove_policy(sys.argv[2] if len(sys.argv) > 2 else "")
         elif command == "set-drafter":
             set_drafter(sys.argv[2] if len(sys.argv) > 2 else "")
         else:

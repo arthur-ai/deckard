@@ -46,7 +46,7 @@
     "one": "%1 hook runs before tool calls and can approve or block them",
     "other": "%1 hooks run before tool calls and can approve or block them"
   },
-  "guard.title": "Protected files",
+  "guard.title": "Govern",
   "guard.turnOn": "Turn on",
   "guard.turnOff": "Turn off",
   "guard.removeRule": "Remove this rule",
@@ -79,13 +79,13 @@
   "popup.guardedCount": "%1 guarded",
   "popup.guardedToday": "Guarded today",
   "popup.nothingGuarded": "Nothing guarded today",
-  "popup.protected": "Protected files",
+  "popup.protected": "Govern",
   "category.read": "Read",
   "category.run": "Run",
   "category.edit": "Edit",
   "category.other": "Other",
   "nav.title": "Deckard",
-  "nav.protected": "Protected files",
+  "nav.protected": "Govern",
   "nav.activity": "Activity",
   "nav.guardOn": "Guard on",
   "nav.guardOff": "Guard off",
@@ -194,6 +194,7 @@
   "detail.loading": "Reading the session log…",
   "detail.pick": "Pick an action to see what happened.",
   "protected.title": "Protected files",
+  "govern.title": "Govern",
   "protected.subtitle": "Say in plain English what agents should stay away from. Claude or Codex drafts the rules; nothing changes until you apply them.",
   "protected.describe": "Describe a change",
   "protected.placeholder": "e.g. keep agents out of my SSH keys, .env files, and ~/Documents/Taxes",
@@ -224,6 +225,18 @@
   "protected.noAiText": "The model only drafts rules. Before every agent action, a fixed rule check decides, so it's fast and always gives the same answer.",
   "protected.self": "The guard guards itself",
   "protected.selfText": "Agents can't turn Deckard off or rewrite its rules. Changes come only from this window.",
+  "policies.title": "Pre-made policies",
+  "policies.subtitle": "Add a set of rules with one click. They go into the review above first, so you can change any of them before you apply.",
+  "policies.add": "Add",
+  "policies.addRest": "Add the rest",
+  "policies.added": "Added",
+  "policies.staged": "In review",
+  "policies.partial": "Partly added",
+  "policies.remove": "Remove",
+  "policies.paths": {
+    "one": "%1 path",
+    "other": "%1 paths"
+  },
   "drafter.title": "Draft rules with",
   "drafter.api": "Anthropic API",
   "drafter.claude": "Claude Code",
@@ -311,5 +324,34 @@
   "swarm.ago.hour": {
     "one": "%1 hour ago",
     "other": "%1 hours ago"
-  }
+  },
+  "nav.agents": "Agents",
+  "agents.title": "Agents",
+  "agents.subtitle": "Every agent Deckard has seen: Claude Code and Codex sessions, the subagents they started, and runs of one agent by another. Click one to see what it did.",
+  "agents.sessions": "Sessions",
+  "agents.subagents": "Subagents",
+  "agents.runs": "Runs",
+  "agents.col.type": "Type",
+  "agents.col.calls": "Tool calls",
+  "agents.col.status": "Status",
+  "agents.col.last": "Last action",
+  "agents.kind.session": "session",
+  "agents.kind.subagent": "subagent",
+  "agents.kind.run": "run",
+  "agents.none": "No agents ran in this time.",
+  "agents.unknown": "This agent",
+  "agents.startedBy": "Started by",
+  "agents.started": {
+    "one": "Started %1 agent",
+    "other": "Started %1 agents"
+  },
+  "agents.calls": "Its tool calls",
+  "agents.noCalls": "No tool calls from this agent in the last 30 days.",
+  "agents.noLog": "This run left no log of its own, so its tool calls can't be shown.",
+  "agents.ago.now": "just now",
+  "agents.ago.day": {
+    "one": "%1 day ago",
+    "other": "%1 days ago"
+  },
+  "swarm.openAgent": "Open agent page"
 }

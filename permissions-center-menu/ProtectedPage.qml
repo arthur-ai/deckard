@@ -6,9 +6,10 @@ import qs.Commons as Commons
 import qs.Ui
 import "Owl.js" as Owl
 
-// The window's Protected files page: describe a change, review what Claude
-// drafted (per-row action, keep a rule it would remove), the active rules with
-// their hits, and the Anthropic API setup. Changes go through GuardState.
+// The window's Govern page: describe a change, review what Claude drafted
+// (per-row action, keep a rule it would remove), the active rules with their
+// hits, pre-made policies to add with a click, and how rules get drafted.
+// Changes go through GuardState.
 ColumnLayout {
   id: root
   required property var guard        // GuardState
@@ -21,6 +22,7 @@ ColumnLayout {
   readonly property var ruleHits: stats.result ? stats.result.ruleHits : ({})
   readonly property int builtinHits: stats.result ? stats.result.builtinHits : 0
   readonly property bool ready: guard.drafterReady
+  readonly property var policies: guard.status && Array.isArray(guard.status.policies) ? guard.status.policies : []
   readonly property var drafterOptions: ["api", "claude", "codex"]
     .filter(function(d) { return d === "api" || (root.guard.status && root.guard.status.drafters && root.guard.status.drafters[d]) })
     .map(function(d) { return { value: d, label: strings.t("drafter." + d) } })
@@ -62,7 +64,7 @@ ColumnLayout {
     ColumnLayout {
       Layout.fillWidth: true
       spacing: Style.space(2)
-      Txt { text: strings.t("protected.title"); font.pixelSize: Style.font.display; font.bold: true }
+      Txt { text: strings.t("govern.title"); font.pixelSize: Style.font.display; font.bold: true }
       Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6; font.pixelSize: Style.font.bodySmall; text: strings.t("protected.subtitle") }
     }
     Button {
@@ -343,6 +345,100 @@ ColumnLayout {
       }
     }
     Txt { visible: root.ruleRows.length === 0; Layout.topMargin: Style.space(4); opacity: 0.6; text: strings.t("protected.noRules") }
+  }
+
+  // ---- pre-made policies: a click puts a set of rules in the review card above
+  ColumnLayout {
+    Layout.fillWidth: true
+    visible: root.policies.length > 0
+    spacing: Style.space(4)
+    Heading { text: strings.t("policies.title") }
+    Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6; font.pixelSize: Style.font.bodySmall; text: strings.t("policies.subtitle") }
+  }
+  GridLayout {
+    id: policyGrid
+    Layout.fillWidth: true
+    visible: root.policies.length > 0
+    columns: root.width > Style.space(460) ? 2 : 1
+    columnSpacing: Style.space(12)
+    rowSpacing: Style.space(12)
+    Repeater {
+      model: root.policies
+      Card {
+        id: pcard
+        required property var modelData
+        readonly property string pstate: modelData.state
+        readonly property bool canStage: (pstate === "none" || pstate === "partial") && !root.guard.busy
+        readonly property var actions: {
+          var seen = []
+          modelData.rules.forEach(function(r) { if (seen.indexOf(r.action) === -1) seen.push(r.action) })
+          return seen
+        }
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        Layout.fillHeight: true
+        Layout.alignment: Qt.AlignTop
+        tinted: pstate === "added" || pstate === "staged" || hover.containsMouse && canStage
+        tint: Commons.Color.accent
+        tintAlpha: pstate === "added" || pstate === "staged" ? 0.07 : hover.containsMouse && canStage ? 0.05 : 0.04
+        spacing: Style.space(6)
+
+        MouseArea {
+          id: hover
+          parent: pcard
+          anchors.fill: parent
+          z: -1
+          hoverEnabled: true
+          cursorShape: pcard.canStage ? Qt.PointingHandCursor : Qt.ArrowCursor
+          onClicked: if (pcard.canStage) root.guard.run(["stage-policy", pcard.modelData.id])
+        }
+
+        RowLayout {
+          Layout.fillWidth: true
+          spacing: Style.space(8)
+          Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; text: pcard.modelData.title; font.bold: true }
+          Txt {
+            visible: pcard.pstate !== "none"
+            Layout.alignment: Qt.AlignTop
+            color: Commons.Color.accent
+            font.pixelSize: Style.font.caption
+            font.bold: true
+            text: pcard.pstate === "added" ? strings.t("policies.added")
+              : pcard.pstate === "staged" ? strings.t("policies.staged") : strings.t("policies.partial")
+          }
+        }
+        Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.7; font.pixelSize: Style.font.bodySmall; text: pcard.modelData.description }
+        Item { Layout.fillHeight: true }
+        RowLayout {
+          Layout.fillWidth: true
+          spacing: Style.space(6)
+          Repeater {
+            model: pcard.actions
+            Chip { required property string modelData; kind: modelData; label: Owl.actionLabel(strings, modelData) }
+          }
+          Txt {
+            Layout.fillWidth: true
+            elide: Text.ElideRight
+            opacity: 0.55
+            font.pixelSize: Style.font.caption
+            text: strings.tn("policies.paths", pcard.modelData.rules.length).arg(pcard.modelData.rules.length)
+          }
+          Button {
+            visible: pcard.pstate === "added" || pcard.pstate === "partial"
+            text: strings.t("policies.remove")
+            enabled: !root.guard.busy
+            onClicked: root.guard.run(["remove-policy", pcard.modelData.id])
+          }
+          Txt {
+            visible: pcard.canStage
+            color: Commons.Color.accent
+            font.pixelSize: Style.font.bodySmall
+            font.bold: true
+            text: pcard.pstate === "partial" ? strings.t("policies.addRest") : strings.t("policies.add")
+          }
+        }
+      }
+    }
   }
 
   // ---- how it works

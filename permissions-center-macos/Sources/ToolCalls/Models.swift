@@ -91,6 +91,17 @@ final class StatsModel: ObservableObject {
 @MainActor
 final class LiveModel: ObservableObject {
     static let shared = LiveModel()
+    /// The calls on an agent's page.
+    static let agentCalls = LiveModel()
+
+    /// One agent's calls only (an id from `collect.py --agents`), or everyone's.
+    var agent: String? {
+        didSet {
+            guard agent != oldValue else { return }
+            calls = []; fresh = []; known = []; primed = false; guardedOnly = false; paused = false
+            if active { refresh() }
+        }
+    }
 
     @Published private(set) var calls: [LiveCall] = []
     @Published private(set) var failed = false
@@ -121,7 +132,7 @@ final class LiveModel: ObservableObject {
         guard active && !paused else { return }
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
-            Task { @MainActor in LiveModel.shared.refresh() }
+            Task { @MainActor [weak self] in self?.refresh() }
         }
     }
 
@@ -129,7 +140,12 @@ final class LiveModel: ObservableObject {
         guard !running else { return }
         running = true
         Task {
-            let result = await Scripts.live()
+            let agent = self.agent
+            let result = await Scripts.live(agent: agent)
+            guard agent == self.agent else {
+                running = false
+                return
+            }
             running = false
             guard let object = result.object else {
                 failed = true
@@ -152,6 +168,8 @@ enum Page: Equatable {
     case live
     case activity
     case swarm
+    case agents
+    case agent
     case protected
     case guarded
 }
@@ -165,6 +183,14 @@ final class WindowModel: ObservableObject {
     @Published var page: Page = .live
     /// Where the guarded-action page's Back goes.
     @Published private(set) var returnPage: Page = .activity
+    /// The agent on the agent page.
+    @Published private(set) var agentId = ""
+
+    func openAgent(_ id: String) {
+        agentId = String(id.prefix(200))
+        LiveModel.agentCalls.agent = agentId
+        open(.agent)
+    }
     @Published var showAllPermissions = false
     @Published private(set) var selectedID: String?
     @Published private(set) var detail: EventDetail?
@@ -173,10 +199,12 @@ final class WindowModel: ObservableObject {
 
     func open(_ page: Page, event: String? = nil) {
         if page == .guarded && self.page != .guarded {
-            returnPage = self.page == .live ? .live : .activity
+            returnPage = [.live, .agent].contains(self.page) ? self.page : .activity
         }
         self.page = page
         LiveModel.shared.setActive(page == .live)
+        LiveModel.agentCalls.setActive(page == .agent)
+        AgentsModel.shared.setActive(page == .agents || page == .agent)
         SwarmModel.shared.setActive(page == .swarm)
         if page == .guarded {
             if let event = event {
@@ -273,6 +301,8 @@ final class GuardModel: ObservableObject {
     func setProposalAction(ids: [String], action: String) { run(GuardCommand.proposalSet(ids, action: action)) }
     func keepRules(indexes: [Int]) { run(GuardCommand.proposalKeep(indexes)) }
     func setDrafter(_ name: String) { run(GuardCommand.setDrafter(name)) }
+    func stagePolicy(_ id: String) { run(GuardCommand.stagePolicy(id)) }
+    func removePolicy(_ id: String) { run(GuardCommand.removePolicy(id)) }
 
     /// apply | on | off | discard | setup, and the GuardCommand ones.
     func run(_ arguments: [String]) {

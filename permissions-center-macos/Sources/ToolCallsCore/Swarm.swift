@@ -17,6 +17,8 @@ public struct SwarmNode: Equatable, Identifiable {
     public let calls: Int
     public let active: Bool
     public let finished: Bool
+    /// Messages it sent to or got from another agent (agent lists only).
+    public var messages: Int = 0
 
     public init(id: String, agent: String = "claude", kind: String = "session", label: String = "", detail: String = "",
                 model: String = "", project: String = "", parent: String = "", firstTs: Int64 = 0, lastTs: Int64 = 0,
@@ -24,6 +26,58 @@ public struct SwarmNode: Equatable, Identifiable {
         self.id = id; self.agent = agent; self.kind = kind; self.label = label; self.detail = detail
         self.model = model; self.project = project; self.parent = parent; self.firstTs = firstTs
         self.lastTs = lastTs; self.calls = calls; self.active = active; self.finished = finished
+    }
+}
+
+extension SwarmNode {
+    static func parse(_ n: [String: Any]) -> SwarmNode? {
+        let id = Clean.text(n["id"], max: 120)
+        guard !id.isEmpty else { return nil }
+        let agent = Clean.text(n["agent"], max: 10)
+        let kind = Clean.text(n["kind"], max: 10)
+        var node = SwarmNode(
+            id: id,
+            agent: ["claude", "codex"].contains(agent) ? agent : "other",
+            kind: ["session", "subagent", "run"].contains(kind) ? kind : "session",
+            label: Clean.text(n["label"], max: 80), detail: Clean.text(n["detail"], max: 160),
+            model: Clean.text(n["model"], max: 60), project: Clean.text(n["project"], max: 300),
+            parent: Clean.text(n["parent"], max: 120),
+            firstTs: Clean.ms(n["firstTs"]), lastTs: Clean.ms(n["lastTs"]),
+            calls: Clean.count(n["calls"], cap: 10_000_000),
+            active: (n["active"] as? Bool) == true, finished: (n["finished"] as? Bool) == true)
+        node.messages = Clean.count(n["messages"], cap: 10_000_000)
+        return node
+    }
+
+    /// Nodes from a list, with parents that aren't in it cleared.
+    static func parseList(_ value: Any?, max: Int) -> [SwarmNode] {
+        var nodes = Clean.list(value, max: max).compactMap(parse)
+        let ids = Set(nodes.map(\.id))
+        for i in nodes.indices where !ids.contains(nodes[i].parent) { nodes[i].parent = "" }
+        return nodes
+    }
+}
+
+/// Every agent Deckard has seen, from `collect.py --agents`.
+public enum AgentList {
+    public static func parse(_ object: [String: Any]) -> [SwarmNode] {
+        SwarmNode.parseList(object["agents"], max: 300)
+    }
+
+    /// Most recently active first; each agent followed by the ones it
+    /// started, with how deep each sits (0 for a top-level session).
+    public static func grouped(_ agents: [SwarmNode]) -> [(node: SwarmNode, depth: Int)] {
+        let sorted = agents.sorted { $0.lastTs > $1.lastTs }
+        let ids = Set(sorted.map(\.id))
+        var kids: [String: [SwarmNode]] = [:]
+        for n in sorted where !n.parent.isEmpty && ids.contains(n.parent) { kids[n.parent, default: []].append(n) }
+        var out: [(node: SwarmNode, depth: Int)] = []
+        func add(_ n: SwarmNode, _ depth: Int) {
+            out.append((node: n, depth: depth))
+            for k in kids[n.id] ?? [] { add(k, min(depth + 1, 3)) }
+        }
+        for n in sorted where n.parent.isEmpty || !ids.contains(n.parent) { add(n, 0) }
+        return out
     }
 }
 
@@ -50,24 +104,8 @@ public struct SwarmGraph: Equatable {
     public static let empty = SwarmGraph(nodes: [], edges: [], minutes: 60)
 
     public static func parse(_ object: [String: Any]) -> SwarmGraph {
-        var nodes: [SwarmNode] = Clean.list(object["nodes"], max: 60).compactMap { n in
-            let id = Clean.text(n["id"], max: 120)
-            guard !id.isEmpty else { return nil }
-            let agent = Clean.text(n["agent"], max: 10)
-            let kind = Clean.text(n["kind"], max: 10)
-            return SwarmNode(
-                id: id,
-                agent: ["claude", "codex"].contains(agent) ? agent : "other",
-                kind: ["session", "subagent", "run"].contains(kind) ? kind : "session",
-                label: Clean.text(n["label"], max: 80), detail: Clean.text(n["detail"], max: 160),
-                model: Clean.text(n["model"], max: 60), project: Clean.text(n["project"], max: 300),
-                parent: Clean.text(n["parent"], max: 120),
-                firstTs: Clean.ms(n["firstTs"]), lastTs: Clean.ms(n["lastTs"]),
-                calls: Clean.count(n["calls"], cap: 10_000_000),
-                active: (n["active"] as? Bool) == true, finished: (n["finished"] as? Bool) == true)
-        }
+        let nodes = SwarmNode.parseList(object["nodes"], max: 60)
         let ids = Set(nodes.map(\.id))
-        for i in nodes.indices where !ids.contains(nodes[i].parent) { nodes[i].parent = "" }
         let edges: [SwarmEdge] = Clean.list(object["edges"], max: 200).compactMap { e in
             let from = Clean.text(e["from"], max: 120), to = Clean.text(e["to"], max: 120)
             guard ids.contains(from), ids.contains(to) else { return nil }

@@ -19,6 +19,10 @@ Prints one JSON object on stdout.
   collect.py --hours 168     counts for the last 7 days
   collect.py --event ID      one guarded action and the session around it
   collect.py --live          the newest tool calls, one by one, for the live table
+  collect.py --live --agent ID
+                             the newest tool calls of one agent (an id from --agents)
+  collect.py --agents [--hours 24]
+                             every agent seen: sessions, subagents and runs
   collect.py --swarm [--minutes 60]
                              the agents active lately and the messages between them
 """
@@ -981,11 +985,31 @@ def parse_live(agent, path, entries):
     return calls, results
 
 
-def live_calls(limit=MAX_LIVE):
+AGENT_DAYS = 30                 # how far back --live --agent looks for that agent's log
+
+
+def agent_id(agent, path):
+    """The id the swarm and agent lists give the agent that wrote a log."""
+    if agent == "claude":
+        if path.parent.name == "subagents":
+            return "claude:agent:" + (path.stem[len("agent-"):] if path.stem.startswith("agent-") else path.stem)
+        return "claude:" + path.stem
+    return "codex:" + str(codex_meta(path).get("id") or path.stem)
+
+
+def live_calls(limit=MAX_LIVE, only=None):
+    """The newest tool calls across agents, or of the agent `only` alone."""
     now = time.time()
-    since = now - LIVE_HOURS * 3600
+    since = now - (AGENT_DAYS * 86400 if only else LIVE_HOURS * 3600)
     logs = [("claude", p) for p in recent_jsonl(claude_roots(), since)] + \
            [("codex", p) for p in recent_jsonl(codex_roots(), since)]
+    if only:
+        # Claude Code ids name their file; Codex ones are read from each log.
+        if only.startswith("claude:"):
+            logs = [(a, p) for a, p in logs if a == "claude" and agent_id(a, p) == only]
+        else:
+            logs = [(a, p) for a, p in logs if a == "codex" and only.endswith(p.stem[-36:]) and agent_id(a, p) == only]
+        since = 0
     stamped = []
     for agent, path in logs:
         try:
@@ -1012,9 +1036,13 @@ def live_calls(limit=MAX_LIVE):
                 # A call that never got an answer is running, unless it's old.
                 call["status"] = "running" if now - call["ts"] < 1800 else "unknown"
             call["agent"] = agent
+            call["agentId"] = path
             calls.append(call)
     calls.sort(key=lambda c: -c["ts"])
     calls = calls[:limit]
+    ids = {}
+    if only and calls:
+        since = min(c["ts"] for c in calls)
 
     # What the guard did with any of them: by the tool call's id, else the same
     # session and tool within a few seconds.
@@ -1047,6 +1075,7 @@ def live_calls(limit=MAX_LIVE):
             "project": tidy_path(call["cwd"]) if call["cwd"].startswith("/") else "",
             "session": short(call["session"], 80),
             "status": call["status"],
+            "agentId": short(ids.setdefault(call["agentId"], agent_id(call["agent"], call["agentId"])), 120),
             "guard": guard,
         })
     return {"generatedAt": int(now * 1000), "calls": out}
@@ -1064,6 +1093,7 @@ def live_calls(limit=MAX_LIVE):
 #   Codex        session_meta: source.subagent and parent_thread_id
 
 MAX_SWARM_NODES = 60
+MAX_AGENTS = 300
 MAX_EDGE_EVENTS = 30
 SWARM_ACTIVE = 90               # seconds since its last call for a node to count as working
 SPAWN_TOOLS = {"Agent", "Task"}
@@ -1173,7 +1203,7 @@ def read_codex_log(path, since):
     return calls, results, cwd, done
 
 
-def swarm(minutes):
+def swarm(minutes, max_nodes=MAX_SWARM_NODES):
     now = time.time()
     since = now - minutes * 60
     nodes, edges = {}, {}
@@ -1344,7 +1374,7 @@ def swarm(minutes):
     ranked = sorted(nodes.values(), key=lambda n: -(n["lastTs"] or 0))
     keep = set()
     for n in ranked:
-        if len(keep) >= MAX_SWARM_NODES:
+        if len(keep) >= max_nodes:
             break
         chain = n
         while chain and chain["id"] not in keep:
@@ -1383,8 +1413,26 @@ def main():
                 pass
         json.dump(swarm(minutes), sys.stdout)
         return
+    if "--agents" in args:
+        hours = 24
+        if "--hours" in args[:-1]:
+            try:
+                hours = max(1, min(int(args[args.index("--hours") + 1]), 24 * 30))
+            except ValueError:
+                pass
+        graph = swarm(hours * 60, MAX_AGENTS)
+        # Per agent: how many messages it sent to or got from another agent.
+        messages = {}
+        for edge in graph["edges"]:
+            for end in (edge["from"], edge["to"]):
+                messages[end] = messages.get(end, 0) + len(edge["events"])
+        for n in graph["nodes"]:
+            n["messages"] = messages.get(n["id"], 0)
+        json.dump({"generatedAt": graph["generatedAt"], "hours": hours, "agents": graph["nodes"]}, sys.stdout)
+        return
     if "--live" in args:
-        json.dump(live_calls(), sys.stdout)
+        only = args[args.index("--agent") + 1] if "--agent" in args[:-1] else None
+        json.dump(live_calls(only=only[:200] if only else None), sys.stdout)
         return
     if "--event" in args:
         i = args.index("--event")

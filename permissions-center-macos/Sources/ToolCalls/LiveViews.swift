@@ -6,7 +6,6 @@ import ToolCallsCore
 /// any other row expands to show its whole command or path.
 struct LivePage: View {
     @EnvironmentObject private var live: LiveModel
-    @State private var expanded: Set<String> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -45,27 +44,44 @@ struct LivePage: View {
                 Spacer()
             }
 
-            VStack(spacing: 0) {
-                TableHeader(columns: [("Time", 70), ("Agent", 90), ("Tool", 110), ("What", nil),
-                                      ("Project", 120), ("Outcome", 80)])
-                let rows = live.rows
-                if rows.isEmpty {
-                    Divider()
-                    Text(verbatim: live.calls.isEmpty ? "No tool calls in the last 24 hours."
-                                                      : "No tool calls match these filters.")
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
-                }
-                ForEach(rows) { call in
-                    Divider()
-                    LiveRow(call: call, open: expanded.contains(call.id), fresh: live.fresh.contains(call.id)) {
-                        if expanded.contains(call.id) { expanded.remove(call.id) } else { expanded.insert(call.id) }
-                    }
+            CallTable(rows: live.rows, fresh: live.fresh,
+                      emptyText: live.calls.isEmpty ? "No tool calls in the last 24 hours." : "No tool calls match these filters.")
+        }
+    }
+}
+
+/// The table of tool calls on the Tool calls page and on an agent's page.
+struct CallTable: View {
+    let rows: [LiveCall]
+    let fresh: Set<String>
+    let emptyText: String
+    var showAgent = true
+    @State private var expanded: Set<String> = []
+
+    private var columns: [(String, CGFloat?)] {
+        var columns: [(String, CGFloat?)] = [("Time", 70), ("Agent", 90), ("Tool", 110), ("What", nil), ("Project", 120), ("Outcome", 80)]
+        if !showAgent { columns.remove(at: 1) }
+        return columns
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TableHeader(columns: columns)
+            if rows.isEmpty {
+                Divider()
+                Text(verbatim: emptyText)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+            }
+            ForEach(rows) { call in
+                Divider()
+                LiveRow(call: call, open: expanded.contains(call.id), fresh: fresh.contains(call.id), showAgent: showAgent) {
+                    if expanded.contains(call.id) { expanded.remove(call.id) } else { expanded.insert(call.id) }
                 }
             }
-            .card(padding: 0)
         }
+        .card(padding: 0)
     }
 }
 
@@ -93,6 +109,7 @@ struct LiveRow: View {
     let call: LiveCall
     let open: Bool
     let fresh: Bool
+    var showAgent = true
     let toggle: () -> Void
     @State private var flash = 0.0
     @State private var hovering = false
@@ -108,11 +125,13 @@ struct LiveRow: View {
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
                 .frame(width: 70, alignment: .leading)
-            HStack(spacing: 5) {
-                RoundedRectangle(cornerRadius: 2).fill(Theme.agentColor(call.agent)).frame(width: 7, height: 7)
-                Text(verbatim: call.agent == "claude" ? "Claude" : Words.agentName(call.agent)).lineLimit(1)
+            if showAgent {
+                HStack(spacing: 5) {
+                    RoundedRectangle(cornerRadius: 2).fill(Theme.agentColor(call.agent)).frame(width: 7, height: 7)
+                    Text(verbatim: call.agent == "claude" ? "Claude" : Words.agentName(call.agent)).lineLimit(1)
+                }
+                .frame(width: 90, alignment: .leading)
             }
-            .frame(width: 90, alignment: .leading)
             Text(verbatim: call.shortTool)
                 .font(.callout.bold())
                 .lineLimit(1)

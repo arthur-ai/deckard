@@ -15,6 +15,7 @@ ColumnLayout {
   id: root
   required property var feed          // SwarmFeed
   property real viewHeight: 800
+  signal openAgent(string id)
 
   property string selected: ""
   property var nodeIds: []            // replaced only when the set of agents changes
@@ -588,6 +589,13 @@ ColumnLayout {
         }
         Line { opacity: 0.6; text: root.kindText(details.n) + " · " + root.statusText(details.n) }
         Line { visible: details.n.detail !== ""; Layout.topMargin: Style.space(4); text: details.n.detail }
+        Txt {
+          Layout.topMargin: Style.space(6)
+          text: strings.t("swarm.openAgent") + " ›"
+          color: Commons.Color.accent
+          font.pixelSize: Style.font.bodySmall
+          MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.openAgent(root.selected) }
+        }
 
         GridLayout {
           Layout.fillWidth: true

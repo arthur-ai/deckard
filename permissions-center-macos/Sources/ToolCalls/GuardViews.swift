@@ -1,9 +1,10 @@
 import SwiftUI
 import ToolCallsCore
 
-/// The window's Protected files page: describe what agents must stay away
-/// from, review the changes Claude drafts from it, apply them, and see and
-/// remove the live rules. Mirrors Guard.qml in the Omarchy plugin.
+/// The window's Govern page: describe what agents must stay away from, review
+/// the changes Claude drafts from it, apply them, see and remove the live
+/// rules, and add pre-made policies with a click. Mirrors ProtectedPage.qml
+/// in the Omarchy plugin.
 struct ProtectedPage: View {
     @EnvironmentObject private var model: GuardModel
 
@@ -15,6 +16,7 @@ struct ProtectedPage: View {
                 ReviewCard(proposal: proposal)
             }
             ActiveRulesTable()
+            PremadePolicies()
             HStack(alignment: .top, spacing: 12) {
                 InfoCard(title: "No AI at check time",
                          text: "Claude only drafts rules. Before every agent action, a fixed rule check decides, so it's fast and always gives the same answer.")
@@ -27,7 +29,7 @@ struct ProtectedPage: View {
 
     private var header: some View {
         HStack(alignment: .top, spacing: 12) {
-            TitleBlock(title: "Protected files",
+            TitleBlock(title: "Govern",
                        subtitle: "Say in plain English what agents should stay away from. Claude drafts the rules; nothing changes until you apply them.")
             Spacer()
             if model.status?.policy != nil {
@@ -280,6 +282,87 @@ struct ActiveRulesTable: View {
             }
             .card(padding: 0)
         }
+    }
+}
+
+/// Pre-made policies: cards that put a set of rules in the review above.
+struct PremadePolicies: View {
+    @EnvironmentObject private var model: GuardModel
+
+    var body: some View {
+        let policies = model.status?.policies ?? []
+        if !policies.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: "Pre-made policies").font(.headline)
+                    Text(verbatim: "Add a set of rules with one click. They go into the review above first, so you can change any of them before you apply.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), spacing: 12, alignment: .top)],
+                          alignment: .leading, spacing: 12) {
+                    ForEach(policies) { PolicyCard(policy: $0) }
+                }
+            }
+        }
+    }
+}
+
+struct PolicyCard: View {
+    @EnvironmentObject private var model: GuardModel
+    let policy: PremadePolicy
+    @State private var hovering = false
+
+    private var canStage: Bool { ["none", "partial"].contains(policy.state) && !model.actionRunning }
+    private var stateText: String {
+        switch policy.state {
+        case "added": return "Added"
+        case "staged": return "In review"
+        case "partial": return "Partly added"
+        default: return ""
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: policy.title).font(.callout.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                if !stateText.isEmpty {
+                    Text(verbatim: stateText).font(.caption.bold()).foregroundStyle(Color.accentColor)
+                }
+            }
+            Text(verbatim: policy.description)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            HStack(spacing: 6) {
+                ForEach(policy.actions, id: \.self) { OutcomeChip(outcome: $0) }
+                Text(verbatim: Fmt.plural(policy.rules.count, "%1 path", "%1 paths"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if ["added", "partial"].contains(policy.state) {
+                    Button("Remove") { model.removePolicy(policy.id) }
+                        .disabled(model.actionRunning)
+                }
+                if canStage {
+                    Text(verbatim: policy.state == "partial" ? "Add the rest" : "Add")
+                        .font(.callout.bold())
+                        .foregroundStyle(Color.accentColor)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .card()
+        .background(RoundedRectangle(cornerRadius: 8)
+            .fill(Color.accentColor.opacity(["added", "staged"].contains(policy.state) ? 0.08 : hovering && canStage ? 0.05 : 0)))
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .onTapGesture { if canStage { model.stagePolicy(policy.id) } }
+        .help(policy.rules.map(\.pattern).joined(separator: "\n"))
     }
 }
 

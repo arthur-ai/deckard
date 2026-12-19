@@ -147,9 +147,15 @@ public enum Scripts {
     }
 
     /// One guarded action's detail: `collect.py --event <id>`.
-    /// The newest tool calls, for the live table.
-    public static func live() async -> ScriptResult {
-        await ScriptRunner.run(Paths.python, ["-I", Paths.script("collect.py"), "--live"],
+    /// The newest tool calls, for the live table: everyone's, or one agent's.
+    public static func live(agent: String? = nil) async -> ScriptResult {
+        await ScriptRunner.run(Paths.python, ["-I", Paths.script("collect.py"), "--live"] + (agent.map { ["--agent", $0] } ?? []),
+                               environment: Paths.environment)
+    }
+
+    /// Every agent seen in the last `hours`.
+    public static func agents(hours: Int) async -> ScriptResult {
+        await ScriptRunner.run(Paths.python, ["-I", Paths.script("collect.py"), "--agents", "--hours", String(hours)],
                                environment: Paths.environment)
     }
 
@@ -197,6 +203,16 @@ public enum GuardCommand {
     /// Change the action of proposed rules: `proposal-set r1,r2 block`.
     public static func proposalSet(_ ids: [String], action: String) -> [String] {
         ["proposal-set", ids.joined(separator: ","), action]
+    }
+
+    /// Put a pre-made policy's rules in the review: `stage-policy media`.
+    public static func stagePolicy(_ id: String) -> [String] {
+        ["stage-policy", id]
+    }
+
+    /// Take a pre-made policy's rules out of force: `remove-policy media`.
+    public static func removePolicy(_ id: String) -> [String] {
+        ["remove-policy", id]
     }
 
     /// How rules get drafted: `set-drafter api|claude|codex`.

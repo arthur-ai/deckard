@@ -7,7 +7,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// The window: a sidebar with the live Tool calls, Activity and Protected files
+// The window: a sidebar with the live Tool calls, Activity, Swarm, Agents and Govern
 // pages, plus the guarded-action detail page they lead to. Opened from the popup, a guard
 // notification, or a middle click on the bar widget, through the shell's
 // panel loader, with a payload such as {"page":"guarded","event":"<id>"}.
@@ -16,15 +16,17 @@ Item {
 
   property var shell: null
   property bool closingFromHost: false
-  property string page: "live"         // live | activity | swarm | protected | guarded
+  property string page: "live"         // live | activity | swarm | agents | agent | protected | guarded
+  property string agentId: ""          // the agent on the agent page
   property string returnPage: "activity"   // where the detail page's Back goes
 
   function open(payloadJson) {
     closingFromHost = false
     var payload = {}
     try { payload = JSON.parse(payloadJson || "{}") || {} } catch (e) { payload = {} }
-    if (["live", "protected", "activity", "swarm", "guarded"].indexOf(payload.page) !== -1) root.page = payload.page
+    if (["live", "protected", "activity", "swarm", "agents", "guarded"].indexOf(payload.page) !== -1) root.page = payload.page
     else root.page = "live"
+    if (payload.page === "agent" && typeof payload.agent === "string") { root.agentId = payload.agent.slice(0, 200); root.page = "agent" }
     if (payload.page === "guarded" && typeof payload.event === "string") { detail.eventId = payload.event.slice(0, 40); root.returnPage = "activity" }
     window.visible = true
     toolStats.refresh()
@@ -44,6 +46,11 @@ Item {
     else window.visible = false
   }
 
+  function openAgent(id) {
+    root.agentId = String(id).slice(0, 200)
+    root.go("agent")
+  }
+
   function go(page) {
     if (page === "guarded" && root.page !== "guarded") root.returnPage = root.page
     root.page = page
@@ -54,6 +61,15 @@ Item {
 
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
   ToolStats { id: toolStats }
+  AgentsFeed {
+    id: agentsFeed
+    active: window.visible && (root.page === "agents" || root.page === "agent")
+  }
+  LiveFeed {
+    id: agentFeed
+    agent: root.agentId
+    active: window.visible && root.page === "agent" && !agentPage.paused
+  }
   SwarmFeed {
     id: swarmFeed
     active: window.visible && root.page === "swarm"
@@ -81,7 +97,9 @@ Item {
     property string label: ""
     property string glyph: ""
     property int badge: 0
-    readonly property bool chosen: root.page === pageName || (root.page === "guarded" && root.returnPage === pageName)
+    property var also: []              // other pages that count as this one: an agent's page for Agents
+    readonly property bool chosen: root.page === pageName || also.indexOf(root.page) !== -1
+      || (root.page === "guarded" && (root.returnPage === pageName || also.indexOf(root.returnPage) !== -1))
     Layout.fillWidth: true
     implicitHeight: navRow.implicitHeight + Style.space(14)
     radius: Style.space(5)
@@ -119,7 +137,9 @@ Item {
       focus: true
       Keys.onPressed: function(event) {
         if (event.key === Qt.Key_Escape) {
-          if (root.page === "guarded") root.go(root.returnPage); else root.requestClose()
+          if (root.page === "guarded") root.go(root.returnPage)
+          else if (root.page === "agent") root.go("agents")
+          else root.requestClose()
           event.accepted = true
         } else if (event.key === Qt.Key_Q) { root.requestClose(); event.accepted = true }
         else if (event.key === Qt.Key_R) { toolStats.refresh(); guardState.refresh(); event.accepted = true }
@@ -165,6 +185,7 @@ Item {
             NavItem { pageName: "live"; label: strings.t("nav.live"); glyph: "󰑮" }
             NavItem { pageName: "activity"; label: strings.t("nav.activity"); glyph: "󰄨"; badge: toolStats.guarded.length }
             NavItem { pageName: "swarm"; label: strings.t("nav.swarm"); glyph: "󱁉" }
+            NavItem { pageName: "agents"; also: ["agent"]; label: strings.t("nav.agents"); glyph: "󰚩" }
             NavItem { pageName: "protected"; label: strings.t("nav.protected"); glyph: "󰒃" }
 
             Item { Layout.fillHeight: true }
@@ -231,7 +252,25 @@ Item {
                 stats: toolStats
                 onOpenGuarded: function(eventId) { detail.eventId = eventId; root.go("guarded") }
               }
+              AgentsPage {
+                visible: root.page === "agents"
+                Layout.fillWidth: true
+                feed: agentsFeed
+                onOpenAgent: function(id) { root.openAgent(id) }
+              }
+              AgentPage {
+                id: agentPage
+                visible: root.page === "agent"
+                Layout.fillWidth: true
+                agents: agentsFeed
+                feed: agentFeed
+                agentId: root.agentId
+                onBack: root.go("agents")
+                onOpenAgent: function(id) { root.openAgent(id) }
+                onOpenGuarded: function(eventId) { detail.eventId = eventId; root.go("guarded") }
+              }
               SwarmPage {
+                onOpenAgent: function(id) { root.openAgent(id) }
                 visible: root.page === "swarm"
                 Layout.fillWidth: true
                 feed: swarmFeed
@@ -249,7 +288,8 @@ Item {
                 visible: root.page === "guarded"
                 Layout.fillWidth: true
                 stats: toolStats
-                backLabel: root.returnPage === "live" ? strings.t("nav.live") : strings.t("detail.back")
+                backLabel: root.returnPage === "live" ? strings.t("nav.live")
+                  : root.returnPage === "agent" ? (agentPage.agent.label || strings.t("nav.agents")) : strings.t("detail.back")
                 onBack: root.go(root.returnPage)
                 onEditRule: function(pattern) { protectedPage.highlightPattern = pattern; root.go("protected") }
               }

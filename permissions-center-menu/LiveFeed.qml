@@ -11,6 +11,8 @@ Item {
 
   property bool active: false
   property int interval: 2000
+  // One agent's calls only (an id from `collect.py --agents`), or everyone's.
+  property string agent: ""
   property var calls: []
   property real generatedAt: 0
   property bool failed: false
@@ -47,12 +49,15 @@ Item {
       text: text(c.text, 300),
       project: text(c.project, 300),
       status: oneOf(c.status, ["running", "done", "failed", "blocked", "unknown"], "unknown"),
+      agentId: text(c.agentId, 120),
       guard: outcome ? { outcome: outcome, event: /^[0-9]{10,16}-[0-9a-z]{1,12}$/.test(String(g.event)) ? String(g.event) : "",
                          rule: text(g.rule, 80) } : null
     }
   }
 
   onActiveChanged: if (active) refresh()
+  // A different agent: start over, so its rows don't flash as new.
+  onAgentChanged: { calls = []; lastText = ""; known = ({}); fresh = ({}); primed = false; if (active) refresh() }
 
   Timer {
     interval: root.interval
@@ -63,7 +68,8 @@ Item {
 
   Process {
     id: proc
-    command: ["python3", "-I", root.scriptPath, "--live"]
+    command: root.agent ? ["python3", "-I", root.scriptPath, "--live", "--agent", root.agent]
+                        : ["python3", "-I", root.scriptPath, "--live"]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {

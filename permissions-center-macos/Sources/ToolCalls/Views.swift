@@ -241,7 +241,7 @@ struct PopupView: View {
             Button {
                 MainWindowController.shared.show(page: .protected)
             } label: {
-                Text(verbatim: "Protected files").frame(maxWidth: .infinity)
+                Text(verbatim: "Govern").frame(maxWidth: .infinity)
             }
             .controlSize(.large)
         }

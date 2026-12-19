@@ -467,3 +467,51 @@ final class SwarmTests: XCTestCase {
         XCTAssertNotNil(result.object?["nodes"] as? [Any], result.stdout + result.stderr)
     }
 }
+
+final class AgentListTests: XCTestCase {
+    func testParsesAndGroupsAgentsUnderTheirSessions() {
+        let object: [String: Any] = ["agents": [
+            ["id": "claude:s1", "agent": "claude", "kind": "session", "label": "deckard", "lastTs": 100, "messages": 3],
+            ["id": "claude:s2", "agent": "claude", "kind": "session", "label": "engine", "lastTs": 500],
+            ["id": "claude:agent:a", "agent": "claude", "kind": "subagent", "label": "Explore", "parent": "claude:s1", "lastTs": 900],
+            ["id": "codex:run:x", "agent": "codex", "kind": "run", "parent": "claude:agent:a", "lastTs": 50],
+            ["id": "codex:orphan", "agent": "codex", "kind": "subagent", "parent": "codex:gone", "lastTs": 10],
+        ]]
+        let agents = AgentList.parse(object)
+        XCTAssertEqual(agents.count, 5)
+        XCTAssertEqual(agents[0].messages, 3)
+        XCTAssertEqual(agents[4].parent, "")
+        let grouped = AgentList.grouped(agents)
+        XCTAssertEqual(grouped.map(\.node.id), ["claude:s2", "claude:s1", "claude:agent:a", "codex:run:x", "codex:orphan"])
+        XCTAssertEqual(grouped.map(\.depth), [0, 0, 1, 2, 0])
+    }
+
+    func testLiveCallsCarryTheirAgent() {
+        let calls = LiveCall.parseList(["calls": [["id": "t1", "ts": 1, "agentId": "claude:agent:a"]]])
+        XCTAssertEqual(calls.first?.agentId, "claude:agent:a")
+    }
+
+    func testAgentScriptsRun() async {
+        let list = await Scripts.agents(hours: 24)
+        XCTAssertNotNil(list.object?["agents"] as? [Any], list.stdout + list.stderr)
+        let calls = await Scripts.live(agent: "claude:none")
+        XCTAssertNotNil(calls.object?["calls"] as? [Any], calls.stdout + calls.stderr)
+    }
+}
+
+final class PremadePolicyTests: XCTestCase {
+    func testStatusCarriesPolicies() {
+        let status = GuardStatus.parse(["policies": [
+            ["id": "media", "title": "Don't access my media", "description": "d", "state": "added",
+             "rules": [["pattern": "~/Pictures", "access": "any", "action": "block"],
+                       ["pattern": "~/Music", "access": "any", "action": "ask"]]],
+            ["id": "Bad id;", "title": "x", "state": "added", "rules": []],
+            ["id": "secrets", "title": "Keys", "state": "weird", "rules": []],
+        ]])
+        XCTAssertEqual(status.policies.map(\.id), ["media", "secrets"])
+        XCTAssertEqual(status.policies[0].state, "added")
+        XCTAssertEqual(status.policies[0].actions, ["block", "ask"])
+        XCTAssertEqual(status.policies[1].state, "none")
+        XCTAssertEqual(GuardCommand.stagePolicy("media"), ["stage-policy", "media"])
+    }
+}

@@ -36,14 +36,15 @@ from another folder.
 | Omarchy plugin | macOS app |
 | --- | --- |
 | Bar widget: the owl | Menu-bar item: the owl, with the 24-hour count in its tooltip |
-| Popup card: the day's total per agent, a bar of its reads, runs, edits and other calls, the three newest guarded actions, and **Open tool calls** / **Protected files** | Same, in the menu-bar item's popup; it also has a Quit button. Clicking a guarded action opens it in the window |
+| Popup card: the day's total per agent, a bar of its reads, runs, edits and other calls, the three newest guarded actions, and **Open tool calls** / **Govern** | Same, in the menu-bar item's popup; it also has a Quit button. Clicking a guarded action opens it in the window |
 | Middle-click the widget to open the window | Use **Open tool calls** in the popup |
-| Window sidebar: **Tool calls**, **Activity**, **Swarm** and **Protected files**, and the guard's status | Same |
+| Window sidebar: **Tool calls**, **Activity**, **Swarm**, **Agents** and **Govern**, and the guard's status | Same |
+| Agents: every session, subagent and run of one agent by another seen in the last 24 hours or 7 days, with its type, tool calls, status and **Last action**, subagents grouped under the session that started them. Clicking one opens its page: what it is (model, project, who started it, the agents it started, times and counts) and a live table of its own tool calls | Same |
 | Tool calls, the page the window opens on: every tool call as it happens, newest first, refreshed every 2 seconds while it shows (time, agent, tool, the command or path, project, and the guard's outcome or whether it ran, failed or is still running), filtered by agent or to guarded calls, with **Pause**. A new row flashes; clicking a guarded row opens its detail, any other row shows all of it | Same |
 | Activity: per-agent and guarded totals, actions per hour (stacked per agent, guarded calls red at the top), each agent's most used tools (red at the end for caught calls), the guarded actions, and each agent's permission settings, for the last 24 hours or 7 days | Same; **Show all rules and projects** reveals every rule and project setting |
 | Swarm: the agents active in the last 15 minutes to 24 hours as a graph, refreshed every 3 seconds. A line joins a session to the subagents it started (Claude Code's Agent tool, Codex subagent threads) and to runs of the other agent (`codex exec`, `claude -p`); each new message sends a dot along it, from sender to receiver. Sessions that talked to no other agent sit in a row at the bottom. A side panel sums it up, or shows the clicked agent's details and messages | Same |
 | Guarded action detail: what happened, the matched rule, the session, the tool call's input and the calls around it, and **Open session log** | Same; the log opens in the app macOS has for `.jsonl` files |
-| Protected files: describe a change, review the drafted ADD / CHANGE / REMOVE rows (change a row's action, keep a rule it would remove), apply or discard; the active rules with their hits in the last 24 hours; drafting with the Anthropic API, Claude Code or Codex | Same |
+| Govern: describe a change, review the drafted ADD / CHANGE / REMOVE rows (change a row's action, keep a rule it would remove), apply or discard; the active rules with their hits in the last 24 hours; **Pre-made policies** (media, keys and secrets, documents, downloads, browser data, passwords, chats and mail, shell setup), cards that put a set of rules in the review with one click and can take them out again; drafting with the Anthropic API, Claude Code or Codex | Same |
 | Refresh every 5 minutes, on opening the popup, and every minute while the window is open | Same |
 | `R` refreshes, `Esc` or `Q` closes the window | `⌘R` refreshes, `Esc` or `⌘W` closes the window, `⌘Q` quits |
 | `Ctrl+Enter` sends a description to Claude | `⌘↩` |
@@ -66,7 +67,7 @@ Written while the app had only been built on Linux, where the Swift couldn't be 
 3. Clicking it opens the popup: "Last 24 hours", a card per agent whose kind-of-action bar and
    counts add up to its total, "Guard on" or "Guard off", and up to three guarded actions from the
    last day. The **Updated** time moves forward each time you open it.
-4. **Open tool calls** opens the window in front on Tool calls, **Protected files** on that
+4. **Open tool calls** opens the window in front on Tool calls, **Govern** on that
    page, and a guarded action in the popup on its detail. `⌘R` refreshes, `Esc` and `⌘W` close it.
 5. Tool calls: running Claude Code or Codex adds a row within about 2 seconds, which flashes;
    **Running** turns into **Done** or **Failed**. **Pause** stops it, the agent menu and **Guarded**
@@ -90,7 +91,7 @@ Written while the app had only been built on Linux, where the Swift couldn't be 
    - In a new Claude Code session, have it `cat ~/guard-test.txt`. A macOS notification says
      "Flagged: Claude Code". After `⌘R`, the popup lists it under Guarded today, the Claude Code
      card shows "1 guarded", the newest chart column and the Bash bar show red, and the rule's
-     hits go up on Protected files.
+     hits go up on Govern.
    - Click the action in the popup or the Guarded actions table. The detail page shows the
      sentence, the matched rule, the session, the tool call and the calls around it, and
      **Open session log** opens the log.
