@@ -45,6 +45,10 @@ spec:
           env:
             - name: ML_ENGINE_DISCOVERY_CONFIG
               value: /etc/deckard/discovery.yaml
+            {{- with .Values.catalogUrl }}
+            - name: ML_ENGINE_DISCOVERY_CATALOG_URL
+              value: {{ . | quote }}
+            {{- end }}
           # Optional, so a config that needs no credentials needs no Secret. A ${NAME} the
           # config uses and the Secret lacks stops Deckard at startup, naming it.
           envFrom:

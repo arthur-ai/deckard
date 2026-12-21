@@ -100,6 +100,26 @@ function until(iso) {
 const exact = (iso) => (iso && !Number.isNaN(Date.parse(iso)) ? new Date(iso).toLocaleString() : "");
 const when = (iso) => h("span", { title: exact(iso) }, ago(iso));
 
+// The catalog a source's last scan matched with: which one, and why not a newer one. `c` is
+// lib.mjs's catalogOf().
+function catalogLine(c) {
+  const which = {
+    channel: c.state === "current" ? "the newest published" : "the last one Deckard fetched",
+    shipped: "the one Deckard shipped with",
+    config: "this source's own, from its query",
+  }[c.origin] ?? "one Deckard can't place";
+  const id = [c.format?.replace("/", " "), c.commit && `at ${c.commit.slice(0, 12)}`].filter(Boolean).join(" ");
+  const checked = c.checked_at ? h("span", { title: exact(c.checked_at) }, `checked ${ago(c.checked_at)}`) : null;
+  const why = {
+    current: c.origin === "shipped" ? "none newer is published" : null,
+    off: "fetching newer ones is off",
+    frozen: h("span", { class: "warn-text" }, "the last one this Deckard can read, so upgrade for newer"),
+    unchecked: h("span", { class: "warn-text" }, `couldn't check for a newer one (${c.reason})`),
+  }[c.state] ?? null;
+  const parts = [which, id || null, why, c.state === "off" || c.state === "pinned" ? null : checked].filter(Boolean);
+  return h("p", { class: "small muted catalog-line" }, "Catalog: ", ...parts.flatMap((p, i) => (i ? [" · ", p] : [p])));
+}
+
 function duration(a, b) {
   const ms = Date.parse(b) - Date.parse(a);
   if (!Number.isFinite(ms) || ms < 0) return "—";
@@ -278,6 +298,17 @@ function renderAttention() {
       items.push([h("span", { class: "badge warn" }, "Not delivered"),
         h("span", { class: "what" }, h("a", { onclick: () => showSource(s) }, sourceLabel(s)), `: ${plural(ls.records_failed, "agent")} the destination refused`)]);
     }
+  }
+
+  // One Deckard fetches one catalog for every source, so this is said once.
+  const catalog = state.data.catalog;
+  if (catalog?.state === "unchecked") {
+    items.push([h("span", { class: "badge warn" }, "Catalog not updating"),
+      h("span", { class: "what" }, `Deckard couldn't check for a newer catalog of agents (${catalog.reason}), so an agent added since ${catalog.origin === "channel" ? "its last fetch" : "this release"} isn't found`,
+        catalog.checked_at ? h("span", { class: "muted" }, ` · tried ${ago(catalog.checked_at)}`) : null)]);
+  } else if (catalog?.state === "frozen") {
+    items.push([h("span", { class: "badge warn" }, "Upgrade Deckard"),
+      h("span", { class: "what" }, "This release has the last catalog of agents it can read. A newer Deckard finds agents added since")]);
   }
 
   const fresh = agents.filter((a) => a.is_new && isCurrent(a)).sort((x, y) => Date.parse(y.first_seen) - Date.parse(x.first_seen));
@@ -711,6 +742,7 @@ function renderSources() {
         scan && RESCAN_ELSEWHERE[scan.vendor] && !(scan.vendor === "local" && state.local.alive) && ["Rescan", h("code", { title: "In docker-compose/: scanning again from here would read the same file" }, RESCAN_ELSEWHERE[scan.vendor])],
         cov && ["Machines read", `${(cov.devices_read ?? 0).toLocaleString()} of ${(cov.devices_in_scope ?? cov.devices_read ?? 0).toLocaleString()}`],
       ]),
+      ls?.catalog ? catalogLine(ls.catalog) : null,
       scanError ? h("div", { class: "error-box" }, scanError) : null,
       ls && ls.succeeded === false
         ? h("div", { class: "error-box" }, h("strong", {}, ls.error_code ?? "error"), ls.error ? `: ${ls.error}` : "")

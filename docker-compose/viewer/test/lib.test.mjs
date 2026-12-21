@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  catalogOf,
+  latestCatalog,
   agentFrameworksQuery,
   machineFirsts,
   config,
@@ -59,6 +61,59 @@ test("sources carry what the page alerts on", () => {
   assert.deepEqual(vertex.last_scan.denied_scopes, [{ scope: "projects/acme-dev-456", reason: "permission_denied" }]);
 });
 
+test("a source's last scan says which catalog it matched with, and why not a newer one", () => {
+  const [jamf, vertex] = shapeSources(sourceBuckets);
+  assert.deepEqual(jamf.last_scan.catalog, {
+    state: "unchecked",
+    origin: "shipped",
+    reason: "timeout",
+    commit: "c9537906beba4f86dfdd931e4457a909c6029443",
+    sequence: null,
+    format: "ai-detection-spec/0.6",
+    checked_at: "2026-11-13T10:59:58.000Z",
+    published_format: null,
+  });
+  assert.equal(vertex.last_scan.catalog, null, "a cloud source matches with no catalog");
+});
+
+test("every word the engine has for a fetch is one of the page's five states", () => {
+  const state = (origin, channel) => catalogOf({ origin, channel })?.state;
+  assert.equal(state("channel", "ok"), "current");
+  assert.equal(state("shipped", "not-newer"), "current", "the shipped one is as new as any published");
+  assert.equal(state("shipped", "off"), "off");
+  assert.equal(state("channel", "frozen"), "frozen");
+  assert.equal(state("config", null), "pinned");
+  // Every failure, and a word from an engine newer than this page, must not read as fine.
+  for (const word of ["no-key", "timeout", "unreachable", "http:503", "signature", "index", "older-index",
+    "no-format", "sha256", "too-large", "refused", "older", "error", "a-word-from-the-future", null]) {
+    assert.equal(state("shipped", word), "unchecked", String(word));
+    assert.equal(catalogOf({ origin: "shipped", channel: word }).reason, word ?? "unknown");
+  }
+  // After one good fetch, a failed one still matches with what was fetched.
+  assert.deepEqual(
+    (({ state: s, origin, reason }) => ({ s, origin, reason }))(catalogOf({ origin: "channel", channel: "http:503" })),
+    { s: "unchecked", origin: "channel", reason: "http:503" },
+  );
+  assert.equal(catalogOf({ origin: "channel", channel: "ok" }).reason, null);
+  assert.equal(catalogOf(null), null);
+  assert.equal(catalogOf(undefined), null);
+});
+
+test("the page's catalog is the newest outcome's that names a fetch", () => {
+  const source = (at, catalog) => ({ last_scan: { at, catalog: catalogOf(catalog) } });
+  const sources = [
+    source("2026-11-13T09:00:00.000Z", { origin: "channel", channel: "ok", commit: "old" }),
+    source("2026-11-13T11:00:00.000Z", { origin: "shipped", channel: "timeout", commit: "new" }),
+    // Newest of all, and it says nothing about fetching: its catalog is its own.
+    source("2026-11-13T12:00:00.000Z", { origin: "config", channel: null, commit: "pinned" }),
+    { last_scan: { at: "2026-11-13T12:30:00.000Z", catalog: null } },
+    { last_scan: null },
+  ];
+  assert.equal(latestCatalog(sources).commit, "new");
+  assert.equal(latestCatalog([sources[2], sources[3], sources[4]]), null);
+  assert.equal(latestCatalog([]), null);
+});
+
 test("overview follows composite pages and lists sources that sent no outcomes", async () => {
   const { call, calls } = fakeEs({ pageSize: 2 });
   const o = await overview(cfg, call);
@@ -66,6 +121,7 @@ test("overview follows composite pages and lists sources that sent no outcomes",
   assert.equal(o.mcp_servers.length, mcpServerBuckets.length);
   assert.equal(o.agent_frameworks.length, frameworkBuckets.length);
   assert.equal(o.sources.length, 4);
+  assert.equal(o.catalog.reason, "timeout", "the one machine source's last fetch");
   const gateway = o.sources.find((s) => s.name === "llm-gateway");
   assert.equal(gateway.last_scan, null, "a source that sent only MCP servers is listed too");
   const siem = o.sources.find((s) => s.name === "siem");

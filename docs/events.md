@@ -132,6 +132,28 @@ reporting a kind when a Deckard release teaches it to (the machine sources learn
 servers and agent frameworks in Deckard 0.2.4), so its first outcome whose `reports` holds
 a kind is when that kind's events begin.
 
+A scan of machines (`jamf_pro`, `local`, `gcp_compute_engine`, `aws_ec2`) or of container
+workloads (`aws_containers`, `gcp_containers`) also says which catalog it matched with, in
+`outcome.catalog`:
+
+```json
+"catalog": {
+  "origin": "channel",
+  "format": "ai-detection-spec/0.6",
+  "commit": "fe850a4fec4d2d44e3236946f22f98894d2d8a13",
+  "sequence": "971",
+  "channel": "ok",
+  "channel_checked_at": "2026-12-21T22:37:06.789994+00:00"
+}
+```
+
+`origin` is `channel` for a catalog Deckard [fetched](how-it-works.md#keeping-the-catalog-current),
+`shipped` for the one it came with, and `config` for one in the source's own `query`.
+`channel` says how the latest fetch ended: `ok`, `not-newer` (the shipped catalog is as
+new as any published) and `off` need nothing from you, and the
+[configuration reference](https://github.com/arthur-ai/arthur-engine/blob/main/ml-engine/docs/standalone-discovery.md#the-catalog-a-scan-matched-with)
+lists the rest.
+
 ## What to alert on
 
 - **A new `agent.external_id`**: an agent nobody has seen before.
@@ -146,6 +168,9 @@ a kind is when that kind's events begin.
 - **`outcome.device_coverage.unreadable_devices`**: machines the scan could not read, such as
   ones the endpoint collector has never reported from. A machine Deckard cannot see is where
   unmanaged AI sits.
+- **`outcome.catalog.channel` other than `ok`, `not-newer` or `off`, for a day**: Deckard
+  cannot fetch a newer catalog, so an agent added to it since is not found. `frozen` means
+  this release has the last catalog it can read, and the fix is to upgrade Deckard.
 
 The [configuration reference](https://github.com/arthur-ai/arthur-engine/blob/main/ml-engine/docs/standalone-discovery.md#what-the-destination-receives)
 documents every field.

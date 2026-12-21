@@ -45,6 +45,14 @@ jobs:
             echo "rendered with no config" >&2
             exit 1
           fi
+      - name: The catalog URL is set by default, and catalogUrl "" leaves it out
+        run: |
+          render() { helm template deckard charts/deckard -f charts/deckard/ci/webhook-values.yaml "$@"; }
+          render | grep -A1 'name: ML_ENGINE_DISCOVERY_CATALOG_URL' | grep -q 'value: "https://'
+          if render --set catalogUrl="" | grep -q ML_ENGINE_DISCOVERY_CATALOG_URL; then
+            echo 'catalogUrl "" still sets the URL' >&2
+            exit 1
+          fi
 
   compose:
     runs-on: ubuntu-latest

@@ -48,6 +48,18 @@ export const sourceBuckets = [
                 unreadable_devices: [{ device_key: "42", name: "Ana's MacBook", reason: "never-reported", last_reported: null }],
                 unreadable_devices_truncated: 0,
               },
+              // A machine source matches with the catalog, and says which. Here Deckard
+              // could not reach the catalog's publisher, so it matched with its own.
+              catalog: {
+                sha: "c3fde1ee67b5",
+                origin: "shipped",
+                format: "ai-detection-spec/0.6",
+                commit: "c9537906beba4f86dfdd931e4457a909c6029443",
+                sequence: null,
+                channel: "timeout",
+                channel_checked_at: "2026-11-13T10:59:58.000Z",
+                channel_current: null,
+              },
             },
           },
         }],
