@@ -18,7 +18,7 @@
       <img src="/owl.svg" alt="" width="31" height="32">
       <div>
         <h1>Deckard</h1>
-        <p class="muted">AI agents and MCP servers found across your sources</p>
+        <p class="muted">AI agents, MCP servers and agent frameworks found across your sources</p>
       </div>
     </div>
     <div class="refresh">
@@ -55,6 +55,7 @@
     <nav class="tabs" role="tablist">
       <button role="tab" id="tab-agents" data-tab="agents" aria-selected="true">Agents <span class="count" id="count-agents"></span></button>
       <button role="tab" id="tab-mcp" data-tab="mcp" aria-selected="false">MCP servers <span class="count" id="count-mcp"></span></button>
+      <button role="tab" id="tab-frameworks" data-tab="frameworks" aria-selected="false">Agent frameworks <span class="count" id="count-frameworks"></span></button>
       <button role="tab" id="tab-sources" data-tab="sources" aria-selected="false">Sources <span class="count" id="count-sources"></span></button>
     </nav>
 
@@ -116,6 +117,35 @@
         </table>
       </div>
       <p id="mcp-empty" class="empty" hidden></p>
+    </section>
+
+    <section id="panel-frameworks" role="tabpanel" aria-labelledby="tab-frameworks" hidden>
+      <div class="toolbar">
+        <input id="fw-search" type="search" placeholder="Search name, path, host, ID…" aria-label="Search agent frameworks">
+        <div class="segmented" role="group" aria-label="Status">
+          <button type="button" data-fw-status="current" aria-pressed="true">Current</button>
+          <button type="button" data-fw-status="gone" aria-pressed="false">No longer reported</button>
+          <button type="button" data-fw-status="all" aria-pressed="false">All</button>
+        </div>
+        <select id="fw-filter-source" aria-label="Source"><option value="">Every source</option></select>
+      </div>
+      <div class="table-wrap">
+        <table class="frameworks">
+          <thead>
+            <tr>
+              <th data-sort="name" aria-sort="ascending">Agent framework</th>
+              <th data-sort="version">Version</th>
+              <th data-sort="where">Where</th>
+              <th data-sort="environments">Environments</th>
+              <th data-sort="source">Source</th>
+              <th data-sort="first_seen">First seen</th>
+              <th data-sort="last_seen">Last seen</th>
+            </tr>
+          </thead>
+          <tbody id="fw-body"></tbody>
+        </table>
+      </div>
+      <p id="fw-empty" class="empty" hidden></p>
     </section>
 
     <section id="panel-sources" role="tabpanel" aria-labelledby="tab-sources" hidden>

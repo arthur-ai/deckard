@@ -184,6 +184,17 @@ docker compose up -d --wait --force-recreate deckard
 A change to `schedule`, `destination` or `emit_scan_outcomes` needs only a restart:
 `docker compose restart deckard`.
 
+## Updating Deckard
+
+`git pull`, then `../start.sh` (macOS and Linux): it scans with the collector the new
+version pins, and recreates Deckard and, when its code changed, the viewer. By hand, or on
+Windows, scan again (`scan-local.ps1`), then recreate both, since the viewer keeps running
+the code it started with:
+
+```bash
+docker compose up -d --wait --force-recreate deckard viewer
+```
+
 ## Sending to your SIEM
 
 Replace the `destination` in `discovery.yaml` with one of the commented examples beneath it

@@ -1,8 +1,9 @@
 // Elasticsearch's answers to the viewer's two overview queries, for a cluster holding:
 //   corp-macs / all-macs   a Jamf source whose last scan failed, with one unreadable Mac
 //   vertex-prod / engines  a Vertex source scanning fine, with a denied project
-// and agents that are current, gone, new, and from a source with no scan outcomes; and
-// MCP servers from a LiteLLM source that sends no scan outcomes and from the Vertex one.
+// and agents that are current, gone, new, and from a source with no scan outcomes; MCP
+// servers from a LiteLLM source that sends no scan outcomes and from the Vertex one; and
+// agent frameworks on a Mac the Jamf source reads.
 
 export const NOW = Date.parse("2026-11-13T12:00:00Z");
 const t = (iso) => ({ value: Date.parse(iso), value_as_string: iso });
@@ -18,9 +19,12 @@ export const sourceBuckets = [
   {
     key: { source_id: "jamf-1", config_name: "all-macs" },
     doc_count: 40,
-    first: t("2026-10-01T00:00:00.000Z"),
+    // Its first successful scan.
+    first: { doc_count: 38, at: t("2026-10-01T00:00:00.000Z") },
     // On a release that doesn't report MCP servers.
     first_mcp: { doc_count: 0, at: { value: null } },
+    // Upgraded to a release that reports agent frameworks three days ago.
+    first_framework: { doc_count: 4, at: t("2026-11-10T10:00:00.000Z") },
     failed: { doc_count: 2 },
     latest: {
       hits: {
@@ -55,9 +59,11 @@ export const sourceBuckets = [
   {
     key: { source_id: "vertex-1", config_name: "engines" },
     doc_count: 10,
-    first: t("2026-11-01T00:00:00.000Z"),
+    first: { doc_count: 10, at: t("2026-11-01T00:00:00.000Z") },
     // Upgraded to a release that reports MCP servers four days in.
     first_mcp: { doc_count: 9, at: t("2026-11-05T00:00:00.000Z") },
+    // A cloud source: it can't report agent frameworks.
+    first_framework: { doc_count: 0, at: { value: null } },
     failed: { doc_count: 0 },
     latest: {
       hits: {
@@ -71,6 +77,8 @@ export const sourceBuckets = [
               finished_at: "2026-11-13T11:30:04.000Z",
               records_published: 2,
               mcp_servers_published: 2,
+              agent_frameworks_published: 0,
+              reports: ["agent", "mcp_server"],
               denied_scopes: [{ scope: "projects/acme-dev-456", reason: "permission_denied" }],
               failed_records: [],
             },
@@ -79,7 +87,7 @@ export const sourceBuckets = [
       },
     },
     last_ok: { hit: { hits: { hits: [{ _source: { "@timestamp": "2026-11-13T11:30:00.000Z", outcome: { started_at: "2026-11-13T11:30:00.000Z" } } }] } } },
-    recent: { hits: { hits: [scan("2026-11-13T11:30:00.000Z", true, { mcp_servers_published: 2 })] } },
+    recent: { hits: { hits: [scan("2026-11-13T11:30:00.000Z", true, { mcp_servers_published: 2, agent_frameworks_published: 0 })] } },
   },
 ];
 
@@ -160,13 +168,68 @@ export const mcpServerBuckets = [
   }),
 ];
 
+const framework = (id, name, first, last, observations = {}) => ({
+  // The device is the left half of the external_id, as the engine makes it.
+  key: { source_id: "jamf-1", external_id: id },
+  doc_count: 4,
+  first: t(first),
+  last: t(last),
+  latest: {
+    hits: {
+      hits: [{
+        _source: {
+          "@timestamp": last,
+          source: { id: "jamf-1", name: "corp-macs", vendor: "jamf_pro", config_name: "all-macs" },
+          agent_framework: {
+            external_id: id,
+            name,
+            last_seen: last,
+            runs_on: "endpoint",
+            platform: "darwin",
+            creation_source: {
+              type: "ENDPOINT",
+              address: { instance: id.slice(0, id.indexOf(":")) },
+              observations: { host_name: id.startsWith("mac-1:") ? "anas-mac" : "bens-mac", ...observations },
+            },
+          },
+        },
+      }],
+    },
+  },
+});
+
+export const frameworkBuckets = [
+  // Installed in two environments, and first reported after the Mac's first scan that could
+  // report frameworks: new.
+  framework("mac-1:langchain", "LangChain", "2026-11-12T10:00:00.500Z", "2026-11-13T10:00:00.500Z", {
+    install_path: "/Users/ana/proj/.venv/lib/python3.12/site-packages",
+    version: "1.4.7",
+    occurrences: [
+      { kind: "pip", path: "/Users/ana/proj/.venv/lib/python3.12/site-packages", version: "1.4.7" },
+      { kind: "pip", path: "/Users/ana/old/.venv/lib/python3.12/site-packages", version: "0.3.21" },
+    ],
+  }),
+  // Reported by that first scan, though weeks after the source's first: not new.
+  framework("mac-1:langgraph", "LangGraph", "2026-11-10T10:00:00.500Z", "2026-11-13T10:00:00.500Z", {
+    install_path: "/Users/ana/proj/.venv/lib/python3.12/site-packages",
+    version: "1.1.6",
+  }),
+  // Last reported before Jamf's last successful scan: gone.
+  framework("mac-1:crewai", "CrewAI", "2026-11-10T10:00:00.500Z", "2026-11-12T10:00:00.500Z"),
+  // A second Mac, whose collector was updated two days after Deckard: its first reports
+  // were there before, so not new, though after the source's first scan that could report.
+  framework("mac-2:langchain", "LangChain", "2026-11-12T09:00:00.500Z", "2026-11-13T10:00:00.500Z"),
+  framework("mac-2:vercel-ai", "Vercel AI SDK", "2026-11-12T09:00:00.700Z", "2026-11-13T10:00:00.500Z"),
+];
+
 const BUCKETS = {
   "arthur.discovery.agent": agentBuckets,
   "arthur.discovery.mcp_server": mcpServerBuckets,
+  "arthur.discovery.agent_framework": frameworkBuckets,
   "arthur.discovery.scan_outcome": sourceBuckets,
 };
 
-// A stand-in for es(): answers the agents, MCP servers or sources query by what it filters
+// A stand-in for es(): answers the agents, MCP servers, frameworks or sources query by what it filters
 // on, one page at a time, so paging is exercised too.
 export function fakeEs({ pageSize } = {}) {
   const calls = [];

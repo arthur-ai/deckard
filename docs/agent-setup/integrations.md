@@ -9,7 +9,7 @@ Every field and permission is in the
 
 | # | Source | `vendor` | What Deckard reads |
 |---|---|---|---|
-| 1 | Google Vertex AI Agent Engine | `gcp_vertex` | Every Agent Engine in one project and region |
+| 1 | Google Vertex AI Agent Engine | `gcp_vertex` | Every Agent Engine in projects, folders or an organization |
 | 2 | Google Cloud Run and GKE | `gcp_containers` | Workloads that run an agent's image or call Vertex AI models |
 | 3 | AWS Bedrock and AgentCore | `aws_bedrock` | Bedrock agents, AgentCore runtimes, and the IAM roles CloudTrail shows calling Bedrock models |
 | 4 | AWS ECS and EKS | `aws_containers` | Workloads that run an agent's image or run as a role calling Bedrock models |
@@ -28,16 +28,21 @@ otherwise.
 
 ### 1. `gcp_vertex`
 - **Prerequisites:** a GCP project with Agent Engines; permission to create a service account key.
-- **Ask:** project ID (not number); region (default `us-central1`).
+- **Ask:** project IDs (not numbers), comma-separated, or instead an organization number
+  or folder numbers; optionally the regions to list (blank finds them).
 - **Secret file:** `secrets/gcp-key.json`, a service-account JSON key with
-  `roles/aiplatform.viewer`. Console: IAM & Admin > Service Accounts > Create, grant the
-  role, then Keys > Add key > JSON.
+  `roles/aiplatform.viewer`, and to find the regions, `roles/cloudasset.viewer` with the
+  Cloud Asset API enabled in the key's own project (without it, each project is listed in
+  `us-central1` only). For an organization or folders, grant the roles there, with
+  `roles/browser`. Console: IAM & Admin > Service Accounts > Create, grant the roles, then
+  Keys > Add key > JSON.
 ```yaml
   - name: vertex-prod
     vendor: gcp_vertex
     fields:
-      - {key: project_id, value: <project id>}
-      - {key: location, value: <region>}
+      - {key: project_id, value: "<project-a,project-b>"}
+      # - {key: organization_id, value: "<organization number>"}
+      # - {key: location, value: "us-central1"}
       - {key: service_account_key, value: {file: secrets/gcp-key.json}}
     configs:
       - {name: agent-engines, query: "", query_language: none, lookback_window_seconds: 21600}
@@ -45,10 +50,12 @@ otherwise.
 
 ### 2. `gcp_containers`
 - **Prerequisites:** Cloud Run or GKE in the projects; Deckard must reach each GKE cluster's endpoint.
-- **Ask:** project IDs, comma-separated; optionally the regions to list Cloud Run jobs in
-  (empty asks every region, which is slow); whether to report every workload, not only
+- **Ask:** project IDs, comma-separated, or instead an organization number or folder
+  numbers; optionally the regions to list Cloud Run jobs in (empty asks every region, which
+  is slow, so set it for an organization); whether to report every workload, not only
   matches (default no).
-- **Secret file:** `secrets/gcp-key.json` with `roles/run.viewer` and `roles/container.viewer`.
+- **Secret file:** `secrets/gcp-key.json` with `roles/run.viewer` and `roles/container.viewer`
+  (for an organization or folders, granted there, with `roles/browser`).
   To find workloads by their Vertex AI calls, also `roles/logging.privateLogViewer` and Data
   Access audit logs on for `aiplatform.googleapis.com`.
 ```yaml

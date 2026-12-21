@@ -72,7 +72,7 @@ cd <DECKARD_DIR>/docker-compose && ./scan-local.sh && cat local-scan/status.txt
 ```
 
 It downloads Arthur's endpoint collector, checks it against a pinned hash, runs it with
-osquery for about 10 seconds and writes `local-scan/`. It needs no root.
+osquery for about a minute and writes `local-scan/`. It needs no root.
 
 **Success:** it ends with `Done: ...`. If it fails:
 

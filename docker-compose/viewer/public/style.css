@@ -132,7 +132,7 @@ main {
 /* Summary */
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 12px;
   margin-bottom: 16px;
 }
@@ -397,7 +397,11 @@ details summary { cursor: pointer; font-weight: 600; }
   table.agents th:nth-child(6), table.agents td:nth-child(6),
   table.servers th:nth-child(3), table.servers td:nth-child(3),
   table.servers th:nth-child(5), table.servers td:nth-child(5),
-  table.servers th:nth-child(6), table.servers td:nth-child(6) { display: none; }
+  table.servers th:nth-child(6), table.servers td:nth-child(6),
+  table.frameworks th:nth-child(2), table.frameworks td:nth-child(2),
+  table.frameworks th:nth-child(4), table.frameworks td:nth-child(4),
+  table.frameworks th:nth-child(5), table.frameworks td:nth-child(5),
+  table.frameworks th:nth-child(6), table.frameworks td:nth-child(6) { display: none; }
   th, td { padding: 10px 10px; }
   .kv { grid-template-columns: 1fr; gap: 2px; }
   .kv dd { margin-bottom: 8px; }
