@@ -313,6 +313,8 @@ td.where { max-width: 360px; word-break: break-all; }
   padding: 10px 12px;
 }
 .warn-box strong { color: var(--warn); }
+.warn-text { color: var(--warn); }
+.catalog-line { margin: 8px 0 0; }
 .warn-box ul { margin: 6px 0 0; padding-left: 18px; }
 .sub-table { margin-top: 8px; font-size: 12.5px; }
 .sub-table th, .sub-table td { padding: 4px 10px 4px 0; cursor: default; }

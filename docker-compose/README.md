@@ -168,6 +168,11 @@ Keep their credentials out of the file:
 - files it references as `{file: secrets/...}` go in `secrets/`, e.g. a GCP service
   account key at `secrets/gcp-key.json`.
 
+Deckard fetches the newest catalog of AI agents about once an hour, a public file asked
+for with nothing about you. `DECKARD_CATALOG_URL=` in `.env` turns that off;
+[Keeping the catalog current](../docs/how-it-works.md#keeping-the-catalog-current) says
+what changes.
+
 `.env`, `secrets/` and `local-scan/` are gitignored. Deckard watches `discovery.yaml` and
 the files in `secrets/` it reads, and applies a change to its sources within seconds; the
 viewer's Sources tab says so if it can't use the file as you left it. Two changes still

@@ -30,7 +30,7 @@ sources:
       - {key: inventory_dir, value: /etc/deckard/local-scan}
     configs:
       - name: inventory
-        query: ""            # "" uses the agent catalog Deckard ships with
+        query: ""            # "" uses Deckard's agent catalog: the newest it has fetched, or the one it ships with
         query_language: none
         # Publish a scan up to 7 days old; an older one fails, saying how old it is.
         lookback_window_seconds: 604800

@@ -22,6 +22,10 @@ services:
         required: false
     environment:
       ML_ENGINE_DISCOVERY_CONFIG: /etc/deckard/discovery.yaml
+      # Where Deckard fetches the newest catalog of AI agents, about once an hour: public
+      # files, asked for with nothing about you or what a scan found. DECKARD_CATALOG_URL=
+      # in .env, with nothing after the =, turns it off.
+      ML_ENGINE_DISCOVERY_CATALOG_URL: ${DECKARD_CATALOG_URL-https://ai-detection-spec.arthur.ai}
       ELASTIC_PASSWORD: *elastic-password
       # The API the viewer's Scan now buttons call, on port 7494 inside this network only,
       # for whoever holds the token control-token wrote.

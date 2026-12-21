@@ -263,6 +263,48 @@ const time = (s) => {
   return Number.isNaN(t) ? null : t;
 };
 
+// The catalog a scan matched with, from its outcome, as the page shows it. `state` is:
+//   current    the newest catalog published: one Deckard fetched, or the one it shipped
+//              with when none newer exists
+//   off        fetching is turned off, so the catalog Deckard shipped with
+//   pinned     the source's own `query` holds its catalog, and nothing was fetched for it
+//   frozen     newer catalogs are in a format this Deckard can't read, so the one in use,
+//              fetched or shipped, is the last it gets
+//   unchecked  Deckard could not check for a newer one; `reason` is the engine's word why
+// A word this page has never seen is `unchecked`, so a new failure cannot read as fine.
+// Null for an outcome that names no catalog: a source that doesn't match with one, or a
+// Deckard from before outcomes said.
+export function catalogOf(catalog) {
+  if (!catalog || typeof catalog !== "object") return null;
+  const { origin = null, channel = null } = catalog;
+  const state =
+    origin === "config" ? "pinned"
+    : channel === "off" ? "off"
+    : channel === "ok" || channel === "not-newer" ? "current"
+    : channel === "frozen" ? "frozen"
+    : "unchecked";
+  return {
+    state,
+    // Where the catalog in use came from: "channel" (fetched), "shipped" or "config".
+    origin,
+    reason: state === "unchecked" ? (channel ?? "unknown") : null,
+    commit: catalog.commit ?? null,
+    sequence: catalog.sequence ?? null,
+    format: catalog.format ?? null,
+    checked_at: catalog.channel_checked_at ?? null,
+    // The format the catalog's publisher writes now, which `frozen` is about.
+    published_format: catalog.channel_current ?? null,
+  };
+}
+
+// One Deckard fetches one catalog for all its sources, so the newest outcome that names
+// a fetch speaks for the page. A pinned source's outcome says nothing about fetching.
+export function latestCatalog(sources) {
+  const named = sources.filter((s) => s.last_scan?.catalog && s.last_scan.catalog.state !== "pinned");
+  named.sort((a, b) => (time(b.last_scan.at) ?? 0) - (time(a.last_scan.at) ?? 0));
+  return named[0]?.last_scan.catalog ?? null;
+}
+
 // One entry per source and config Deckard reported a scan for, newest scan first.
 export function shapeSources(buckets) {
   return buckets.map((b) => {
@@ -296,6 +338,7 @@ export function shapeSources(buckets) {
         denied_scopes: outcome.denied_scopes ?? [],
         lookback_hours: outcome.lookback_hours ?? null,
         device_coverage: coverage,
+        catalog: catalogOf(outcome.catalog),
       },
       last_success_at: ok ? (ok.outcome?.started_at ?? ok["@timestamp"]) : null,
       recent: b.recent.hits.hits.map((h) => ({
@@ -446,6 +489,7 @@ export async function overview(cfg, call = es) {
     generated_at: new Date().toISOString(),
     index: cfg.index,
     truncated: s.truncated || a.truncated || m.truncated || f.truncated,
+    catalog: latestCatalog(sources),
     sources,
     agents,
     mcp_servers: mcpServers,

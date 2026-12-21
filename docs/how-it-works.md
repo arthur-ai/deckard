@@ -95,13 +95,38 @@ options, and exactly how scans are scheduled.
 - **Read-only.** Deckard only lists and searches. It never changes anything it reads, each
   source needs only read permission, and its credentials are kept out of every log, error and
   event.
-- **Runs in your environment.** Deckard is one container with no database, and talks only to
-  your sources and your destination. Your inventory never leaves your network.
+- **Runs in your environment.** Deckard is one container with no database. It talks to your
+  sources and your destination, and it fetches [the catalog of agents](#keeping-the-catalog-current)
+  it matches with, a public file. Your inventory never leaves your network.
 - **Stateless.** Nothing is kept between scans; each scan sends what the source reports now.
   A restarted Deckard just scans again.
 - **Blind spots are reported, not hidden.** A source that fails, a cloud account the scan was
   refused, or a machine it could not read each shows up in the scan's outcome, so a gap in
   coverage raises an alert of its own instead of going quiet.
+
+## Keeping the catalog current
+
+Deckard finds an agent on a machine by matching what is installed there against a catalog
+of known agents, from [ai-detection-spec](https://github.com/arthur-ai/ai-detection-spec).
+Each release ships with one. New agents are added to the catalog between Deckard releases,
+so about once an hour Deckard fetches the newest catalog from
+`https://ai-detection-spec.arthur.ai` and uses it when it is newer than its own.
+
+- **The request carries nothing about you.** It asks for three public files, and sends no
+  identifier, no source and nothing a scan found. The site's host, GitHub Pages, sees the
+  address the request comes from, as any website does.
+- **Deckard checks what it fetched.** The catalog's publisher signs it, and Deckard checks
+  the signature against a key it ships with.
+- **A fetch that fails never stops a scan.** Deckard matches with the newest catalog it
+  has, and the scan's outcome and the viewer say which catalog that was and why it is not
+  a newer one. After a restart, that is the catalog it shipped with until a fetch works,
+  and until then an agent only the newer catalog lists is not found.
+- **You can turn it off**, for a Deckard with no route out. Set `DECKARD_CATALOG_URL=` in
+  the Compose setup's `.env`, or `catalogUrl: ""` in the chart's values. Deckard then
+  matches with the catalog it shipped with, and gets a newer one when you upgrade.
+
+A fetched catalog lists new agents, MCP servers and frameworks. Looking in a new place on a
+machine still needs a new Deckard release.
 
 ## Deckard and the Arthur Engine
 

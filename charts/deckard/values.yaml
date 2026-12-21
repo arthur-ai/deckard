@@ -18,6 +18,12 @@ image:
 # Reference: https://github.com/arthur-ai/arthur-engine/blob/main/ml-engine/docs/standalone-discovery.md
 config: ""
 
+# Where Deckard fetches the newest catalog of AI agents, about once an hour, so it finds
+# agents added since this release. The files are public, and the request carries nothing
+# about you or what a scan found. Set it to "" to turn fetching off: Deckard then matches
+# with the catalog it shipped with.
+catalogUrl: https://ai-detection-spec.arthur.ai
+
 serviceAccount:
   # For sources that use the pod's own cloud identity instead of a key: IRSA
   # (eks.amazonaws.com/role-arn) or GKE Workload Identity (iam.gke.io/gcp-service-account).
