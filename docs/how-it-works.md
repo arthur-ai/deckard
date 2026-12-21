@@ -113,7 +113,8 @@ so about once an hour Deckard fetches the newest catalog from
 `https://ai-detection-spec.arthur.ai` and uses it when it is newer than its own.
 
 - **The request carries nothing about you.** It asks for three public files, and sends no
-  identifier, no source and nothing a scan found.
+  identifier, no source and nothing a scan found. The site's host, GitHub Pages, sees the
+  address the request comes from, as any website does.
 - **Deckard checks what it fetched.** The catalog's publisher signs it, and Deckard checks
   the signature against a key it ships with.
 - **A fetch that fails never stops a scan.** Deckard matches with the newest catalog it

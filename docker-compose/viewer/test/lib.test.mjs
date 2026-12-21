@@ -82,6 +82,7 @@ test("every word the engine has for a fetch is one of the page's five states", (
   assert.equal(state("shipped", "not-newer"), "current", "the shipped one is as new as any published");
   assert.equal(state("shipped", "off"), "off");
   assert.equal(state("channel", "frozen"), "frozen");
+  assert.equal(state("shipped", "frozen"), "frozen", "said whichever catalog ran");
   assert.equal(state("config", null), "pinned");
   // Every failure, and a word from an engine newer than this page, must not read as fine.
   for (const word of ["no-key", "timeout", "unreachable", "http:503", "signature", "index", "older-index",

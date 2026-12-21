@@ -170,7 +170,8 @@ lists the rest.
   unmanaged AI sits.
 - **`outcome.catalog.channel` other than `ok`, `not-newer` or `off`, for a day**: Deckard
   cannot fetch a newer catalog, so an agent added to it since is not found. `frozen` means
-  this release has the last catalog it can read, and the fix is to upgrade Deckard.
+  new agents are now published in a format this release cannot read, and the fix is a
+  Deckard release that reads it.
 
 The [configuration reference](https://github.com/arthur-ai/arthur-engine/blob/main/ml-engine/docs/standalone-discovery.md#what-the-destination-receives)
 documents every field.

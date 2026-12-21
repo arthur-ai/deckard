@@ -268,7 +268,8 @@ const time = (s) => {
 //              with when none newer exists
 //   off        fetching is turned off, so the catalog Deckard shipped with
 //   pinned     the source's own `query` holds its catalog, and nothing was fetched for it
-//   frozen     the last catalog this Deckard's format gets; a newer Deckard gets newer ones
+//   frozen     newer catalogs are in a format this Deckard can't read, so the one in use,
+//              fetched or shipped, is the last it gets
 //   unchecked  Deckard could not check for a newer one; `reason` is the engine's word why
 // A word this page has never seen is `unchecked`, so a new failure cannot read as fine.
 // Null for an outcome that names no catalog: a source that doesn't match with one, or a
