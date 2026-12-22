@@ -6,8 +6,9 @@ agent's permissions, and agent-guard, which blocks, asks about or flags agent ac
 protect.
 
 The UI is SwiftUI. Everything else is the plugin's own Python scripts, unchanged between the two
-versions: `collect.py` reads the agents' local session logs and config files, and `guard/`
-writes, installs and enforces the guard's rules. `build.sh` copies them into the app.
+versions: `collect.py` reads the agents' local session logs and config files, `discover.py` finds
+other agents with [ai-detection-spec](https://github.com/arthur-ai/ai-detection-spec), and
+`guard/` writes, installs and enforces the guard's rules. `build.sh` copies them into the app.
 
 ## Build and run
 
@@ -40,6 +41,7 @@ from another folder.
 | Middle-click the widget to open the window | Use **Open tool calls** in the popup |
 | Window sidebar: **Tool calls**, **Activity**, **Swarm**, **Agents** and **Govern**, and the guard's status | Same |
 | Agents: one row per harness (Claude Code, Codex) with how many instances are running now, its sessions and tool calls in the last 24 hours or 7 days, and its **Last action**. Clicking one opens its page: its instances (running, or all in that time), and a live table of its tool calls. Picking an instance, in the list or the filter, shows more about it and keeps only its calls | Same |
+| **Discover agents**, on the Agents page: scans the machine for other AI agents with [ai-detection-spec](https://github.com/arthur-ai/ai-detection-spec) (75 known ones), only when clicked, and lists each with its version, whether it's running or installed, and what gave it away. The last result is kept. Deckard doesn't record or guard these. Needs [osquery](https://osquery.io) (`sudo pacman -S osquery`); the first scan downloads the spec's pinned release from GitHub | Same; install osquery with `brew install --cask osquery` |
 | Tool calls, the page the window opens on: every tool call as it happens, newest first, refreshed every 2 seconds while it shows (time, agent, tool, the command or path, project, and the guard's outcome or whether it ran, failed or is still running), filtered by agent or to guarded calls, with **Pause**. A new row flashes; clicking a guarded row opens its detail, any other row shows all of it | Same |
 | Activity: per-agent and guarded totals, actions per hour (stacked per agent, guarded calls red at the top), each agent's most used tools (red at the end for caught calls), the guarded actions, and each agent's permission settings, for the last 24 hours or 7 days | Same; **Show all rules and projects** reveals every rule and project setting |
 | Swarm: the agents active in the last 15 minutes to 24 hours as a graph, refreshed every 3 seconds. A line joins a session to the subagents it started (Claude Code's Agent tool, Codex subagent threads) and to runs of the other agent (`codex exec`, `claude -p`); each new message sends a dot along it, from sender to receiver. Sessions that talked to no other agent sit in a row at the bottom. A side panel sums it up, or shows the clicked agent's details and messages | Same |
@@ -78,7 +80,9 @@ Written while the app had only been built on Linux, where the Swift couldn't be 
 7. Permission settings list your `~/.claude/settings.json` and `~/.codex/config.toml` mode,
    sandbox and user allow rules. **Show all rules and projects** shows Codex's trusted projects,
    even on Python 3.9.
-8. Guard, start to finish:
+8. Without osquery, **Discover agents** on Agents says how to install it. With it, the scan finishes in about ten seconds and lists the agents this Mac has. Clicking
+   one shows the paths it was found at. The result is still there after reopening the app.
+9. Guard, start to finish:
    - **Set up** installs the SDK (needs uv), and the description box becomes usable.
    - Paste an API key into the key field with `⌘V`, and save it.
    - Under **Draft rules with**, switch to Claude Code (and Codex, if installed), draft a change

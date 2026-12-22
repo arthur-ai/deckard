@@ -70,6 +70,10 @@ Item {
     id: agentsFeed
     active: window.visible && (root.page === "agents" || root.page === "harness")
   }
+  DiscoverFeed {
+    id: discoverFeed
+    active: window.visible && root.page === "agents"
+  }
   LiveFeed {
     id: agentFeed
     agent: root.instanceId || root.harnessId
@@ -261,6 +265,7 @@ Item {
                 visible: root.page === "agents"
                 Layout.fillWidth: true
                 feed: agentsFeed
+                discover: discoverFeed
                 onOpenHarness: function(id) { root.openAgent(id) }
               }
               HarnessPage {

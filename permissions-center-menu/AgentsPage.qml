@@ -6,10 +6,12 @@ import qs.Ui
 import "Owl.js" as Owl
 
 // The agent harnesses Deckard watches (Claude Code, Codex), one row each with
-// how many instances are running now. Click a row for its instances.
+// how many instances are running now. Click a row for its instances. Below
+// them, the other agents a scan found on this machine.
 ColumnLayout {
   id: root
   required property var feed          // AgentsFeed
+  required property var discover      // DiscoverFeed
   signal openHarness(string id)
 
   property real now: Date.now()
@@ -42,19 +44,16 @@ ColumnLayout {
   RowLayout {
     Layout.fillWidth: true
     spacing: Style.space(12)
-    ColumnLayout {
-      Layout.fillWidth: true
-      Layout.preferredWidth: 0
-      spacing: Style.space(2)
-      Txt { text: strings.t("agents.title"); font.pixelSize: Style.font.display; font.bold: true }
-      Txt {
-        Layout.fillWidth: true
-        Layout.preferredWidth: 0
-        wrapMode: Text.Wrap
-        opacity: 0.6
-        font.pixelSize: Style.font.bodySmall
-        text: root.feed.failed && !root.feed.loaded ? strings.t("error") : strings.t("agents.subtitle")
-      }
+    Txt { Layout.fillWidth: true; text: strings.t("agents.title"); font.pixelSize: Style.font.display; font.bold: true }
+    Button {
+      Layout.alignment: Qt.AlignTop
+      text: strings.t(root.discover.scanning ? "discover.scanning" : "discover.button")
+      iconText: "󰑐"
+      iconSpinning: root.discover.scanning
+      tooltipText: strings.t("discover.tooltip")
+      bordered: true
+      enabled: !root.discover.scanning
+      onClicked: root.discover.scan()
     }
     Segmented {
       Layout.alignment: Qt.AlignTop
@@ -62,6 +61,15 @@ ColumnLayout {
       value: String(root.feed.hours)
       onPicked: function(value) { root.feed.hours = Number(value) }
     }
+  }
+  Txt {
+    Layout.fillWidth: true
+    Layout.preferredWidth: 0
+    Layout.topMargin: -Style.space(12)
+    wrapMode: Text.Wrap
+    opacity: 0.6
+    font.pixelSize: Style.font.bodySmall
+    text: root.feed.failed && !root.feed.loaded ? strings.t("error") : strings.t("agents.subtitle")
   }
 
   // ---- the table, laid out by hand from the card's width like CallTable.
@@ -173,5 +181,12 @@ ColumnLayout {
         }
       }
     }
+  }
+
+  FoundAgents {
+    visible: !!root.discover.result || root.discover.error !== ""
+    Layout.fillWidth: true
+    feed: root.discover
+    now: root.now
   }
 }

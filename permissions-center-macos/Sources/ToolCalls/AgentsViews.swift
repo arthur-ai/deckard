@@ -71,11 +71,46 @@ func agentStatus(_ node: SwarmNode) -> String {
     node.active ? "Working" : node.running ? "Idle" : node.kind == "session" ? "Closed" : "Finished"
 }
 
+/// Other agents installed on this Mac, from `discover.py` (ai-detection-spec).
+/// It scans only when asked; the last result is read when the page first opens.
+@MainActor
+final class DiscoverModel: ObservableObject {
+    static let shared = DiscoverModel()
+
+    @Published private(set) var result: Discovery?
+    @Published private(set) var scanning = false
+    /// Why the last scan failed, or "".
+    @Published private(set) var failure = ""
+    private var asked = false
+
+    func loadLast() {
+        guard !asked else { return }
+        asked = true
+        Task {
+            guard let last = await Scripts.discover(last: true).object.flatMap(Discovery.parse) else { return }
+            if result == nil { result = last }
+        }
+    }
+
+    func scan() {
+        guard !scanning else { return }
+        scanning = true
+        Task {
+            let answer = await Scripts.discover().object
+            let found = answer.flatMap(Discovery.parse)
+            scanning = false
+            failure = found == nil ? Discovery.failure(answer) : ""
+            if let found = found { result = found }
+        }
+    }
+}
+
 /// The coding agents Deckard watches, one row each, with how many instances
-/// are running now.
+/// are running now. Below them, the other agents a scan found.
 struct AgentsPage: View {
     @EnvironmentObject private var model: AgentsModel
     @EnvironmentObject private var window: WindowModel
+    @ObservedObject private var discover = DiscoverModel.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -85,6 +120,11 @@ struct AgentsPage: View {
                                ? "Couldn't read the agents' logs."
                                : "The coding agents Deckard watches and how many of each are running now. Click one to see its instances and what they did.")
                 Spacer()
+                Button { discover.scan() } label: {
+                    Label(discover.scanning ? "Scanning…" : "Discover agents", systemImage: "arrow.clockwise")
+                }
+                .disabled(discover.scanning)
+                .help("Look for other AI agents installed on this Mac")
                 Picker("", selection: $model.hours) {
                     Text(verbatim: "24 hours").tag(24)
                     Text(verbatim: "7 days").tag(168)
@@ -105,7 +145,75 @@ struct AgentsPage: View {
                 }
                 .card(padding: 0)
             }
+            if !discover.failure.isEmpty {
+                Text(verbatim: discover.failure).foregroundColor(.red).textSelection(.enabled)
+            }
+            if let result = discover.result {
+                FoundAgents(result: result)
+            }
         }
+        .onAppear { discover.loadLast() }
+    }
+}
+
+/// What the last scan found: one row per agent, opening to show what gave it away.
+struct FoundAgents: View {
+    let result: Discovery
+    @State private var openId = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: "Also on this machine").font(.headline)
+            TimelineView(.periodic(from: .now, by: 15)) { timeline in
+                note("Looked for \(Fmt.number(result.known)) known agents with ai-detection-spec \(result.specVersion), \(Ago.text(result.scannedAt, now: timeline.date)). Deckard doesn't record these agents' tool calls or guard them.")
+            }
+            .padding(.top, 2)
+            .padding(.bottom, 8)
+            if result.agents.isEmpty {
+                note(result.gaps.isEmpty ? "No other known agents found."
+                     : "No other known agents found in the places that could be checked.")
+            }
+            ForEach(result.agents) { agent in
+                Divider()
+                row(agent)
+                if openId == agent.id { evidence(agent) }
+            }
+            if !result.gaps.isEmpty {
+                note("Couldn't check: " + result.gaps.joined(separator: ", ") + ".").padding(.top, 8)
+            }
+        }
+        .card()
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(verbatim: text).font(.callout).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func row(_ agent: FoundAgent) -> some View {
+        HStack(spacing: 10) {
+            Circle().fill(agent.running ? Color.accentColor : Color.secondary).frame(width: 8, height: 8)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: agent.name).fontWeight(.semibold)
+                Text(verbatim: agent.version.isEmpty ? agent.type : agent.type + " · " + agent.version)
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if agent.isNew { Chip(text: "NEW", color: .accentColor) }
+            Text(verbatim: agent.status).foregroundColor(agent.running ? .accentColor : .secondary)
+        }
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+        .onTapGesture { openId = openId == agent.id ? "" : agent.id }
+    }
+
+    private func evidence(_ agent: FoundAgent) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if agent.traceOnly { note("Only its settings folder was found, so it may have been removed.") }
+            ForEach(Array(agent.evidence.enumerated()), id: \.offset) { _, item in note(item.text) }
+        }
+        .padding(.leading, 18)
+        .padding(.bottom, 10)
     }
 }
 

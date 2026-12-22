@@ -515,6 +515,25 @@ final class AgentListTests: XCTestCase {
     }
 }
 
+final class DiscoveryTests: XCTestCase {
+    func testParse() {
+        XCTAssertNil(Discovery.parse([:]))      // before the first scan
+        let found = Discovery.parse([
+            "scannedAt": 1000, "specVersion": "0.20.1", "known": 75,
+            "agents": [["id": "pi", "name": "Pi", "type": "Coding agent", "traceOnly": true, "new": true,
+                        "evidence": [["route": "state_dirs", "id": "/Users/a/.pi/", "path": "/Users/a/.pi/"]]],
+                       ["name": "no id"]],
+            "gaps": [["source": "containers", "reason": "error"]],
+        ])
+        XCTAssertEqual(found?.agents.map(\.id), ["pi"])
+        XCTAssertEqual(found?.agents.first?.status, "Settings folder only")
+        XCTAssertEqual(found?.agents.first?.evidence.first?.text, "Settings folder: /Users/a/.pi/")
+        XCTAssertEqual(found?.gaps, ["containers"])
+        XCTAssertTrue(Discovery.failure(["error": "osquery"]).contains("brew install"))
+        XCTAssertNotEqual(Discovery.failure(nil), "")
+    }
+}
+
 final class PremadePolicyTests: XCTestCase {
     func testStatusCarriesPolicies() {
         let status = GuardStatus.parse(["policies": [

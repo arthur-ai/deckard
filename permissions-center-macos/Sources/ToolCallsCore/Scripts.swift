@@ -134,7 +134,7 @@ public enum ScriptRunner {
     }
 }
 
-/// The three scripts the app runs, each the way the Omarchy plugin runs it.
+/// The scripts the app runs, each the way the Omarchy plugin runs it.
 public enum Scripts {
     /// The last 24 hours, or with 168 the last 7 days.
     public static func collect(hours: Int = 24) async -> ScriptResult {
@@ -157,6 +157,12 @@ public enum Scripts {
     /// Every agent seen in the last `hours`.
     public static func agents(hours: Int) async -> ScriptResult {
         await ScriptRunner.run(Paths.python, ["-I", Paths.script("collect.py"), "--agents", "--hours", String(hours)],
+                               environment: Paths.environment)
+    }
+
+    /// Scan this Mac for other agents, or with `last` read the last scan's result.
+    public static func discover(last: Bool = false) async -> ScriptResult {
+        await ScriptRunner.run(Paths.python, ["-I", Paths.script("discover.py")] + (last ? ["--last"] : []),
                                environment: Paths.environment)
     }
 
