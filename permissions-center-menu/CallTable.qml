@@ -43,7 +43,7 @@ Card {
     var parts = path.replace(/\/+$/, "").split("/")
     return parts[parts.length - 1] || path
   }
-  function agentColor(id) { return id === "codex" ? Commons.Color.warning : Commons.Color.accent }
+  function agentColor(id) { return Owl.agentColor(id, Commons.Color) }
   function timeText(ts) {
     var d = new Date(ts)
     var time = d.toLocaleTimeString(Qt.locale(Commons.I18n.formatLocale), "HH:mm:ss")
@@ -156,7 +156,7 @@ Card {
         x: card.cols[1][0] + Style.space(13); y: row.pad; width: Math.max(0, card.cols[1][1] - Style.space(13))
         elide: Text.ElideRight
         text: card.names ? (card.names[row.modelData.agentId] || card.projectText(row.modelData.project))
-          : row.modelData.agent === "claude" ? "Claude" : Owl.agentName(strings, row.modelData.agent)
+          : row.modelData.agent === "claude" ? "Claude" : row.modelData.agentName || Owl.agentName(strings, row.modelData.agent)
         font.pixelSize: Style.font.bodySmall
       }
       Txt {
@@ -206,7 +206,7 @@ Card {
           text: strings.t("live.status." + row.modelData.status)
           color: row.modelData.status === "failed" ? Commons.Color.urgent
             : row.modelData.status === "running" ? Commons.Color.accent : card.fg
-          opacity: row.modelData.status === "done" || row.modelData.status === "unknown" ? 0.5 : 1
+          opacity: ["done", "allowed", "unknown"].indexOf(row.modelData.status) !== -1 ? 0.5 : 1
           font.pixelSize: Style.font.bodySmall
         }
       }

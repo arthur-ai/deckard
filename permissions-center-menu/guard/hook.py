@@ -41,6 +41,7 @@ SHARE = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / 
 POLICY = CONFIG / "policy.json"
 GOVERNED = CONFIG / "governed.json"                  # other agents, and where their hooks live
 EVENTS = STATE / "events.jsonl"
+CALLS = STATE / "calls.jsonl"                         # every call of an agent whose own logs Deckard doesn't read
 
 
 
@@ -59,6 +60,7 @@ def guard_source():
 PLUGIN_GUARD = guard_source()
 
 MAX_EVENTS_BYTES = 5 * 1024 * 1024
+MAX_CALLS_BYTES = 3 * 1024 * 1024
 MAX_GLOB_RESULTS = 500
 RANK = {"flag": 1, "ask": 2, "block": 3}
 
@@ -583,6 +585,72 @@ def log_event(agent, name, payload, tool, hits, outcome, ts):
         pass
 
 
+def one_line(tool_input):
+    """A call in one short line: its command, path or query. Nothing else of
+    the input is kept, such as the text an edit writes."""
+    if isinstance(tool_input, dict):
+        for key in SHELL_KEYS + ("commands",):
+            value = tool_input.get(key)
+            if value and not str(value).lstrip().startswith("*** Begin Patch"):
+                return " ".join(" ".join(walk_strings(value)).split())[:300]
+    path = next(path_values(tool_input), None)
+    if path is None:
+        path = next((m.group(1).strip() for text in walk_strings(tool_input) for m in PATCHED.finditer(text)), None)
+    if path is None and isinstance(tool_input, dict):
+        path = next((tool_input[k] for k in ("pattern", "query", "url") if isinstance(tool_input.get(k), str)), "")
+    return " ".join(str(path or "").split())[:300]
+
+
+def processes():
+    """{pid: (parent, start, name)}. macOS has no /proc, so ps is asked there."""
+    if sys.platform != "darwin":
+        return None
+    listed = subprocess.run(["/bin/ps", "-axo", "pid=,ppid=,lstart=,comm="], env={"LC_ALL": "C"}, stdout=subprocess.PIPE,
+                            stderr=subprocess.DEVNULL, timeout=2).stdout.decode("utf-8", "replace")
+    rows = (line.split(None, 7) for line in listed.splitlines())      # lstart is five words
+    return {int(r[0]): (int(r[1]), " ".join(r[2:7]), os.path.basename(r[7])) for r in rows if len(r) == 8}
+
+
+def agent_process(agent):
+    """The process the agent runs in, as [pid, when it started], so the Agents
+    page can tell whether this session is still open. Skips the shell, and
+    Maki's little Python, that started this script."""
+    try:
+        table, pid = processes(), os.getppid()
+        for _ in range(6):
+            if table is not None:
+                parent, start, name = table[pid]
+            else:
+                head, rest = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)
+                parent, start, name = int(rest.split()[1]), rest.split()[19], head.split("(", 1)[1]
+            name = name.lstrip("-")
+            if name not in ("sh", "bash", "dash", "zsh", "fish") and not (agent == "maki" and name.lower().startswith("python")):
+                return [pid, start] if pid > 1 else None
+            pid = parent
+    except (OSError, ValueError, KeyError, IndexError, subprocess.SubprocessError):
+        pass
+    return None
+
+
+def log_call(agent, spec, payload, tool, outcome, ts):
+    """Claude Code and Codex keep logs collect.py reads. For the other agents
+    this record is what the Agents and Tool calls pages show."""
+    if agent in ("claude", "codex") or spec.get("partly") or payload.get("recheck"):
+        return            # partly: Claude Code itself inside another app, which writes its own log
+    try:
+        STATE.mkdir(parents=True, exist_ok=True)
+        if CALLS.exists() and CALLS.stat().st_size > MAX_CALLS_BYTES:
+            CALLS.replace(CALLS.with_suffix(".jsonl.1"))
+        call = {"ts": ts, "id": event_id(ts), "agent": agent, "agentName": spec["name"], "tool": str(tool)[:80],
+                "category": category(tool), "text": one_line(payload.get("tool_input")),
+                "cwd": str(payload.get("cwd") or "")[:300], "session": str(payload.get("session_id") or "")[:80],
+                "process": agent_process(agent), "outcome": outcome}
+        with os.fdopen(os.open(CALLS, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "a") as handle:
+            handle.write(json.dumps(call) + "\n")
+    except Exception:
+        pass              # keeping a record must never decide a call
+
+
 def describe(tool, target, outcome):
     """One line for the notification: "Tried to read ~/.ssh/id_ed25519"."""
     kind = category(tool)
@@ -741,7 +809,9 @@ def main():
     except Exception as error:
         return answer(spec, "deny", f"agent-guard could not check this call, so it was blocked to be safe "
                       f"({type(error).__name__}: {error}). Ask the user to check the agent-guard policy.")
+    ts = int(time.time() * 1000)
     if not hits:
+        log_call(agent, spec, payload, tool, "", ts)
         return answer(spec, "allow")
 
     outcome = max((h[2] for h in hits), key=RANK.get)
@@ -749,7 +819,7 @@ def main():
     cannot_ask = outcome == "ask" and not spec.get("ask")
     if cannot_ask:
         outcome = "block"
-    ts = int(time.time() * 1000)
+    log_call(agent, spec, payload, tool, outcome, ts)
     log_event(agent, spec["name"], payload, tool, hits, outcome, ts)
     notify(spec["name"], tool, hits, outcome, ts)
     worst = max(hits, key=lambda h: RANK[h[2]])

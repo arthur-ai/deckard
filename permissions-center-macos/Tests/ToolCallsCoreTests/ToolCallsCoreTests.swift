@@ -386,7 +386,7 @@ final class LiveCallParsingTests: XCTestCase {
             ["id": "toolu_1", "ts": 1_797_652_512_221, "agent": "claude", "tool": "mcp__ccd_turn__update_plan",
              "category": "other", "text": String(repeating: "x", count: 900), "project": "~/arthur/deckard/",
              "status": "done", "guard": NSNull()],
-            ["id": "call_2", "ts": -5, "agent": "someone", "tool": "Bash", "category": "weird",
+            ["id": "call_2", "ts": -5, "agent": "Some <b>one", "tool": "Bash", "category": "weird",
              "text": "rm -rf ~/x", "project": "", "status": "exploded",
              "guard": ["outcome": "block", "event": "1797652512221-ab12", "rule": "Private notes"]],
             ["id": "call_3", "agent": "codex", "guard": ["outcome": "ask", "event": "not an id"]],
@@ -500,6 +500,8 @@ final class AgentListTests: XCTestCase {
         XCTAssertEqual(Harness(id: "codex", agents: agents).running, 0)
         XCTAssertEqual(Harness.of("codex:e"), "codex")
         XCTAssertEqual(Harness.of("claude:agent:d"), "claude")
+        XCTAssertEqual(Harness.of("gemini-cli:m1"), "gemini-cli")
+        XCTAssertEqual(Harness.of("<b>:x"), "claude")
     }
 
     func testLiveCallsCarryTheirAgent() {
@@ -537,13 +539,18 @@ final class DiscoveryTests: XCTestCase {
         let agents = GuardStatus.parse(["agents": [
             "pi": ["name": "Pi", "state": "on", "canAsk": true, "through": "", "step": "Restart Pi.", "note": ""],
             "claude-desktop": ["name": "Claude Desktop", "state": "through", "partly": true, "through": "claude"],
+            "claude": ["name": "Claude Code", "state": "on", "canAsk": true],
+            "codex": ["name": "Codex", "state": "off"],
             "odd": ["name": "Odd", "state": "weird"],
         ]]).agents
-        XCTAssertEqual(Set(agents.keys), ["pi", "claude-desktop"])
+        XCTAssertEqual(Set(agents.keys), ["pi", "claude-desktop", "claude", "codex"])
+        XCTAssertEqual(agents["codex"]?.rowNote(Harness(id: "codex", agents: []))?.text, "Not governed")
+        XCTAssertTrue(GovernedAgent.about(agents["codex"]).contains("still lists"))
         XCTAssertEqual(GovernedAgent.label(agents["pi"]), "Governed")
         XCTAssertEqual(GovernedAgent.label(agents["claude-desktop"]), "Partly governed")
         XCTAssertEqual(GovernedAgent.label(agents["dia"]), "Can't govern yet")
-        XCTAssertEqual(GovernedAgent.unseen(agents, found: []).map(\.id), ["pi"])
+        XCTAssertEqual(GovernedAgent.listed(agents, found: []), ["pi"])
+        XCTAssertEqual(agents["pi"]?.rowNote(Harness(id: "pi", agents: []))?.text, "No tool calls yet")
         XCTAssertEqual(GuardCommand.govern("pi"), ["govern", "pi"])
     }
 }

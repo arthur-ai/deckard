@@ -5,7 +5,7 @@ import Foundation
 /// to known values here.
 public struct SwarmNode: Equatable, Identifiable {
     public let id: String
-    public let agent: String        // claude | codex | other
+    public let agent: String        // claude | codex | another agent's catalog id | other
     public let kind: String         // session | subagent | run
     public let label: String
     public let detail: String
@@ -35,11 +35,11 @@ extension SwarmNode {
     static func parse(_ n: [String: Any]) -> SwarmNode? {
         let id = Clean.text(n["id"], max: 120)
         guard !id.isEmpty else { return nil }
-        let agent = Clean.text(n["agent"], max: 10)
+        let agent = Clean.agent(n["agent"])
         let kind = Clean.text(n["kind"], max: 10)
         var node = SwarmNode(
             id: id,
-            agent: ["claude", "codex"].contains(agent) ? agent : "other",
+            agent: agent,
             kind: ["session", "subagent", "run"].contains(kind) ? kind : "session",
             label: Clean.text(n["label"], max: 80), detail: Clean.text(n["detail"], max: 160),
             model: Clean.text(n["model"], max: 60), project: Clean.text(n["project"], max: 300),
@@ -64,7 +64,7 @@ extension SwarmNode {
 /// One harness's instances added up. An instance is a session or a run;
 /// subagents live inside one, so they are counted apart.
 public struct Harness: Equatable, Identifiable {
-    public let id: String            // claude | codex
+    public let id: String            // claude | codex | another agent's catalog id
     public var running = 0
     public var working = 0
     public var instances = 0
@@ -89,7 +89,8 @@ public struct Harness: Equatable, Identifiable {
 
     /// The harness an agent's id belongs to: "codex:…" is Codex's.
     public static func of(_ agentId: String) -> String {
-        agentId.hasPrefix("codex") ? "codex" : "claude"
+        let agent = Clean.agent(agentId.components(separatedBy: ":").first)
+        return agent == "other" ? "claude" : agent
     }
 }
 

@@ -54,6 +54,7 @@ export default function activate(letta) {
         tool_input: event.args,
         cwd: event.cwd,
         session_id: event.conversationId || "",
+        recheck: event.phase === "execution",      // the same call again: not listed twice
       });
       const id = event.toolCallId;
       if (event.phase === "execution") {

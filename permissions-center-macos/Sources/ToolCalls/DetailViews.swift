@@ -18,7 +18,7 @@ struct GuardedPage: View {
                 HStack(spacing: 3) {
                     Image(systemName: "chevron.left")
                     Text(verbatim: window.returnPage == .live ? "Tool calls"
-                         : window.returnPage == .harness ? Words.agentName(window.harnessId) : "Activity")
+                         : window.returnPage == .harness ? harnessName(window.harnessId) : "Activity")
                 }
                 .font(.callout)
             }

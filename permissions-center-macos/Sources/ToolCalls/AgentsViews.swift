@@ -44,13 +44,26 @@ final class AgentsModel: ObservableObject {
         }
     }
 
+    /// The other agents with a row there, by id.
+    var listed: [String] {
+        GovernedAgent.listed(GuardModel.shared.status?.agents ?? [:], found: DiscoverModel.shared.result?.agents ?? [])
+    }
+
     /// One row per harness, those with running instances first.
     var harnesses: [Harness] {
-        ["claude", "codex"].map { Harness(id: $0, agents: agents) }
-            .sorted { ($0.running, $0.lastTs) > ($1.running, $1.lastTs) }
+        // Ones with nothing to sort by: Claude Code, Codex, then the others by id.
+        (["claude", "codex"] + listed).enumerated().map { ($0.offset, Harness(id: $0.element, agents: agents)) }
+            .sorted { ($0.1.running, $0.1.lastTs, -$0.0) > ($1.1.running, $1.1.lastTs, -$1.0) }
+            .map { $0.1 }
     }
 
     func agent(_ id: String) -> SwarmNode? { agents.first { $0.id == id } }
+}
+
+/// A harness's name: other agents' come from guard/agents.json.
+@MainActor
+func harnessName(_ id: String) -> String {
+    GuardModel.shared.status?.agents[id]?.name ?? Words.agentName(id)
 }
 
 enum Ago {
@@ -140,7 +153,8 @@ struct AgentsPage: View {
                     TableHeader(columns: [("Agent", nil), ("Running", 80), ("Sessions", 80), ("Tool calls", 80), ("Last action", 110)])
                     ForEach(model.loaded ? model.harnesses : []) { harness in
                         Divider()
-                        HarnessRow(harness: harness, now: timeline.date)
+                        HarnessRow(harness: harness, name: harnessName(harness.id),
+                                   entry: guardModel.status?.agents[harness.id], now: timeline.date)
                             .onTapGesture { window.openAgent(harness.id) }
                     }
                 }
@@ -149,8 +163,8 @@ struct AgentsPage: View {
             if !discover.failure.isEmpty {
                 Text(verbatim: discover.failure).foregroundColor(.red).textSelection(.enabled)
             }
-            if discover.result != nil || !GovernedAgent.unseen(guardModel.status?.agents ?? [:], found: []).isEmpty {
-                FoundAgents(result: discover.result)
+            if discover.result != nil || !guardModel.error.isEmpty {
+                FoundAgents(result: discover.result, listed: model.listed)
             }
         }
         .onAppear {
@@ -160,17 +174,18 @@ struct AgentsPage: View {
     }
 }
 
-/// What the last scan found: one row per agent, with whether the guard is in it
-/// and a button to put it there. A row opens to show what gave the agent away.
+/// What the last scan found that isn't in the main table: one row per agent,
+/// with a button to put the guard in it, which moves it there. A row opens to show what gave the agent away.
 struct FoundAgents: View {
     let result: Discovery?
+    /// Ids that have a row in the main table instead.
+    let listed: [String]
     @ObservedObject private var guardModel = GuardModel.shared
     @State private var openId = ""
 
     private var governed: [String: GovernedAgent] { guardModel.status?.agents ?? [:] }
     private var agents: [FoundAgent] {
-        let found = result?.agents ?? []
-        return found + GovernedAgent.unseen(governed, found: found)
+        (result?.agents ?? []).filter { !listed.contains($0.id) }
     }
 
     var body: some View {
@@ -230,14 +245,13 @@ struct FoundAgents: View {
     /// A Govern button where the guard can go in, else where things stand.
     @ViewBuilder private func governing(_ agent: FoundAgent) -> some View {
         let entry = governed[agent.id]
-        if entry?.state == "off" {
+        if entry?.state == "off" && entry?.through == false {
             Button("Govern") { guardModel.run(GuardCommand.govern(agent.id)) }
                 .disabled(guardModel.busy)
                 .help("Check this agent's tool calls against your rules before they run")
         } else if guardModel.status != nil {
             Text(verbatim: GovernedAgent.label(entry))
-                .foregroundColor(["broken", "unfinished"].contains(entry?.state ?? "") ? .red
-                                 : ["on", "through"].contains(entry?.state ?? "") ? .accentColor : .secondary)
+                .foregroundColor(entry?.state == "through" ? .accentColor : .secondary)
         }
     }
 
@@ -247,14 +261,8 @@ struct FoundAgents: View {
             note(GovernedAgent.about(entry))
             if let entry = entry {
                 if !entry.canAsk { note("This agent can't stop to ask you, so rules set to ask block instead.") }
-                if !entry.step.isEmpty && ["on", "off", "waiting", "unfinished"].contains(entry.state) { note("To finish: " + entry.step) }
+                if !entry.step.isEmpty && entry.state == "off" { note("To finish: " + entry.step) }
                 if !entry.note.isEmpty { note(entry.note) }
-                if ["on", "waiting", "unfinished", "broken"].contains(entry.state) && !entry.through {
-                    Button(entry.state == "broken" ? "Install again" : "Stop governing") {
-                        guardModel.run(entry.state == "broken" ? GuardCommand.govern(agent.id) : GuardCommand.ungovern(agent.id))
-                    }
-                    .disabled(guardModel.busy)
-                }
             }
             if agent.traceOnly { note("Only its settings folder was found, so it may have been removed.") }
             ForEach(Array(agent.evidence.enumerated()), id: \.offset) { _, item in note(item.text) }
@@ -266,8 +274,14 @@ struct FoundAgents: View {
 
 struct HarnessRow: View {
     let harness: Harness
+    let name: String
+    /// How the guard is in it; nil until that's known.
+    let entry: GovernedAgent?
     let now: Date
+    @ObservedObject private var guardModel = GuardModel.shared
     @State private var hovering = false
+
+    private var note: (text: String, alert: Bool)? { entry?.rowNote(harness) }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -275,11 +289,11 @@ struct HarnessRow: View {
                 Circle().fill(Theme.agentColor(harness.id)).frame(width: 8, height: 8)
                     .opacity(harness.running > 0 ? 1 : 0.4)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: Words.agentName(harness.id)).fontWeight(.semibold)
-                    Text(verbatim: harness.running == 0 ? "Not running"
-                         : "\(Fmt.number(harness.working)) working · \(Fmt.number(harness.running - harness.working)) idle")
+                    Text(verbatim: name).fontWeight(.semibold)
+                    Text(verbatim: note?.text ?? (harness.running == 0 ? "Not running"
+                         : "\(Fmt.number(harness.working)) working · \(Fmt.number(harness.running - harness.working)) idle"))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundColor(note?.alert == true ? .red : .secondary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -289,7 +303,19 @@ struct HarnessRow: View {
                 .frame(width: 80, alignment: .leading)
             Text(verbatim: Fmt.number(harness.instances)).frame(width: 80, alignment: .leading)
             Text(verbatim: Fmt.number(harness.calls)).frame(width: 80, alignment: .leading)
-            Text(verbatim: Ago.text(harness.lastTs, now: now)).lineLimit(1).frame(width: 110, alignment: .leading)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: Ago.text(harness.lastTs, now: now)).lineLimit(1)
+                // An agent that runs Claude Code's or Codex's hooks has nothing of its own to take out.
+                if let entry = entry, !entry.through {
+                    Button(entry.state == "off" ? "Govern" : "Stop governing") {
+                        guardModel.run(entry.state == "off" ? GuardCommand.govern(entry.id) : GuardCommand.ungovern(entry.id))
+                    }
+                    .buttonStyle(.link)
+                    .font(.caption)
+                    .disabled(guardModel.busy)
+                }
+            }
+            .frame(width: 110, alignment: .leading)
         }
         .monospacedDigit()
         .padding(.horizontal, 12)
@@ -307,6 +333,7 @@ struct HarnessPage: View {
     @EnvironmentObject private var model: AgentsModel
     @EnvironmentObject private var window: WindowModel
     @ObservedObject private var calls = LiveModel.agentCalls
+    @ObservedObject private var guardModel = GuardModel.shared
     @State private var runningOnly = true
 
     private var mine: [SwarmNode] { model.agents.filter { $0.agent == window.harnessId } }
@@ -349,6 +376,7 @@ struct HarnessPage: View {
             TimelineView(.periodic(from: .now, by: 15)) { timeline in
                 VStack(alignment: .leading, spacing: 16) {
                     summary(now: timeline.date)
+                    if let entry = guardModel.status?.agents[window.harnessId] { governing(entry) }
                     HStack {
                         Text(verbatim: "Instances").font(.headline)
                         Spacer()
@@ -408,7 +436,7 @@ struct HarnessPage: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 Circle().fill(Theme.agentColor(harness.id)).frame(width: 12, height: 12)
-                Text(verbatim: Words.agentName(harness.id)).font(.title2.bold())
+                Text(verbatim: harnessName(harness.id)).font(.title2.bold())
                 Spacer()
                 Text(verbatim: harness.running > 0 ? "\(Fmt.number(harness.running)) running" : "Not running")
                     .fontWeight(harness.running > 0 ? .semibold : .regular)
@@ -425,13 +453,48 @@ struct HarnessPage: View {
         .card()
     }
 
+    /// How the guard is in this agent, and the buttons to change that.
+    private func governing(_ entry: GovernedAgent) -> some View {
+        let quiet = Harness(id: entry.id, agents: model.agents).calls == 0
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(verbatim: GovernedAgent.about(entry))
+            Group {
+                if !entry.step.isEmpty && !["broken", "off"].contains(entry.state) && (quiet || entry.state == "unfinished") {
+                    Text(verbatim: "To finish: " + entry.step)
+                }
+                if !entry.canAsk { Text(verbatim: "This agent can't stop to ask you, so rules set to ask block instead.") }
+                if !entry.note.isEmpty { Text(verbatim: entry.note) }
+            }
+            .foregroundStyle(.secondary)
+            if !guardModel.error.isEmpty { Text(verbatim: guardModel.error).foregroundColor(.red).textSelection(.enabled) }
+            if !entry.through {
+                HStack {
+                    if ["broken", "off"].contains(entry.state) {
+                        Button(entry.state == "off" ? "Govern" : "Install again") { guardModel.run(GuardCommand.govern(entry.id)) }
+                    }
+                    if entry.state != "off" {
+                        Button("Stop governing") {
+                            guardModel.run(GuardCommand.ungovern(entry.id))
+                            if !entry.always { window.open(.agents) }
+                        }
+                    }
+                }
+                .disabled(guardModel.busy)
+            }
+        }
+        .font(.callout)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
     private func instanceTable(now: Date) -> some View {
         VStack(spacing: 0) {
             TableHeader(columns: [("Instance", nil), ("Tool calls", 80), ("Status", 80), ("Last action", 110)])
             if instances.isEmpty && model.loaded {
                 Divider()
                 Text(verbatim: runningOnly
-                     ? "No \(Words.agentName(window.harnessId)) instance is running. Pick 24 hours or 7 days to see earlier ones."
+                     ? "No \(harnessName(window.harnessId)) instance is running. Pick 24 hours or 7 days to see earlier ones."
                      : "None ran in this time.")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)

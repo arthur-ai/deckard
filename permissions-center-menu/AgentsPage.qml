@@ -5,8 +5,8 @@ import qs.Commons as Commons
 import qs.Ui
 import "Owl.js" as Owl
 
-// The agent harnesses Deckard watches (Claude Code, Codex), one row each with
-// how many instances are running now. Click a row for its instances. Below
+// The agent harnesses Deckard watches (Claude Code, Codex and the agents the
+// guard is in), one row each with how many instances are running now. Click a row for its instances. Below
 // them, the other agents a scan found on this machine, to put the guard in.
 ColumnLayout {
   id: root
@@ -18,8 +18,12 @@ ColumnLayout {
   property real now: Date.now()
 
   readonly property color fg: Commons.Color.foreground
-  readonly property var rows: ["claude", "codex"].map(function(id) { return Owl.harness(id, root.feed.agents) })
-    .sort(function(a, b) { return b.running - a.running || b.lastTs - a.lastTs })
+  readonly property var governed: Owl.governed(guard.agents, discover.result ? discover.result.agents : [])
+  readonly property var rows: ["claude", "codex"].concat(governed).map(function(id) { return Owl.harness(id, root.feed.agents) })
+    .sort(function(a, b) { return b.running - a.running || b.lastTs - a.lastTs || root.order(a.id) - root.order(b.id) })
+
+  // Harnesses with nothing to sort by: Claude Code, Codex, then the others by id.
+  function order(id) { return ["claude", "codex"].concat(governed).indexOf(id) }
 
   spacing: Style.space(16)
 
@@ -29,7 +33,7 @@ ColumnLayout {
   Timer { interval: 15000; repeat: true; running: root.visible; onTriggered: root.now = Date.now() }
   onVisibleChanged: if (visible) now = Date.now()
 
-  function agentColor(id) { return id === "codex" ? Commons.Color.warning : Commons.Color.accent }
+  function agentColor(id) { return Owl.agentColor(id, Commons.Color) }
   function number(n) { return Commons.I18n.formatNumber(n) }
 
   component Head: Txt {
@@ -117,6 +121,7 @@ ColumnLayout {
       Item {
         id: row
         required property var modelData
+        readonly property var about: root.guard.agents[modelData.id] || null
         readonly property real pad: Style.space(10)
         Layout.fillWidth: true
         implicitWidth: 0
@@ -143,16 +148,22 @@ ColumnLayout {
           id: nameCell
           x: card.cols[0][0] + Style.space(16); y: row.pad; width: Math.max(0, card.cols[0][1] - Style.space(16))
           elide: Text.ElideRight
-          text: Owl.agentName(strings, row.modelData.id)
+          text: row.about ? row.about.name : Owl.agentName(strings, row.modelData.id)
           font.bold: true
         }
         Txt {
           id: detailCell
           x: nameCell.x; y: row.pad + nameCell.implicitHeight; width: nameCell.width
           elide: Text.ElideRight
-          text: row.modelData.running === 0 ? strings.t("agents.notRunning")
+          readonly property bool alert: !!row.about && ["unfinished", "broken"].indexOf(row.about.state) !== -1
+          text: alert ? strings.t("govern.state." + row.about.state)
+            : row.about && row.about.state === "off" ? strings.t("govern.state.off")
+            : row.about && row.about.state === "waiting" && row.modelData.running === 0 ? strings.t("agents.guardOff")
+            : row.about && row.modelData.instances === 0 ? strings.t("agents.noCallsYet")
+            : row.modelData.running === 0 ? strings.t("agents.notRunning")
             : strings.t("agents.split").arg(root.number(row.modelData.working)).arg(root.number(row.modelData.running - row.modelData.working))
-          opacity: 0.55
+          color: alert ? Commons.Color.urgent : root.fg
+          opacity: alert ? 1 : 0.55
           font.pixelSize: Style.font.caption
         }
         Repeater {
@@ -180,16 +191,38 @@ ColumnLayout {
           cursorShape: Qt.PointingHandCursor
           onClicked: root.openHarness(row.modelData.id)
         }
+        // Above the row's own click area. An agent that runs Claude Code's or
+        // Codex's hooks has nothing of its own to take out.
+        Txt {
+          id: action
+          readonly property bool off: !!row.about && row.about.state === "off"
+          visible: !!row.about && !row.about.through
+          x: card.tableWidth - width; y: detailCell.y
+          text: strings.t(off ? "govern.button" : "govern.stop")
+          color: Commons.Color.accent
+          opacity: root.guard.busy ? 0.4 : 1
+          font.pixelSize: Style.font.caption
+          font.underline: actionArea.containsMouse
+          MouseArea {
+            id: actionArea
+            anchors.fill: parent
+            anchors.margins: -Style.space(5)
+            hoverEnabled: true
+            enabled: !root.guard.busy
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.guard.run([action.off ? "govern" : "ungovern", row.modelData.id])
+          }
+        }
       }
     }
   }
 
   FoundAgents {
-    id: found
-    visible: !!root.discover.result || root.discover.error !== "" || found.governedAny
+    visible: !!root.discover.result || root.discover.error !== "" || root.guard.error !== ""
     Layout.fillWidth: true
     feed: root.discover
     guard: root.guard
+    listed: root.governed
     now: root.now
   }
 }

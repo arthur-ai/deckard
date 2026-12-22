@@ -55,7 +55,8 @@ ICON_SRC = HOOK_SRC.parent.parent / "owl.svg"
 ICON_DST = SHARE.parent / "icons/hicolor/scalable/apps/agent-guard-symbolic.svg"
 CLAUDE_SETTINGS = Path(os.environ.get("CLAUDE_CONFIG_DIR") or HOME / ".claude") / "settings.json"
 CODEX_HOOKS = Path(os.environ.get("CODEX_HOME") or HOME / ".codex") / "hooks.json"
-GOVERNED = CONFIG / "governed.json"                  # the other agents the person chose: {"agents": [ids]}
+GOVERNED = CONFIG / "governed.json"                  # {"agents": [other agents the person chose], "released": [of BASE, ones they let go]}
+BASE = ("claude", "codex")                              # governed unless the person lets them go
 MAC = sys.platform == "darwin"
 MARK = "agent-guard/hook.py"
 FILE_MARK = "deckard agent-guard"                    # in every file that is wholly ours
@@ -237,6 +238,40 @@ def governed():
     data = read_json(GOVERNED, {})
     ids = data.get("agents") if isinstance(data, dict) else None
     return [i for i in ids if isinstance(i, str)] if isinstance(ids, list) else []
+
+
+def released():
+    data = read_json(GOVERNED, {})
+    ids = data.get("released") if isinstance(data, dict) else None
+    return [i for i in BASE if i in ids] if isinstance(ids, list) else []
+
+
+def base_present(ident):
+    return ident == "claude" or CODEX_HOOKS.parent.exists()
+
+
+def base_registered(ident):
+    return hook_registered(CLAUDE_SETTINGS if ident == "claude" else CODEX_HOOKS)
+
+
+def sync_base(ident, rules, on, applied):
+    if ident == "claude":
+        sync_claude(rules, on, applied)
+    else:
+        sync_codex(on)
+
+
+def codex_trusted():
+    """Codex skips a hook until the person trusts it, and notes that in
+    config.toml by the hook's place in hooks.json. Only that there is a note
+    can be checked, not that it is for the hook as it is now."""
+    try:
+        config = (CODEX_HOOKS.parent / "config.toml").read_text(errors="replace")
+    except OSError:
+        return False
+    groups = ((read_json(CODEX_HOOKS, {}) or {}).get("hooks") or {}).get("PreToolUse") or []
+    return any(f"hooks.json:pre_tool_use:{i}:{j}\"" in config for i, group in enumerate(groups)
+               for j, hook in enumerate((group or {}).get("hooks") or []) if MARK in str((hook or {}).get("command", "")))
 
 
 def agent_path(install, path):
@@ -507,21 +542,25 @@ def hook_paths(ids):
     return sorted(paths)
 
 
-def write_governed(ids):
-    write_json(GOVERNED, {"agents": sorted(ids), "paths": hook_paths(ids)})
+def write_governed(ids, let_go):
+    write_json(GOVERNED, {"agents": sorted(ids), "released": sorted(let_go), "paths": hook_paths(ids)})
 
 
 def agent_states(enabled):
     """What the Agents page says about each agent the guard can be in:
     off | on | waiting (chosen, but the guard is off) | unfinished (the person
     has a step left) | broken (chosen, but the hook is gone) | through (it runs Claude Code's or Codex's hooks)."""
-    chosen = governed()
+    chosen, let_go = governed(), released()
     out = {}
     for ident, spec in agent_specs().items():
-        if ident in ("claude", "codex"):
-            continue
-        if spec.get("through"):
-            state = "through" if hook_registered(CODEX_HOOKS if spec["through"] == "codex" else CLAUDE_SETTINGS) else "waiting"
+        base = spec.get("through")
+        if ident in BASE:
+            if not base_present(ident):
+                continue
+            state = "off" if ident in let_go else "waiting" if not enabled else "broken" if not base_registered(ident) \
+                else "unfinished" if ident == "codex" and not codex_trusted() else "on"
+        elif base:
+            state = "through" if base_registered(base) else "waiting" if not enabled and base not in let_go else "off"
         elif ident not in chosen:
             state = "off"
         else:
@@ -532,7 +571,26 @@ def agent_states(enabled):
     return out
 
 
+def set_base(ident, on):
+    """Govern Claude Code or Codex, or let it go. Its rules and hook leave its
+    settings; the policy stays for the other agents."""
+    if on and not base_present(ident):
+        fail("Codex isn't installed.")
+    policy = read_json(POLICY, None)
+    policy = policy if isinstance(policy, dict) else {"enabled": False}
+    enabled = policy.get("enabled", True)
+    applied = read_json(APPLIED, {}) or {}
+    if on and enabled:
+        install_hook()
+    sync_base(ident, policy.get("rules", []), on and enabled, applied)
+    write_json(APPLIED, applied)
+    write_governed(governed(), [i for i in released() if i != ident] + ([] if on else [ident]))
+    out({"ok": True})
+
+
 def set_governed(ident, on):
+    if ident in BASE:
+        return set_base(ident, on)
     spec = agent_specs().get(ident)
     if not spec or not spec.get("install"):
         fail("Deckard can't govern this agent yet.")
@@ -554,7 +612,7 @@ def set_governed(ident, on):
                 write_json(APPLIED, applied)
             fail(str(error).replace(str(HOME), "~") + ".")
         write_json(APPLIED, applied)
-    write_governed(ids + [ident] if on else ids)
+    write_governed(ids + [ident] if on else ids, released())
     out({"ok": True})
 
 
@@ -575,8 +633,9 @@ def sync(enabled):
     applied = read_json(APPLIED, {}) or {}
     if enabled:
         install_hook()
-    sync_claude(rules, enabled, applied)
-    sync_codex(enabled)
+    let_go = released()
+    for ident in BASE:
+        sync_base(ident, rules, enabled and ident not in let_go, applied)
     # One agent's settings that can't be changed don't keep the guard out of the rest.
     problems, specs = [], agent_specs()
     for ident in governed():
@@ -635,11 +694,20 @@ def set_drafter(name):
     out({"ok": True, "drafter": name})
 
 
+def guard_works():
+    """Whether the hook is in at least one agent it should be in. With none
+    left to govern there is nothing to miss."""
+    specs = agent_specs()
+    base = [i for i in BASE if base_present(i) and i not in released()]
+    others = [i for i in governed() if i in specs]
+    return any(base_registered(i) for i in base) or any(installed(specs[i], i) for i in others) or not (base or others)
+
+
 def status():
     policy = read_json(POLICY, None)
     proposed = read_json(PROPOSED, None)
     available = drafters()
-    enabled = bool(isinstance(policy, dict) and policy.get("enabled", True) and hook_registered(CLAUDE_SETTINGS) | hook_registered(CODEX_HOOKS))
+    enabled = bool(isinstance(policy, dict) and policy.get("enabled", True) and guard_works())
     out({
         "enabled": enabled,
         "agents": agent_states(enabled),

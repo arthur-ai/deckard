@@ -15,6 +15,8 @@ Researched on 21 December 2026 from official docs and source code. **No agent wa
 
 `guard/agents.json` lists 42 agents besides Claude Code and Codex: 34 that **Govern** on the Agents page puts a hook or plugin into, and 8 that already run the hooks in Claude Code's or Codex's settings (some only in part). Everything else shows "Can't govern yet".
 
+A governed agent gets a row in the main Agents table. Its sessions and tool calls come from the hook, which notes each call it checks, not from the agent's own logs listed below. A session counts as running while the process that ran the hook is alive.
+
 This was tested by installing and removing each one in a throwaway home folder and sending the hook the messages each agent's docs or source describe. **None of it has run inside the real agents.** The least certain are Muse Code, Trae, Devin, Amp, Maki and Octomind, whose formats come from docs or other people's code, or whose plugins were only checked for syntax.
 
 Left out on purpose:

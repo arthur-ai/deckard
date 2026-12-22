@@ -8,6 +8,7 @@
     },
     "codex": {
       "name": "Codex",
+      "step": "Run /hooks in Codex and trust Deckard's hook. Codex skips it until you do, and asks again if it changes.",
       "deny": {"exit": 2, "stderr": "REASON"}
     },
     "hermes": {

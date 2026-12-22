@@ -22,11 +22,9 @@ public struct FoundAgent: Equatable, Identifiable {
     public let traceOnly: Bool
     public let isNew: Bool
     public let evidence: [FoundEvidence]
-    /// Governed, but not in the last scan.
-    public var unseen = false
 
     public var status: String {
-        unseen ? "Not in the last scan" : running ? "Running" : traceOnly ? "Settings folder only" : "Installed"
+        running ? "Running" : traceOnly ? "Settings folder only" : "Installed"
     }
 }
 
@@ -38,9 +36,13 @@ public struct GovernedAgent: Equatable {
     /// on | off | waiting | unfinished | broken | through | partly
     public let state: String
     public let canAsk: Bool
-    public let through: Bool
+    /// The agent whose hooks it runs, "claude" or "codex"; "" for one with its own.
+    public let base: String
     public let step: String
     public let note: String
+    public var through: Bool { !base.isEmpty }
+    /// Claude Code and Codex have a row, governed or not.
+    public var always: Bool { ["claude", "codex"].contains(id) }
 
     public static func parse(_ value: Any?) -> [String: GovernedAgent] {
         var out: [String: GovernedAgent] = [:]
@@ -51,7 +53,7 @@ public struct GovernedAgent: Equatable {
             out[id] = GovernedAgent(
                 id: Clean.text(id, max: 80), name: Clean.text(a["name"], max: 80),
                 state: state == "through" && (a["partly"] as? Bool ?? false) ? "partly" : state,
-                canAsk: a["canAsk"] as? Bool ?? false, through: !Clean.text(a["through"], max: 20).isEmpty,
+                canAsk: a["canAsk"] as? Bool ?? false, base: Clean.text(a["through"], max: 20),
                 step: Clean.text(a["step"], max: 400), note: Clean.text(a["note"], max: 400))
         }
         return out
@@ -72,8 +74,13 @@ public struct GovernedAgent: Equatable {
 
     public static func about(_ agent: GovernedAgent?) -> String {
         switch agent?.state {
-        case "on": return "Deckard's hook is in this agent's settings, so your rules apply to its tool calls."
-        case "off": return "Govern adds Deckard's hook to this agent's settings, so your rules apply to its tool calls."
+        case "on": return "Deckard's hook is in this agent's settings. Deckard lists its tool calls and checks them against your rules."
+        case "off" where agent?.always == true:
+            return "Your rules don't apply to this agent. Deckard still lists its tool calls, from the agent's own logs."
+        case "off" where agent?.through == true:
+            let base = Words.agentName(agent?.base ?? "")
+            return "This agent runs the hook Deckard puts in \(base)'s settings. Govern \(base) and your rules apply to this agent too."
+        case "off": return "Govern adds Deckard's hook to this agent's settings. Deckard will list its tool calls and check them against your rules."
         case "waiting": return "The guard is off. Your rules will apply to this agent when you turn it on."
         case "unfinished": return "Deckard's hook is in place, but this agent won't run it until you do the step below. Your rules don't apply to it yet."
         case "broken": return "Deckard's hook is no longer in this agent's settings, so your rules don't apply to it."
@@ -83,14 +90,26 @@ public struct GovernedAgent: Equatable {
         }
     }
 
-    /// The agents the guard was put in that the scan didn't list, so they can be let go.
-    public static func unseen(_ agents: [String: GovernedAgent], found: [FoundAgent]) -> [FoundAgent] {
-        let seen = Set(found.map(\.id))
+    /// The other agents that belong in the main list with Claude Code and
+    /// Codex: those the person chose to govern, even while a step is left or
+    /// the hook has gone (their row says so), and those found here that run
+    /// Claude Code's hooks.
+    public static func listed(_ agents: [String: GovernedAgent], found: [FoundAgent]) -> [String] {
+        let here = Set(found.map(\.id))
         return agents.values
-            .filter { ["on", "waiting", "unfinished", "broken"].contains($0.state) && !$0.through && !seen.contains($0.id) }
-            .sorted { $0.name < $1.name }
-            .map { FoundAgent(id: $0.id, name: $0.name, type: "", version: "", running: false, traceOnly: false,
-                              isNew: false, evidence: [], unseen: true) }
+            .filter { !$0.always }
+            .filter { $0.through ? $0.state == "through" && here.contains($0.id)
+                      : ["on", "waiting", "unfinished", "broken"].contains($0.state) }
+            .map(\.id).sorted()
+    }
+
+    /// The small line under its name in the main list, and whether it's a
+    /// warning; nil when how many instances are running says enough.
+    public func rowNote(_ harness: Harness) -> (text: String, alert: Bool)? {
+        if ["unfinished", "broken"].contains(state) { return (GovernedAgent.label(self), true) }
+        if state == "off" { return (GovernedAgent.label(self), false) }
+        if state == "waiting" && harness.running == 0 { return ("The guard is off", false) }
+        return harness.instances == 0 ? ("No tool calls yet", false) : nil
     }
 }
 

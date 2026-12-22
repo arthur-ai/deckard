@@ -11,7 +11,7 @@ ColumnLayout {
   required property var feed          // LiveFeed
   signal openGuarded(string eventId)
 
-  property string agentFilter: "all"  // all | claude | codex
+  property string agentFilter: "all"  // all | claude | codex | another agent's catalog id
   property string showFilter: "all"   // all | guarded
   property bool paused: false
 
@@ -19,6 +19,19 @@ ColumnLayout {
   readonly property var rows: feed.calls.filter(function(c) {
     return (root.agentFilter === "all" || c.agent === root.agentFilter) && (root.showFilter === "all" || c.guard !== null)
   })
+
+  // The other agents in the list, and the picked one even once its calls have
+  // left it. Kept as text so a refresh doesn't disturb the open menu.
+  property string pickedName: ""
+  readonly property string othersText: {
+    var names = {}
+    if (["all", "claude", "codex"].indexOf(agentFilter) === -1) names[agentFilter] = pickedName
+    feed.calls.forEach(function(c) { if (c.agentName) names[c.agent] = c.agentName })
+    return JSON.stringify(Object.keys(names).sort().map(function(id) { return { value: id, label: names[id] } }))
+  }
+  readonly property var agentOptions: [{ value: "all", label: strings.t("live.allAgents") },
+                                       { value: "claude", label: "Claude Code" },
+                                       { value: "codex", label: "Codex" }].concat(JSON.parse(othersText))
 
   spacing: Style.space(16)
 
@@ -76,11 +89,12 @@ ColumnLayout {
     Dropdown {
       Layout.preferredWidth: Math.max(Style.space(150), root.width * 0.18)
       showLabel: false
-      options: [{ value: "all", label: strings.t("live.allAgents") },
-                { value: "claude", label: "Claude Code" },
-                { value: "codex", label: "Codex" }]
+      options: root.agentOptions
       value: root.agentFilter
-      onChanged: function(value) { root.agentFilter = value }
+      onChanged: function(value) {
+        root.pickedName = root.agentOptions.filter(function(o) { return o.value === value }).map(function(o) { return o.label })[0] || value
+        root.agentFilter = value
+      }
     }
     Segmented {
       options: [{ value: "all", label: strings.t("live.all") }, { value: "guarded", label: strings.t("live.guarded") }]

@@ -12,7 +12,7 @@ Item {
   property bool active: false
   property int interval: 2000
   // One agent's calls only (an id from `collect.py --agents`), one harness's
-  // (claude or codex), or everyone's.
+  // (claude, codex or another agent the guard is in), or everyone's.
   property string agent: ""
   property var calls: []
   property real generatedAt: 0
@@ -45,12 +45,13 @@ Item {
     return {
       id: text(c.id, 80),
       ts: Math.max(0, Math.min(Number(c.ts) || 0, 1e15)),
-      agent: oneOf(c.agent, ["claude", "codex"], "other"),
+      agent: /^[a-z0-9][a-z0-9-]{0,39}$/.test(String(c.agent)) ? String(c.agent) : "other",
+      agentName: text(c.agentName, 80),
       tool: text(c.tool, 80),
       category: oneOf(c.category, ["read", "run", "edit", "other"], "other"),
       text: text(c.text, 300),
       project: text(c.project, 300),
-      status: oneOf(c.status, ["running", "done", "failed", "blocked", "unknown"], "unknown"),
+      status: oneOf(c.status, ["running", "done", "failed", "blocked", "allowed", "unknown"], "unknown"),
       agentId: text(c.agentId, 120),
       guard: outcome ? { outcome: outcome, event: /^[0-9]{10,16}-[0-9a-z]{1,12}$/.test(String(g.event)) ? String(g.event) : "",
                          rule: text(g.rule, 80) } : null

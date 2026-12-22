@@ -153,7 +153,7 @@ struct Sidebar: View {
 
             Spacer()
             statusCard
-            Text(verbatim: "Reads the logs in ~/.claude and ~/.codex. Agents run unchanged.")
+            Text(verbatim: "Reads the logs in ~/.claude and ~/.codex. Other agents you govern are listed from Deckard's own hook.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

@@ -95,7 +95,7 @@ final class LiveModel: ObservableObject {
     static let agentCalls = LiveModel()
 
     /// One agent's calls only (an id from `collect.py --agents`), one harness's
-    /// (claude or codex), or everyone's.
+    /// (claude, codex or another agent the guard is in), or everyone's.
     var agent: String? {
         didSet {
             guard agent != oldValue else { return }
@@ -110,7 +110,7 @@ final class LiveModel: ObservableObject {
     /// Calls that arrived since the previous refresh, to flash once.
     @Published private(set) var fresh: Set<String> = []
     @Published var paused = false { didSet { schedule() } }
-    @Published var agentFilter = "all"     // all | claude | codex
+    @Published var agentFilter = "all"     // all | claude | codex | another agent's id
     @Published var guardedOnly = false
 
     private var active = false
@@ -121,6 +121,12 @@ final class LiveModel: ObservableObject {
 
     var rows: [LiveCall] {
         calls.filter { (agentFilter == "all" || $0.agent == agentFilter) && (!guardedOnly || $0.guardOutcome != nil) }
+    }
+
+    /// The other agents in the list, and the picked one even once its calls have left it.
+    var otherAgents: [String] {
+        Set(calls.filter { !$0.agentName.isEmpty }.map(\.agent) + [agentFilter])
+            .subtracting(["all", "claude", "codex"]).sorted()
     }
 
     func setActive(_ active: Bool) {
@@ -187,7 +193,7 @@ final class WindowModel: ObservableObject {
     @Published var page: Page = .live
     /// Where the guarded-action page's Back goes.
     @Published private(set) var returnPage: Page = .activity
-    /// The harness on the harness page: claude | codex.
+    /// The harness on the harness page: claude | codex | another agent's id.
     @Published private(set) var harnessId = "claude"
     /// The instance picked there, or "" for all of them.
     @Published private(set) var instanceId = ""

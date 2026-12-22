@@ -17,7 +17,7 @@ Item {
   property var shell: null
   property bool closingFromHost: false
   property string page: "live"         // live | activity | swarm | agents | harness | protected | guarded
-  property string harnessId: "claude"  // the harness on the harness page: claude | codex
+  property string harnessId: "claude"  // the harness on the harness page: claude | codex | another agent's id
   property string instanceId: ""       // the instance picked there, or "" for all
   property string returnPage: "activity"   // where the detail page's Back goes
 
@@ -51,7 +51,8 @@ Item {
   // instances picked ("claude:…").
   function openAgent(id) {
     id = String(id).slice(0, 200)
-    root.harnessId = id.split(":")[0] === "codex" ? "codex" : "claude"
+    var harness = id.split(":")[0]
+    root.harnessId = harness === "codex" || guardState.agents[harness] ? harness : "claude"
     root.instanceId = id.indexOf(":") === -1 ? "" : id
     root.go("harness")
   }
@@ -275,6 +276,7 @@ Item {
                 Layout.fillWidth: true
                 agents: agentsFeed
                 feed: agentFeed
+                guard: guardState
                 harnessId: root.harnessId
                 instanceId: root.instanceId
                 onPick: function(id) { root.instanceId = id }

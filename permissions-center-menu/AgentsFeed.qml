@@ -32,7 +32,7 @@ Item {
     n = n || {}
     return {
       id: text(n.id, 120),
-      agent: oneOf(n.agent, ["claude", "codex"], "other"),
+      agent: /^[a-z0-9][a-z0-9-]{0,39}$/.test(String(n.agent)) ? String(n.agent) : "other",
       kind: oneOf(n.kind, ["session", "subagent", "run"], "session"),
       label: text(n.label, 80),
       detail: text(n.detail, 160),

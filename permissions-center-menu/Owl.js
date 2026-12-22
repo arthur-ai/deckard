@@ -65,6 +65,24 @@ function agentName(strings, agent) {
     : !agent || agent === "other" ? strings.t("agent.other") : agent      // another agent the guard is in: its name
 }
 
+// Claude Code and Codex keep their own colours; every other agent shares one.
+function agentColor(agent, colors) {
+  return agent === "codex" ? colors.warning : agent === "claude" ? colors.accent : colors.foreground
+}
+
+// The other agents that belong in the main list with Claude Code and Codex:
+// those the person chose to govern, even while a step is left or the hook has
+// gone (their row says so), and those found here that run Claude Code's hooks.
+function governed(agents, found) {
+  var ids = {}
+  ;(found || []).forEach(function(a) { ids[a.id] = true })
+  return Object.keys(agents).filter(function(id) {
+    var a = agents[id]
+    if (id === "claude" || id === "codex") return false      // always there, governed or not
+    return a.through ? a.state === "through" && !a.partly && ids[id] === true : ["on", "waiting", "unfinished", "broken"].indexOf(a.state) !== -1
+  }).sort()
+}
+
 // "Claude Code tried to read" / "Codex wanted to edit · you allowed it" / "Claude Code read"
 function sentence(strings, item) {
   var who = agentName(strings, item.agent)

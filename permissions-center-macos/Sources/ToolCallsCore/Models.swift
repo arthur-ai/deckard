@@ -218,10 +218,11 @@ public struct LiveCall: Equatable, Identifiable {
     public let category: String       // read | run | edit | other
     public let text: String
     public let project: String
-    public let status: String         // running | done | failed | blocked | unknown
+    public let status: String         // running | done | failed | blocked | allowed | unknown
     public let guardOutcome: String?  // block | ask | flag
     public let guardEvent: String     // the guard event's id, for its detail page
     public let guardRule: String
+    public var agentName: String = "" // another agent's name; "" for Claude Code and Codex
     public var agentId: String = ""   // the agent that made it, as `--agents` names it
 
     /// "mcp__ccd_turn__update_plan" reads as "update_plan".
@@ -243,20 +244,21 @@ public struct LiveCall: Equatable, Identifiable {
             let g = c["guard"] as? [String: Any]
             let outcome = Clean.outcome(g?["outcome"])
             let event = Clean.text(g?["event"], max: 40)
-            let agent = Clean.text(c["agent"], max: 10)
+            let agent = Clean.agent(c["agent"])
             let category = Clean.text(c["category"], max: 10)
             let status = Clean.text(c["status"], max: 10)
             var call = LiveCall(
                 id: id, ts: Clean.ms(c["ts"]),
-                agent: ["claude", "codex"].contains(agent) ? agent : "other",
+                agent: agent,
                 tool: Clean.text(c["tool"], max: 80),
                 category: ["read", "run", "edit", "other"].contains(category) ? category : "other",
                 text: Clean.text(c["text"], max: 300),
                 project: Clean.text(c["project"], max: 300),
-                status: ["running", "done", "failed", "blocked", "unknown"].contains(status) ? status : "unknown",
+                status: ["running", "done", "failed", "blocked", "allowed", "unknown"].contains(status) ? status : "unknown",
                 guardOutcome: outcome,
                 guardEvent: event.range(of: "^[0-9]{10,16}-[0-9a-z]{1,12}$", options: .regularExpression) != nil ? event : "",
                 guardRule: Clean.text(g?["rule"], max: 80))
+            call.agentName = Clean.text(c["agentName"], max: 80)
             call.agentId = Clean.text(c["agentId"], max: 120)
             return call
         }
@@ -264,6 +266,12 @@ public struct LiveCall: Equatable, Identifiable {
 }
 
 enum Clean {
+    /// "claude", "codex" or another agent's catalog id; anything else is "other".
+    static func agent(_ value: Any?) -> String {
+        let id = text(value, max: 41)
+        return id.range(of: "^[a-z0-9][a-z0-9-]{0,39}$", options: .regularExpression) != nil ? id : "other"
+    }
+
     /// A non-negative whole number, like ToolStats.qml's count().
     static func count(_ value: Any?, cap: Double = 100_000_000) -> Int {
         let number: Double
@@ -588,7 +596,7 @@ public struct GuardStatus: Equatable {
     public let drafters: [String: Bool]
     /// The pre-made policies and how much of each is in force.
     public var policies: [PremadePolicy] = []
-    /// The other agents the guard can be in, by catalog id.
+    /// The agents the guard can be in: "claude", "codex" and the others by catalog id.
     public var agents: [String: GovernedAgent] = [:]
 
     public static let drafterNames = ["api", "claude", "codex"]

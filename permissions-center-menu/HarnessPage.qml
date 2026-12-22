@@ -5,14 +5,15 @@ import qs.Commons as Commons
 import qs.Ui
 import "Owl.js" as Owl
 
-// One harness (Claude Code or Codex): its totals, its instances (the running
+// One harness (Claude Code, Codex or another agent the guard is in): its totals, its instances (the running
 // ones, or every one in the window), then its tool calls, live. Picking an
 // instance shows more about it and keeps only its calls in the table.
 ColumnLayout {
   id: root
   required property var agents        // AgentsFeed
   required property var feed          // LiveFeed set to this harness or instance
-  property string harnessId: "claude" // claude | codex
+  required property var guard         // GuardState
+  property string harnessId: "claude" // claude | codex | another agent's catalog id
   property string instanceId: ""      // the picked instance, or "" for all
   signal back()
   signal pick(string id)              // an instance's id, or ""
@@ -25,7 +26,10 @@ ColumnLayout {
   property real now: Date.now()
 
   readonly property color fg: Commons.Color.foreground
-  readonly property string name: Owl.agentName(strings, harnessId)
+  // How the guard is in it; null until that's known, and for Codex when it isn't installed.
+  readonly property var about: guard.agents[harnessId] || null
+  readonly property bool base: harnessId === "claude" || harnessId === "codex"   // has a row, governed or not
+  readonly property string name: about ? about.name : Owl.agentName(strings, harnessId)
   readonly property var harness: Owl.harness(harnessId, agents.agents)
   readonly property var mine: agents.agents.filter(function(n) { return n.agent === root.harnessId })
   readonly property var instance: instanceId ? agents.find(instanceId) : null
@@ -55,7 +59,7 @@ ColumnLayout {
   onHarnessIdChanged: { runningOnly = true; showFilter = "all"; paused = false }
   onInstanceIdChanged: paused = false
 
-  function agentColor(id) { return id === "codex" ? Commons.Color.warning : Commons.Color.accent }
+  function agentColor(id) { return Owl.agentColor(id, Commons.Color) }
   function number(n) { return Commons.I18n.formatNumber(n) }
   function clock(ts) {
     if (!ts) return "—"
@@ -79,6 +83,13 @@ ColumnLayout {
     font.capitalization: Font.AllUppercase
     font.letterSpacing: 0.5
     elide: Text.ElideRight
+  }
+  component Note: Txt {
+    Layout.fillWidth: true
+    Layout.preferredWidth: 0
+    wrapMode: Text.Wrap
+    opacity: 0.6
+    font.pixelSize: Style.font.bodySmall
   }
   // A small labelled value about the harness or an instance.
   component Fact: ColumnLayout {
@@ -161,6 +172,37 @@ ColumnLayout {
       Fact { label: strings.t("agents.sessions"); value: root.number(root.harness.instances) }
       Fact { label: strings.t("agents.subagents"); value: root.number(root.harness.subagents) }
       Fact { label: strings.t("agents.col.calls"); value: root.number(root.harness.calls) }
+    }
+  }
+
+  // ---- how the guard is in it
+  Card {
+    visible: !!root.about
+    Layout.fillWidth: true
+    implicitWidth: 0
+    spacing: Style.space(6)
+    Note { text: root.about ? strings.t(root.base && root.about.state === "off" ? "govern.about.released" : "govern.about." + root.about.state) : ""; opacity: 0.85 }
+    Note { visible: text !== "" && (root.about.state === "unfinished" || root.harness.calls === 0); text: root.about && root.about.step && ["broken", "off"].indexOf(root.about.state) === -1 ? strings.t("govern.step").arg(root.about.step) : "" }
+    Note { visible: !!root.about && !root.about.canAsk; text: strings.t("govern.cantAsk") }
+    Note { visible: text !== ""; text: root.about ? root.about.note : "" }
+    Note { visible: text !== ""; text: root.guard.error === "output" ? strings.t("govern.failed") : root.guard.error; color: Commons.Color.urgent; opacity: 1 }
+    RowLayout {
+      visible: !!root.about && !root.about.through
+      spacing: Style.space(8)
+      Button {
+        visible: !!root.about && ["broken", "off"].indexOf(root.about.state) !== -1
+        text: strings.t(root.about && root.about.state === "off" ? "govern.button" : "govern.again")
+        bordered: true
+        enabled: !root.guard.busy
+        onClicked: root.guard.run(["govern", root.harnessId])
+      }
+      Button {
+        visible: !!root.about && root.about.state !== "off"
+        text: strings.t("govern.stop")
+        bordered: true
+        enabled: !root.guard.busy
+        onClicked: { root.guard.run(["ungovern", root.harnessId]); if (!root.base) root.back() }
+      }
     }
   }
 

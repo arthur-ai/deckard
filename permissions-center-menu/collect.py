@@ -27,6 +27,9 @@ Prints one JSON object on stdout.
                              which of them are running now
   collect.py --swarm [--minutes 60]
                              the agents active lately and the messages between them
+
+--agents and --live also list the other agents the guard is in, from the calls
+its hook keeps in ~/.local/state/agent-guard/calls.jsonl.
 """
 
 import json
@@ -1007,14 +1010,93 @@ def agent_id(agent, path):
     return "codex:" + str(codex_meta(path).get("id") or path.stem)
 
 
+# The guard's hook keeps a line for each call of the other agents it is in.
+OTHER_AGENT = re.compile(r"[a-z0-9][a-z0-9-]{0,39}\Z")
+
+
+def governed_calls(since, only=None):
+    """Their calls after `since`, oldest first, as {ts (seconds), id, agent,
+    name, node, tool, category, text, cwd, session, process, outcome}. `only`:
+    an agent, or one of its sessions."""
+    out = []
+    for path in (GUARD_STATE / "calls.jsonl.1", GUARD_STATE / "calls.jsonl"):
+        for call in lines(path, b'"agent"') if path.exists() else []:
+            if not isinstance(call, dict) or not isinstance(call.get("ts"), (int, float)) or call["ts"] / 1000 < since:
+                continue
+            agent = str(call.get("agent"))
+            if agent in ("claude", "codex") or not OTHER_AGENT.match(agent) or not EVENT_ID.match(str(call.get("id"))):
+                continue
+            process = call.get("process")
+            process = (process[0], str(process[1])) if isinstance(process, list) and len(process) == 2 and \
+                isinstance(process[0], int) and process[0] > 1 else None
+            session = str(call.get("session") or "") or (str(process[0]) if process else "all")
+            node = short(agent + ":" + session, 120)
+            if only and only not in (agent, node):
+                continue
+            out.append({"ts": call["ts"] / 1000, "id": call["id"], "agent": agent, "name": clean_name(call.get("agentName"), agent),
+                        "node": node, "tool": clean_name(call.get("tool")),
+                        "category": call["category"] if call.get("category") in CATEGORIES else "other",
+                        "text": str(call.get("text") or ""), "cwd": str(call.get("cwd") or ""), "session": session,
+                        "process": process, "outcome": call["outcome"] if call.get("outcome") in OUTCOMES else ""})
+    return out
+
+
+def alive(processes):
+    """Which of these (pid, when it started) are still running."""
+    if Path("/proc/self/stat").exists():
+        def start(pid):
+            try:
+                return Path("/proc/%d/stat" % pid).read_text().rsplit(")", 1)[1].split()[19]
+            except (OSError, IndexError):
+                return None
+        return {p for p in processes if start(p[0]) == p[1]}
+    if not processes:
+        return set()
+    try:
+        listed = subprocess.run(["/bin/ps", "-o", "pid=,lstart=", "-p", ",".join(str(p[0]) for p in processes)],
+                                env={"LC_ALL": "C"}, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=4)
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    rows = (line.split(None, 1) for line in listed.stdout.decode("utf-8", "replace").splitlines())
+    now = {(int(r[0]), " ".join(r[1].split())) for r in rows if len(r) == 2}
+    return processes & now
+
+
+def governed_nodes(since):
+    """One node per session of those agents, in the shape swarm() gives."""
+    now, nodes, process_of = time.time(), {}, {}
+    for call in governed_calls(since):
+        n = nodes.setdefault(call["node"], {
+            "id": call["node"], "agent": call["agent"], "kind": "session", "label": "", "detail": "", "model": "",
+            "project": "", "parent": "", "firstTs": int(call["ts"] * 1000), "calls": 0, "finished": False, "messages": 0})
+        n["calls"] += 1
+        n["lastTs"] = int(call["ts"] * 1000)
+        if call["cwd"].startswith("/"):
+            n["project"] = tidy_path(call["cwd"])
+        n["label"] = short(n["project"].rstrip("/").split("/")[-1] or call["name"], 80)
+        process_of[call["node"]] = call["process"]
+    living = alive({p for p in process_of.values() if p})
+    taken = set()
+    for n in sorted(nodes.values(), key=lambda n: -n["lastTs"]):
+        process, recent = process_of[n["id"]], now - n["lastTs"] / 1000 < SWARM_ACTIVE
+        # One process can go through many sessions: its latest is the open one.
+        n["running"] = (process in living and (process not in taken or recent)) if process else recent
+        n["active"] = n["running"] and recent
+        taken.add(process)
+    return sorted(nodes.values(), key=lambda n: -n["lastTs"])[:MAX_AGENTS]
+
+
 def live_calls(limit=MAX_LIVE, only=None):
     """The newest tool calls across agents, or of `only`: one agent's id, or a
-    harness (claude or codex)."""
+    harness (claude, codex or another agent the guard is in)."""
     now = time.time()
     since = now - (AGENT_DAYS * 86400 if only else LIVE_HOURS * 3600)
     logs = [("claude", p) for p in recent_jsonl(claude_roots(), since)] + \
            [("codex", p) for p in recent_jsonl(codex_roots(), since)]
-    if only in ("claude", "codex"):
+    others = governed_calls(since, only)[-limit:] if not only or only.split(":")[0] not in ("claude", "codex") else []
+    if only and only.split(":")[0] not in ("claude", "codex"):
+        logs = []
+    elif only in ("claude", "codex"):
         logs = [(a, p) for a, p in logs if a == only]
     elif only:
         # Claude Code ids name their file; Codex ones are read from each log.
@@ -1091,7 +1173,22 @@ def live_calls(limit=MAX_LIVE, only=None):
             "agentId": short(ids.setdefault(call["agentId"], agent_id(call["agent"], call["agentId"])), 120),
             "guard": guard,
         })
-    return {"generatedAt": int(now * 1000), "calls": out}
+    events = {e["id"]: e for e in read_events(others[0]["ts"] - 60)} if any(c["outcome"] for c in others) else {}
+    for call in others:
+        event = events.get(call["id"])
+        rule = rule_of(event) if event else {}
+        out.append({
+            "id": call["agent"] + ":" + call["id"], "ts": int(call["ts"] * 1000), "agent": call["agent"], "agentName": call["name"],
+            "tool": call["tool"], "category": call["category"],
+            "text": tidy_path(call["text"]) if call["text"].startswith("/") else short(call["text"]) or "",
+            "project": tidy_path(call["cwd"]) if call["cwd"].startswith("/") else "", "session": call["session"],
+            # The hook sees a call only before it runs, so how it went isn't known.
+            "status": "blocked" if call["outcome"] == "block" else "allowed", "agentId": call["node"],
+            "guard": {"outcome": call["outcome"], "event": event["id"] if event else "",
+                      "rule": rule.get("name") or rule.get("pattern") or ""} if call["outcome"] else None,
+        })
+    out.sort(key=lambda c: -c["ts"])
+    return {"generatedAt": int(now * 1000), "calls": out[:limit]}
 
 
 # ------------------------------------------------------------------ swarm
@@ -1570,7 +1667,8 @@ def main():
         mark_running(graph["nodes"])
         for n in graph["nodes"]:
             n["messages"] = messages.get(n["id"], 0)
-        json.dump({"generatedAt": graph["generatedAt"], "hours": hours, "agents": graph["nodes"]}, sys.stdout)
+        nodes = (governed_nodes(time.time() - hours * 3600) + graph["nodes"])[:MAX_AGENTS]
+        json.dump({"generatedAt": graph["generatedAt"], "hours": hours, "agents": nodes}, sys.stdout)
         return
     if "--live" in args:
         only = args[args.index("--agent") + 1] if "--agent" in args[:-1] else None

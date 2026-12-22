@@ -15,7 +15,7 @@ struct LivePage: View {
             }
             Text(verbatim: live.failed && live.calls.isEmpty
                  ? "Couldn't read the agents' logs."
-                 : "Every tool call Claude Code and Codex make, newest first. Click a row to see all of it.")
+                 : "Every tool call Claude Code, Codex and the agents you govern make, newest first. Click a row to see all of it.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -25,6 +25,7 @@ struct LivePage: View {
                     Text(verbatim: "All agents").tag("all")
                     Text(verbatim: "Claude Code").tag("claude")
                     Text(verbatim: "Codex").tag("codex")
+                    ForEach(live.otherAgents, id: \.self) { id in Text(verbatim: harnessName(id)).tag(id) }
                 }
                 .pickerStyle(.menu)
                 .labelsHidden()
@@ -139,7 +140,7 @@ struct LiveRow: View {
             if showAgent {
                 HStack(spacing: 5) {
                     RoundedRectangle(cornerRadius: 2).fill(Theme.agentColor(call.agent)).frame(width: 7, height: 7)
-                    Text(verbatim: instance ?? (call.agent == "claude" ? "Claude" : Words.agentName(call.agent))).lineLimit(1)
+                    Text(verbatim: instance ?? (call.agent == "claude" ? "Claude" : call.agentName.isEmpty ? Words.agentName(call.agent) : call.agentName)).lineLimit(1)
                 }
                 .frame(width: instance == nil ? 90 : 150, alignment: .leading)
             }
@@ -200,6 +201,7 @@ struct LiveRow: View {
             case "running": Text(verbatim: "Running").font(.callout).foregroundColor(.accentColor)
             case "failed": Text(verbatim: "Failed").font(.callout).foregroundColor(Theme.flagged)
             case "blocked": Text(verbatim: "Blocked").font(.callout).foregroundColor(Theme.flagged)
+            case "allowed": Text(verbatim: "Allowed").font(.callout).foregroundStyle(.secondary)
             case "done": Text(verbatim: "Done").font(.callout).foregroundStyle(.secondary)
             default: Text(verbatim: "No answer").font(.callout).foregroundStyle(.secondary)
             }
