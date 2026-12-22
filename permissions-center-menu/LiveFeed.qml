@@ -11,7 +11,8 @@ Item {
 
   property bool active: false
   property int interval: 2000
-  // One agent's calls only (an id from `collect.py --agents`), or everyone's.
+  // One agent's calls only (an id from `collect.py --agents`), one harness's
+  // (claude or codex), or everyone's.
   property string agent: ""
   property var calls: []
   property real generatedAt: 0
@@ -29,7 +30,8 @@ Item {
     return url.indexOf("file://") === 0 ? decodeURIComponent(url.slice(7)) : url
   }
 
-  function refresh() { if (!proc.running) proc.running = true }
+  property string asked: ""            // the agent the running request is for
+  function refresh() { if (!proc.running) { asked = agent; proc.running = true } }
 
   function text(value, limit) {
     return typeof value === "string" ? value.slice(0, limit) : ""
@@ -68,11 +70,13 @@ Item {
 
   Process {
     id: proc
-    command: root.agent ? ["python3", "-I", root.scriptPath, "--live", "--agent", root.agent]
+    onRunningChanged: if (!running && root.asked !== root.agent && root.active) Qt.callLater(root.refresh)
+    command: root.asked ? ["python3", "-I", root.scriptPath, "--live", "--agent", root.asked]
                         : ["python3", "-I", root.scriptPath, "--live"]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
+        if (root.asked !== root.agent) return      // the filter changed meanwhile
         var parsed = null
         try { parsed = JSON.parse(text) } catch (e) { parsed = null }
         if (!parsed || !Array.isArray(parsed.calls)) { root.failed = true; return }

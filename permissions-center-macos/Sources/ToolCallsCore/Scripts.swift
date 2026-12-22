@@ -147,7 +147,8 @@ public enum Scripts {
     }
 
     /// One guarded action's detail: `collect.py --event <id>`.
-    /// The newest tool calls, for the live table: everyone's, or one agent's.
+    /// The newest tool calls, for the live table: everyone's, one
+    /// harness's (claude or codex), or one agent's.
     public static func live(agent: String? = nil) async -> ScriptResult {
         await ScriptRunner.run(Paths.python, ["-I", Paths.script("collect.py"), "--live"] + (agent.map { ["--agent", $0] } ?? []),
                                environment: Paths.environment)

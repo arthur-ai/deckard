@@ -1,8 +1,8 @@
 import SwiftUI
 import ToolCallsCore
 
-/// Every agent Deckard has seen: `collect.py --agents` every five seconds
-/// while the Agents page or an agent's page shows.
+/// The agents Deckard has seen and which are running: `collect.py --agents`
+/// every five seconds while the Agents page or a harness's page shows.
 @MainActor
 final class AgentsModel: ObservableObject {
     static let shared = AgentsModel()
@@ -11,8 +11,6 @@ final class AgentsModel: ObservableObject {
     @Published private(set) var loaded = false
     @Published private(set) var failed = false
     @Published var hours = 24 { didSet { refresh() } }
-    @Published var agentFilter = "all"     // all | claude | codex
-    @Published var kindFilter = "all"      // all | session | subagent | run
 
     private var running = false
     private var timer: Timer?
@@ -46,12 +44,10 @@ final class AgentsModel: ObservableObject {
         }
     }
 
-    /// The table's rows: grouped under their sessions when showing every
-    /// kind, a flat list when filtered to one.
-    var rows: [(node: SwarmNode, depth: Int)] {
-        let picked = agents.filter { (agentFilter == "all" || $0.agent == agentFilter) && (kindFilter == "all" || $0.kind == kindFilter) }
-        if kindFilter == "all" { return AgentList.grouped(picked) }
-        return picked.sorted { $0.lastTs > $1.lastTs }.map { (node: $0, depth: 0) }
+    /// One row per harness, those with running instances first.
+    var harnesses: [Harness] {
+        ["claude", "codex"].map { Harness(id: $0, agents: agents) }
+            .sorted { ($0.running, $0.lastTs) > ($1.running, $1.lastTs) }
     }
 
     func agent(_ id: String) -> SwarmNode? { agents.first { $0.id == id } }
@@ -72,9 +68,11 @@ enum Ago {
 }
 
 func agentStatus(_ node: SwarmNode) -> String {
-    node.active ? "Working" : node.finished ? "Finished" : "Idle"
+    node.active ? "Working" : node.running ? "Idle" : node.kind == "session" ? "Closed" : "Finished"
 }
 
+/// The coding agents Deckard watches, one row each, with how many instances
+/// are running now.
 struct AgentsPage: View {
     @EnvironmentObject private var model: AgentsModel
     @EnvironmentObject private var window: WindowModel
@@ -85,7 +83,7 @@ struct AgentsPage: View {
                 TitleBlock(title: "Agents",
                            subtitle: model.failed && !model.loaded
                                ? "Couldn't read the agents' logs."
-                               : "Every agent Deckard has seen: Claude Code and Codex sessions, the subagents they started, and runs of one agent by another. Click one to see what it did.")
+                               : "The coding agents Deckard watches and how many of each are running now. Click one to see its instances and what they did.")
                 Spacer()
                 Picker("", selection: $model.hours) {
                     Text(verbatim: "24 hours").tag(24)
@@ -95,42 +93,14 @@ struct AgentsPage: View {
                 .labelsHidden()
                 .frame(width: 180)
             }
-            HStack(spacing: 12) {
-                Picker("", selection: $model.agentFilter) {
-                    Text(verbatim: "All agents").tag("all")
-                    Text(verbatim: "Claude Code").tag("claude")
-                    Text(verbatim: "Codex").tag("codex")
-                }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                .frame(width: 150)
-                Picker("", selection: $model.kindFilter) {
-                    Text(verbatim: "All").tag("all")
-                    Text(verbatim: "Sessions").tag("session")
-                    Text(verbatim: "Subagents").tag("subagent")
-                    Text(verbatim: "Runs").tag("run")
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 320)
-                Spacer()
-            }
             // "Last action" counts up while the page is open.
             TimelineView(.periodic(from: .now, by: 15)) { timeline in
                 VStack(spacing: 0) {
-                    TableHeader(columns: [("Agent", nil), ("Type", 100), ("Tool calls", 80), ("Status", 80), ("Last action", 110)])
-                    let rows = model.rows
-                    if rows.isEmpty && model.loaded {
+                    TableHeader(columns: [("Agent", nil), ("Running", 80), ("Sessions", 80), ("Tool calls", 80), ("Last action", 110)])
+                    ForEach(model.loaded ? model.harnesses : []) { harness in
                         Divider()
-                        Text(verbatim: model.agents.isEmpty ? "No agents ran in this time." : "No agents match these filters.")
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(12)
-                    }
-                    ForEach(rows, id: \.node.id) { row in
-                        Divider()
-                        AgentRow(node: row.node, depth: row.depth, now: timeline.date)
-                            .onTapGesture { window.openAgent(row.node.id) }
+                        HarnessRow(harness: harness, now: timeline.date)
+                            .onTapGesture { window.openAgent(harness.id) }
                     }
                 }
                 .card(padding: 0)
@@ -139,60 +109,76 @@ struct AgentsPage: View {
     }
 }
 
-struct AgentRow: View {
-    let node: SwarmNode
-    let depth: Int
+struct HarnessRow: View {
+    let harness: Harness
     let now: Date
     @State private var hovering = false
-
-    private var secondLine: String {
-        node.kind == "session" ? node.detail : kindName(node.kind) + (node.detail.isEmpty ? "" : " · " + node.detail)
-    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Circle().fill(Theme.agentColor(node.agent)).frame(width: 8, height: 8)
-                    .opacity(node.active ? 1 : 0.55)
+                Circle().fill(Theme.agentColor(harness.id)).frame(width: 8, height: 8)
+                    .opacity(harness.running > 0 ? 1 : 0.4)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: node.label).font(.callout.weight(node.kind == "session" ? .semibold : .regular)).lineLimit(1)
-                    if !secondLine.isEmpty {
-                        Text(verbatim: secondLine).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
+                    Text(verbatim: Words.agentName(harness.id)).fontWeight(.semibold)
+                    Text(verbatim: harness.running == 0 ? "Not running"
+                         : "\(Fmt.number(harness.working)) working · \(Fmt.number(harness.running - harness.working)) idle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
-            .padding(.leading, CGFloat(depth) * 14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(verbatim: Words.agentName(node.agent)).font(.callout).lineLimit(1).frame(width: 100, alignment: .leading)
-            Text(verbatim: Fmt.number(node.calls)).font(.callout).monospacedDigit().frame(width: 80, alignment: .trailing)
-            Text(verbatim: agentStatus(node))
-                .font(.callout)
-                .foregroundStyle(node.active ? Color.accentColor : Color.secondary)
+            Text(verbatim: Fmt.number(harness.running))
+                .fontWeight(.semibold)
+                .foregroundColor(harness.running > 0 ? .accentColor : .secondary)
                 .frame(width: 80, alignment: .leading)
-            Text(verbatim: Ago.text(node.lastTs, now: now)).font(.callout).lineLimit(1).frame(width: 110, alignment: .leading)
+            Text(verbatim: Fmt.number(harness.instances)).frame(width: 80, alignment: .leading)
+            Text(verbatim: Fmt.number(harness.calls)).frame(width: 80, alignment: .leading)
+            Text(verbatim: Ago.text(harness.lastTs, now: now)).lineLimit(1).frame(width: 110, alignment: .leading)
         }
+        .monospacedDigit()
         .padding(.horizontal, 12)
-        .padding(.vertical, 7)
+        .padding(.vertical, 9)
         .background(Color.primary.opacity(hovering ? 0.04 : 0))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
     }
 }
 
-/// One agent: what it is at the top, then its own tool calls, live.
-struct AgentPage: View {
+/// One harness: its totals, its instances (the running ones, or every one in
+/// the window), then its tool calls, live. Picking an instance shows more
+/// about it and keeps only its calls in the table.
+struct HarnessPage: View {
     @EnvironmentObject private var model: AgentsModel
     @EnvironmentObject private var window: WindowModel
     @ObservedObject private var calls = LiveModel.agentCalls
+    @State private var runningOnly = true
 
-    private var node: SwarmNode {
-        model.agent(window.agentId) ?? SwarmNode(id: window.agentId, agent: "other", label: "This agent")
+    private var mine: [SwarmNode] { model.agents.filter { $0.agent == window.harnessId } }
+
+    /// The picked one stays listed even when it isn't running.
+    private var instances: [(node: SwarmNode, depth: Int)] {
+        AgentList.grouped(mine.filter { !runningOnly || $0.running || $0.id == window.instanceId })
+    }
+
+    /// "running", or the hours to list instances from.
+    private var scope: Binding<String> {
+        Binding(get: { runningOnly ? "running" : String(model.hours) },
+                set: { value in
+                    runningOnly = value == "running"
+                    if let hours = Int(value), hours != model.hours { model.hours = hours }
+                })
+    }
+
+    private var emptyText: String {
+        if !calls.loaded { return "" }
+        if model.agent(window.instanceId)?.kind == "run" {
+            return "This run left no log of its own, so its tool calls can't be shown."
+        }
+        return calls.calls.isEmpty ? "No tool calls in the last 30 days." : "No tool calls match these filters."
     }
 
     var body: some View {
-        let node = self.node
-        let parent = node.parent.isEmpty ? nil : model.agent(node.parent)
-        let children = model.agents.filter { $0.parent == node.id }.sorted { $0.firstTs < $1.firstTs }
         VStack(alignment: .leading, spacing: 16) {
             Button {
                 window.open(.agents)
@@ -206,50 +192,37 @@ struct AgentPage: View {
             .buttonStyle(.link)
 
             TimelineView(.periodic(from: .now, by: 15)) { timeline in
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 10) {
-                        Circle().fill(Theme.agentColor(node.agent)).frame(width: 12, height: 12)
-                        Text(verbatim: node.label).font(.title2.bold()).lineLimit(1)
+                VStack(alignment: .leading, spacing: 16) {
+                    summary(now: timeline.date)
+                    HStack {
+                        Text(verbatim: "Instances").font(.headline)
                         Spacer()
-                        Text(verbatim: agentStatus(node))
-                            .foregroundStyle(node.active ? Color.accentColor : Color.secondary)
-                            .fontWeight(node.active ? .semibold : .regular)
-                    }
-                    Text(verbatim: Words.agentName(node.agent) + " " + kindName(node.kind).lowercased()
-                         + (node.detail.isEmpty ? "" : " · " + node.detail))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 10) {
-                        GridRow {
-                            fact("Last action", Ago.text(node.lastTs, now: timeline.date))
-                            fact("First seen", node.firstTs > 0 ? Fmt.pattern("EEE d MMM HH:mm", ms: node.firstTs) : "—")
-                            fact("Tool calls", Fmt.number(node.calls))
-                            fact("Messages", Fmt.number(node.messages))
+                        Picker("", selection: scope) {
+                            Text(verbatim: "Running").tag("running")
+                            Text(verbatim: "24 hours").tag("24")
+                            Text(verbatim: "7 days").tag("168")
                         }
-                        GridRow {
-                            if !node.model.isEmpty { fact("Model", node.model) }
-                            if !node.project.isEmpty { fact("Project", node.project).gridCellColumns(2) }
-                            if let parent = parent {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    label("Started by")
-                                    Button(parent.label) { window.openAgent(parent.id) }.buttonStyle(.link)
-                                }
-                            }
-                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .frame(width: 260)
                     }
-                    .padding(.top, 4)
-                    if !children.isEmpty {
-                        label(Fmt.plural(children.count, "Started %1 agent", "Started %1 agents"))
-                        FlowChips(nodes: Array(children.prefix(40))) { window.openAgent($0) }
-                    }
+                    instanceTable(now: timeline.date)
                 }
-                .card()
             }
 
             HStack(spacing: 12) {
-                Text(verbatim: "Its tool calls").font(.headline)
+                Text(verbatim: "Tool calls").font(.headline)
                 LiveIndicator(paused: calls.paused)
                 Spacer()
+                Picker("", selection: Binding(get: { window.instanceId }, set: { window.pick($0) })) {
+                    Text(verbatim: "All instances").tag("")
+                    ForEach(instances, id: \.node.id) { item in
+                        Text(verbatim: optionText(item.node)).tag(item.node.id)
+                    }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .frame(width: 220)
                 Picker("", selection: $calls.guardedOnly) {
                     Text(verbatim: "All").tag(false)
                     Text(verbatim: "Guarded").tag(true)
@@ -263,47 +236,135 @@ struct AgentPage: View {
                     Label(calls.paused ? "Resume" : "Pause", systemImage: calls.paused ? "play.fill" : "pause.fill")
                 }
             }
-            CallTable(rows: calls.rows, fresh: calls.fresh,
-                      emptyText: node.kind == "run" ? "This run left no log of its own, so its tool calls can't be shown."
-                          : calls.calls.isEmpty ? "No tool calls from this agent in the last 30 days." : "No tool calls match these filters.",
-                      showAgent: false)
+            CallTable(rows: calls.rows, fresh: calls.fresh, emptyText: emptyText,
+                      showAgent: window.instanceId.isEmpty,
+                      names: Dictionary(mine.map { ($0.id, $0.label) }, uniquingKeysWith: { first, _ in first }))
         }
     }
 
-    private func label(_ text: String) -> some View {
-        Text(verbatim: text.uppercased()).font(.caption2.bold()).kerning(0.5).foregroundStyle(.secondary)
+    /// Tells apart instances that share a folder name.
+    private func optionText(_ node: SwarmNode) -> String {
+        if !node.detail.isEmpty { return node.label + " · " + String(node.detail.prefix(40)) }
+        return node.kind == "session" ? node.label + " · " + Fmt.pattern("EEE HH:mm", ms: node.firstTs) : node.label
     }
 
-    private func fact(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            label(title)
-            Text(verbatim: value).font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+    private func summary(now: Date) -> some View {
+        let harness = Harness(id: window.harnessId, agents: model.agents)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Circle().fill(Theme.agentColor(harness.id)).frame(width: 12, height: 12)
+                Text(verbatim: Words.agentName(harness.id)).font(.title2.bold())
+                Spacer()
+                Text(verbatim: harness.running > 0 ? "\(Fmt.number(harness.running)) running" : "Not running")
+                    .fontWeight(harness.running > 0 ? .semibold : .regular)
+                    .foregroundColor(harness.running > 0 ? .accentColor : .secondary)
+            }
+            HStack(alignment: .top, spacing: 16) {
+                AgentFact(title: "Last action", value: Ago.text(harness.lastTs, now: now))
+                AgentFact(title: "Working now", value: Fmt.number(harness.working))
+                AgentFact(title: "Sessions", value: Fmt.number(harness.instances))
+                AgentFact(title: "Subagents", value: Fmt.number(harness.subagents))
+                AgentFact(title: "Tool calls", value: Fmt.number(harness.calls))
+            }
         }
+        .card()
+    }
+
+    private func instanceTable(now: Date) -> some View {
+        VStack(spacing: 0) {
+            TableHeader(columns: [("Instance", nil), ("Tool calls", 80), ("Status", 80), ("Last action", 110)])
+            if instances.isEmpty && model.loaded {
+                Divider()
+                Text(verbatim: runningOnly
+                     ? "No \(Words.agentName(window.harnessId)) instance is running. Pick 24 hours or 7 days to see earlier ones."
+                     : "None ran in this time.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+            }
+            ForEach(instances, id: \.node.id) { item in
+                Divider()
+                InstanceRow(node: item.node, depth: item.depth, picked: item.node.id == window.instanceId, now: now)
+            }
+        }
+        .card(padding: 0)
     }
 }
 
-/// The agents another one started, as chips that open their pages.
-struct FlowChips: View {
-    let nodes: [SwarmNode]
-    let open: (String) -> Void
+struct InstanceRow: View {
+    @EnvironmentObject private var model: AgentsModel
+    @EnvironmentObject private var window: WindowModel
+    let node: SwarmNode
+    let depth: Int
+    let picked: Bool
+    let now: Date
+    @State private var hovering = false
+
+    private var secondLine: String {
+        node.kind == "session" ? node.detail : kindName(node.kind) + (node.detail.isEmpty ? "" : " · " + node.detail)
+    }
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), alignment: .leading)], alignment: .leading, spacing: 6) {
-            ForEach(nodes) { node in
-                Button {
-                    open(node.id)
-                } label: {
-                    HStack(spacing: 6) {
-                        Circle().fill(Theme.agentColor(node.agent)).frame(width: 7, height: 7).opacity(node.active ? 1 : 0.55)
-                        Text(verbatim: node.label).font(.caption).lineLimit(1)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 12) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Circle().fill(Theme.agentColor(node.agent)).frame(width: 8, height: 8)
+                        .opacity(node.running ? 1 : 0.4)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: node.label).fontWeight(node.kind == "session" ? .semibold : .regular).lineLimit(1)
+                        if !secondLine.isEmpty {
+                            Text(verbatim: secondLine).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(Color.primary.opacity(0.05)))
-                    .overlay(Capsule().stroke(Color.primary.opacity(0.12)))
                 }
-                .buttonStyle(.plain)
+                .padding(.leading, CGFloat(depth) * 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(verbatim: Fmt.number(node.calls)).monospacedDigit().frame(width: 80, alignment: .leading)
+                Text(verbatim: agentStatus(node))
+                    .foregroundColor(node.active ? .accentColor : .secondary)
+                    .frame(width: 80, alignment: .leading)
+                Text(verbatim: Ago.text(node.lastTs, now: now)).lineLimit(1).frame(width: 110, alignment: .leading)
+            }
+            .font(.callout)
+            .contentShape(Rectangle())
+            .onTapGesture { window.pick(picked ? "" : node.id) }
+            if picked {
+                HStack(alignment: .top, spacing: 16) {
+                    if !node.project.isEmpty { AgentFact(title: "Project", value: node.project) }
+                    if !node.model.isEmpty { AgentFact(title: "Model", value: node.model) }
+                    AgentFact(title: "First seen", value: node.firstTs > 0 ? Fmt.pattern("EEE d MMM HH:mm", ms: node.firstTs) : "—")
+                    AgentFact(title: "Messages", value: Fmt.number(node.messages))
+                    if let parent = model.agent(node.parent) {
+                        AgentFact(title: "Started by", value: parent.label + " · " + Words.agentName(parent.agent)) {
+                            window.openAgent(parent.id)
+                        }
+                    }
+                }
+                .padding(.leading, CGFloat(depth) * 14 + 16)
             }
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(picked ? Color.accentColor.opacity(0.1) : Color.primary.opacity(hovering ? 0.04 : 0))
+        .onHover { hovering = $0 }
+    }
+}
+
+/// A small labelled value; with an action, a link.
+struct AgentFact: View {
+    let title: String
+    let value: String
+    var action: (() -> Void)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: title.uppercased()).font(.caption2.bold()).kerning(0.5).foregroundStyle(.secondary)
+            if let action = action {
+                Button(action: action) { Text(verbatim: value).font(.callout) }.buttonStyle(.link)
+            } else {
+                Text(verbatim: value).font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

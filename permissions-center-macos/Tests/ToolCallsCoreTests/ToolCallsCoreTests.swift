@@ -486,6 +486,22 @@ final class AgentListTests: XCTestCase {
         XCTAssertEqual(grouped.map(\.depth), [0, 0, 1, 2, 0])
     }
 
+    func testHarnessCountsRunningInstancesButNotSubagents() {
+        let agents = AgentList.parse(["agents": [
+            ["id": "claude:a", "agent": "claude", "kind": "session", "running": true, "active": true, "calls": 3, "lastTs": 10],
+            ["id": "claude:b", "agent": "claude", "kind": "session", "running": true, "calls": 1, "lastTs": 30],
+            ["id": "claude:c", "agent": "claude", "kind": "session", "calls": 2, "lastTs": 20],
+            ["id": "claude:agent:d", "agent": "claude", "kind": "subagent", "running": true, "active": true, "calls": 4, "parent": "claude:a"],
+            ["id": "codex:e", "agent": "codex", "kind": "session", "calls": 9],
+        ]])
+        let claude = Harness(id: "claude", agents: agents)
+        XCTAssertEqual([claude.running, claude.working, claude.instances, claude.subagents, claude.calls], [2, 1, 3, 1, 10])
+        XCTAssertEqual(claude.lastTs, 30)
+        XCTAssertEqual(Harness(id: "codex", agents: agents).running, 0)
+        XCTAssertEqual(Harness.of("codex:e"), "codex")
+        XCTAssertEqual(Harness.of("claude:agent:d"), "claude")
+    }
+
     func testLiveCallsCarryTheirAgent() {
         let calls = LiveCall.parseList(["calls": [["id": "t1", "ts": 1, "agentId": "claude:agent:a"]]])
         XCTAssertEqual(calls.first?.agentId, "claude:agent:a")

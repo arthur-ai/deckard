@@ -16,8 +16,9 @@ Item {
 
   property var shell: null
   property bool closingFromHost: false
-  property string page: "live"         // live | activity | swarm | agents | agent | protected | guarded
-  property string agentId: ""          // the agent on the agent page
+  property string page: "live"         // live | activity | swarm | agents | harness | protected | guarded
+  property string harnessId: "claude"  // the harness on the harness page: claude | codex
+  property string instanceId: ""       // the instance picked there, or "" for all
   property string returnPage: "activity"   // where the detail page's Back goes
 
   function open(payloadJson) {
@@ -26,7 +27,7 @@ Item {
     try { payload = JSON.parse(payloadJson || "{}") || {} } catch (e) { payload = {} }
     if (["live", "protected", "activity", "swarm", "agents", "guarded"].indexOf(payload.page) !== -1) root.page = payload.page
     else root.page = "live"
-    if (payload.page === "agent" && typeof payload.agent === "string") { root.agentId = payload.agent.slice(0, 200); root.page = "agent" }
+    if (payload.page === "harness" && typeof payload.agent === "string") root.openAgent(payload.agent)
     if (payload.page === "guarded" && typeof payload.event === "string") { detail.eventId = payload.event.slice(0, 40); root.returnPage = "activity" }
     window.visible = true
     toolStats.refresh()
@@ -46,9 +47,13 @@ Item {
     else window.visible = false
   }
 
+  // A harness's page, for the harness itself ("claude") or with one of its
+  // instances picked ("claude:…").
   function openAgent(id) {
-    root.agentId = String(id).slice(0, 200)
-    root.go("agent")
+    id = String(id).slice(0, 200)
+    root.harnessId = id.split(":")[0] === "codex" ? "codex" : "claude"
+    root.instanceId = id.indexOf(":") === -1 ? "" : id
+    root.go("harness")
   }
 
   function go(page) {
@@ -63,12 +68,12 @@ Item {
   ToolStats { id: toolStats }
   AgentsFeed {
     id: agentsFeed
-    active: window.visible && (root.page === "agents" || root.page === "agent")
+    active: window.visible && (root.page === "agents" || root.page === "harness")
   }
   LiveFeed {
     id: agentFeed
-    agent: root.agentId
-    active: window.visible && root.page === "agent" && !agentPage.paused
+    agent: root.instanceId || root.harnessId
+    active: window.visible && root.page === "harness" && !harnessPage.paused
   }
   SwarmFeed {
     id: swarmFeed
@@ -97,7 +102,7 @@ Item {
     property string label: ""
     property string glyph: ""
     property int badge: 0
-    property var also: []              // other pages that count as this one: an agent's page for Agents
+    property var also: []              // other pages that count as this one: a harness's page for Agents
     readonly property bool chosen: root.page === pageName || also.indexOf(root.page) !== -1
       || (root.page === "guarded" && (root.returnPage === pageName || also.indexOf(root.returnPage) !== -1))
     Layout.fillWidth: true
@@ -138,7 +143,7 @@ Item {
       Keys.onPressed: function(event) {
         if (event.key === Qt.Key_Escape) {
           if (root.page === "guarded") root.go(root.returnPage)
-          else if (root.page === "agent") root.go("agents")
+          else if (root.page === "harness") root.go("agents")
           else root.requestClose()
           event.accepted = true
         } else if (event.key === Qt.Key_Q) { root.requestClose(); event.accepted = true }
@@ -185,7 +190,7 @@ Item {
             NavItem { pageName: "live"; label: strings.t("nav.live"); glyph: "󰑮" }
             NavItem { pageName: "activity"; label: strings.t("nav.activity"); glyph: "󰄨"; badge: toolStats.guarded.length }
             NavItem { pageName: "swarm"; label: strings.t("nav.swarm"); glyph: "󱁉" }
-            NavItem { pageName: "agents"; also: ["agent"]; label: strings.t("nav.agents"); glyph: "󰚩" }
+            NavItem { pageName: "agents"; also: ["harness"]; label: strings.t("nav.agents"); glyph: "󰚩" }
             NavItem { pageName: "protected"; label: strings.t("nav.protected"); glyph: "󰒃" }
 
             Item { Layout.fillHeight: true }
@@ -256,15 +261,17 @@ Item {
                 visible: root.page === "agents"
                 Layout.fillWidth: true
                 feed: agentsFeed
-                onOpenAgent: function(id) { root.openAgent(id) }
+                onOpenHarness: function(id) { root.openAgent(id) }
               }
-              AgentPage {
-                id: agentPage
-                visible: root.page === "agent"
+              HarnessPage {
+                id: harnessPage
+                visible: root.page === "harness"
                 Layout.fillWidth: true
                 agents: agentsFeed
                 feed: agentFeed
-                agentId: root.agentId
+                harnessId: root.harnessId
+                instanceId: root.instanceId
+                onPick: function(id) { root.instanceId = id }
                 onBack: root.go("agents")
                 onOpenAgent: function(id) { root.openAgent(id) }
                 onOpenGuarded: function(eventId) { detail.eventId = eventId; root.go("guarded") }
@@ -289,7 +296,7 @@ Item {
                 Layout.fillWidth: true
                 stats: toolStats
                 backLabel: root.returnPage === "live" ? strings.t("nav.live")
-                  : root.returnPage === "agent" ? (agentPage.agent.label || strings.t("nav.agents")) : strings.t("detail.back")
+                  : root.returnPage === "harness" ? harnessPage.name : strings.t("detail.back")
                 onBack: root.go(root.returnPage)
                 onEditRule: function(pattern) { protectedPage.highlightPattern = pattern; root.go("protected") }
               }

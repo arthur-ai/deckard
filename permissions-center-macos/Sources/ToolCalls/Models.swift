@@ -91,20 +91,22 @@ final class StatsModel: ObservableObject {
 @MainActor
 final class LiveModel: ObservableObject {
     static let shared = LiveModel()
-    /// The calls on an agent's page.
+    /// The calls on a harness's page.
     static let agentCalls = LiveModel()
 
-    /// One agent's calls only (an id from `collect.py --agents`), or everyone's.
+    /// One agent's calls only (an id from `collect.py --agents`), one harness's
+    /// (claude or codex), or everyone's.
     var agent: String? {
         didSet {
             guard agent != oldValue else { return }
-            calls = []; fresh = []; known = []; primed = false; guardedOnly = false; paused = false
+            calls = []; fresh = []; known = []; primed = false; loaded = false; paused = false
             if active { refresh() }
         }
     }
 
     @Published private(set) var calls: [LiveCall] = []
     @Published private(set) var failed = false
+    @Published private(set) var loaded = false
     /// Calls that arrived since the previous refresh, to flash once.
     @Published private(set) var fresh: Set<String> = []
     @Published var paused = false { didSet { schedule() } }
@@ -144,6 +146,7 @@ final class LiveModel: ObservableObject {
             let result = await Scripts.live(agent: agent)
             guard agent == self.agent else {
                 running = false
+                if active { refresh() }      // the filter changed meanwhile
                 return
             }
             running = false
@@ -152,8 +155,9 @@ final class LiveModel: ObservableObject {
                 return
             }
             failed = false
+            if !loaded { loaded = true }
             let next = LiveCall.parseList(object)
-            guard next != calls else { return }
+            guard !primed || next != calls else { return }
             let ids = Set(next.map(\.id))
             fresh = primed ? ids.subtracting(known) : []
             known.formUnion(ids)
@@ -169,7 +173,7 @@ enum Page: Equatable {
     case activity
     case swarm
     case agents
-    case agent
+    case harness
     case protected
     case guarded
 }
@@ -183,13 +187,23 @@ final class WindowModel: ObservableObject {
     @Published var page: Page = .live
     /// Where the guarded-action page's Back goes.
     @Published private(set) var returnPage: Page = .activity
-    /// The agent on the agent page.
-    @Published private(set) var agentId = ""
+    /// The harness on the harness page: claude | codex.
+    @Published private(set) var harnessId = "claude"
+    /// The instance picked there, or "" for all of them.
+    @Published private(set) var instanceId = ""
 
+    /// A harness's page, for the harness itself ("claude") or with one of its
+    /// instances picked ("claude:…").
     func openAgent(_ id: String) {
-        agentId = String(id.prefix(200))
-        LiveModel.agentCalls.agent = agentId
-        open(.agent)
+        harnessId = Harness.of(id)
+        LiveModel.agentCalls.guardedOnly = false
+        pick(id.contains(":") ? String(id.prefix(200)) : "")
+        open(.harness)
+    }
+
+    func pick(_ id: String) {
+        instanceId = id
+        LiveModel.agentCalls.agent = id.isEmpty ? harnessId : id
     }
     @Published var showAllPermissions = false
     @Published private(set) var selectedID: String?
@@ -199,12 +213,12 @@ final class WindowModel: ObservableObject {
 
     func open(_ page: Page, event: String? = nil) {
         if page == .guarded && self.page != .guarded {
-            returnPage = [.live, .agent].contains(self.page) ? self.page : .activity
+            returnPage = [.live, .harness].contains(self.page) ? self.page : .activity
         }
         self.page = page
         LiveModel.shared.setActive(page == .live)
-        LiveModel.agentCalls.setActive(page == .agent)
-        AgentsModel.shared.setActive(page == .agents || page == .agent)
+        LiveModel.agentCalls.setActive(page == .harness)
+        AgentsModel.shared.setActive(page == .agents || page == .harness)
         SwarmModel.shared.setActive(page == .swarm)
         if page == .guarded {
             if let event = event {

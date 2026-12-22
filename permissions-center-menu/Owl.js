@@ -96,3 +96,46 @@ function categoryList(categories) {
   var list = ["read", "run", "edit", "other"].map(function(k) { return { key: k, count: Number((categories || {})[k] || 0) } })
   return list.sort(function(a, b) { return b.count - a.count })
 }
+
+// "just now", "5 min ago", "3 hours ago", "2 days ago". `format` writes the number.
+function ago(strings, format, ts, now) {
+  if (!ts) return "—"
+  var minutes = Math.floor(Math.max(0, now - ts) / 60000)
+  if (minutes < 1) return strings.t("agents.ago.now")
+  if (minutes < 60) return strings.tn("swarm.ago.min", minutes).arg(format(minutes))
+  var hours = Math.floor(minutes / 60)
+  if (hours < 48) return strings.tn("swarm.ago.hour", hours).arg(format(hours))
+  var days = Math.floor(hours / 24)
+  return strings.tn("agents.ago.day", days).arg(format(days))
+}
+
+// One harness's instances added up. An instance is a session or a run;
+// subagents live inside one, so they are counted apart.
+function harness(id, agents) {
+  var h = { id: id, running: 0, working: 0, instances: 0, subagents: 0, calls: 0, messages: 0, lastTs: 0 }
+  agents.forEach(function(n) {
+    if (n.agent !== id) return
+    h.calls += n.calls
+    h.messages += n.messages
+    h.lastTs = Math.max(h.lastTs, n.lastTs)
+    if (n.kind === "subagent") { h.subagents++; return }
+    h.instances++
+    if (n.running) h.running++
+    if (n.running && n.active) h.working++
+  })
+  return h
+}
+
+// Most recently active first, each instance followed by the ones it started.
+function grouped(agents) {
+  var sorted = agents.slice().sort(function(a, b) { return b.lastTs - a.lastTs })
+  var ids = {}, kids = {}, out = []
+  sorted.forEach(function(n) { ids[n.id] = true })
+  sorted.forEach(function(n) { if (n.parent && ids[n.parent]) (kids[n.parent] = kids[n.parent] || []).push(n) })
+  function add(n, depth) {
+    out.push(Object.assign({ depth: depth }, n))
+    ;(kids[n.id] || []).forEach(function(k) { add(k, Math.min(depth + 1, 3)) })
+  }
+  sorted.forEach(function(n) { if (!(n.parent && ids[n.parent])) add(n, 0) })
+  return out
+}

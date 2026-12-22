@@ -93,7 +93,7 @@ struct MainWindowView: View {
         case .activity: ActivityPage()
         case .swarm: SwarmPage()
         case .agents: AgentsPage()
-        case .agent: AgentPage()
+        case .harness: HarnessPage()
         case .protected: ProtectedPage()
         case .guarded: GuardedPage()
         }
@@ -144,7 +144,7 @@ struct Sidebar: View {
                 window.open(.swarm)
             }
             SidebarItem(title: "Agents", icon: "cpu",
-                        selected: [.agents, .agent].contains(window.page) || (window.page == .guarded && window.returnPage == .agent)) {
+                        selected: [.agents, .harness].contains(window.page) || (window.page == .guarded && window.returnPage == .harness)) {
                 window.open(.agents)
             }
             SidebarItem(title: "Govern", icon: "lock", selected: window.page == .protected) {

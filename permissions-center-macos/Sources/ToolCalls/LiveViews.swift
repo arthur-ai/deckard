@@ -50,17 +50,25 @@ struct LivePage: View {
     }
 }
 
-/// The table of tool calls on the Tool calls page and on an agent's page.
+/// The table of tool calls on the Tool calls page and on a harness's page.
 struct CallTable: View {
     let rows: [LiveCall]
     let fresh: Set<String>
     let emptyText: String
     var showAgent = true
+    /// Name each call's instance (by agent id) rather than its harness. They're
+    /// named after their project, so this drops the Project column.
+    var names: [String: String]?
     @State private var expanded: Set<String> = []
 
     private var columns: [(String, CGFloat?)] {
         var columns: [(String, CGFloat?)] = [("Time", 70), ("Agent", 90), ("Tool", 110), ("What", nil), ("Project", 120), ("Outcome", 80)]
-        if !showAgent { columns.remove(at: 1) }
+        if !showAgent {
+            columns.remove(at: 1)
+        } else if names != nil {
+            columns[1] = ("Instance", 150)
+            columns.remove(at: 4)
+        }
         return columns
     }
 
@@ -76,7 +84,8 @@ struct CallTable: View {
             }
             ForEach(rows) { call in
                 Divider()
-                LiveRow(call: call, open: expanded.contains(call.id), fresh: fresh.contains(call.id), showAgent: showAgent) {
+                LiveRow(call: call, open: expanded.contains(call.id), fresh: fresh.contains(call.id), showAgent: showAgent,
+                        instance: names.map { $0[call.agentId] ?? call.projectName }) {
                     if expanded.contains(call.id) { expanded.remove(call.id) } else { expanded.insert(call.id) }
                 }
             }
@@ -110,6 +119,8 @@ struct LiveRow: View {
     let open: Bool
     let fresh: Bool
     var showAgent = true
+    /// The instance's name, shown instead of the harness and the project.
+    var instance: String?
     let toggle: () -> Void
     @State private var flash = 0.0
     @State private var hovering = false
@@ -128,9 +139,9 @@ struct LiveRow: View {
             if showAgent {
                 HStack(spacing: 5) {
                     RoundedRectangle(cornerRadius: 2).fill(Theme.agentColor(call.agent)).frame(width: 7, height: 7)
-                    Text(verbatim: call.agent == "claude" ? "Claude" : Words.agentName(call.agent)).lineLimit(1)
+                    Text(verbatim: instance ?? (call.agent == "claude" ? "Claude" : Words.agentName(call.agent))).lineLimit(1)
                 }
-                .frame(width: 90, alignment: .leading)
+                .frame(width: instance == nil ? 90 : 150, alignment: .leading)
             }
             Text(verbatim: call.shortTool)
                 .font(.callout.bold())
@@ -143,12 +154,14 @@ struct LiveRow: View {
                 .truncationMode(.tail)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(verbatim: open ? call.project : call.projectName)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .lineLimit(open ? 4 : 1)
-                .frame(width: 120, alignment: .leading)
-                .help(call.project)
+            if !showAgent || instance == nil {
+                Text(verbatim: open ? call.project : call.projectName)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(open ? 4 : 1)
+                    .frame(width: 120, alignment: .leading)
+                    .help(call.project)
+            }
             outcome.frame(width: 80, alignment: .leading)
         }
         .padding(.horizontal, 12)

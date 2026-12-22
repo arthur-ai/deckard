@@ -44,6 +44,7 @@ Item {
       calls: count(n.calls),
       messages: count(n.messages),
       active: n.active === true,
+      running: n.running === true,
       finished: n.finished === true
     }
   }

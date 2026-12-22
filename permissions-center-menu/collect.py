@@ -20,9 +20,11 @@ Prints one JSON object on stdout.
   collect.py --event ID      one guarded action and the session around it
   collect.py --live          the newest tool calls, one by one, for the live table
   collect.py --live --agent ID
-                             the newest tool calls of one agent (an id from --agents)
+                             the newest tool calls of one agent (an id from --agents),
+                             or of a harness (claude or codex)
   collect.py --agents [--hours 24]
-                             every agent seen: sessions, subagents and runs
+                             every agent seen: sessions, subagents and runs, and
+                             which of them are running now
   collect.py --swarm [--minutes 60]
                              the agents active lately and the messages between them
 """
@@ -30,6 +32,7 @@ Prints one JSON object on stdout.
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from datetime import datetime
@@ -998,12 +1001,15 @@ def agent_id(agent, path):
 
 
 def live_calls(limit=MAX_LIVE, only=None):
-    """The newest tool calls across agents, or of the agent `only` alone."""
+    """The newest tool calls across agents, or of `only`: one agent's id, or a
+    harness (claude or codex)."""
     now = time.time()
     since = now - (AGENT_DAYS * 86400 if only else LIVE_HOURS * 3600)
     logs = [("claude", p) for p in recent_jsonl(claude_roots(), since)] + \
            [("codex", p) for p in recent_jsonl(codex_roots(), since)]
-    if only:
+    if only in ("claude", "codex"):
+        logs = [(a, p) for a, p in logs if a == only]
+    elif only:
         # Claude Code ids name their file; Codex ones are read from each log.
         if only.startswith("claude:"):
             logs = [(a, p) for a, p in logs if a == "claude" and agent_id(a, p) == only]
@@ -1402,6 +1408,134 @@ def swarm(minutes, max_nodes=MAX_SWARM_NODES):
     return {"generatedAt": int(now * 1000), "minutes": minutes, "nodes": out_nodes, "edges": out_edges}
 
 
+def claude_open():
+    """Claude Code sessions with a live process: {id: {cwd, name, status, startTs}},
+    from the file each process keeps in sessions/. None if there's no such folder."""
+    out, known = {}, False
+    for root in claude_roots():
+        folder = root.parent / "sessions"
+        if not folder.is_dir():
+            continue
+        known = True
+        for path in list(folder.glob("*.json"))[:500]:
+            try:
+                data = json.loads(path.read_text())
+                pid = int(data["pid"])
+                session = data["sessionId"]
+                if pid <= 0 or not isinstance(session, str):
+                    continue
+                try:
+                    os.kill(pid, 0)
+                except PermissionError:
+                    pass
+                # The pid may have been reused since: compare when it started.
+                stat = Path("/proc/%d/stat" % pid)
+                if data.get("procStart") and stat.exists() and \
+                        stat.read_text().rsplit(")", 1)[1].split()[19] != str(data["procStart"]):
+                    continue
+            except (OSError, ValueError, KeyError, TypeError, IndexError, OverflowError):
+                continue
+            started = data.get("startedAt")
+            out["claude:" + session] = {
+                "cwd": data["cwd"] if isinstance(data.get("cwd"), str) else "",
+                "name": data["name"] if isinstance(data.get("name"), str) else "",
+                "status": data.get("status"),
+                "startTs": started / 1000 if isinstance(started, (int, float)) else None,
+            }
+    return out if known else None
+
+
+def codex_open():
+    """Codex threads with a live process: a running codex keeps its session log
+    open. {id: log path}, or None where open files can't be listed."""
+    paths = set()
+    if Path("/proc/self/fd").is_dir():
+        for proc in Path("/proc").iterdir():
+            if not proc.name.isdigit():
+                continue
+            try:
+                if not (proc / "comm").read_text().startswith("codex"):
+                    continue
+                for fd in (proc / "fd").iterdir():
+                    try:
+                        paths.add(os.readlink(str(fd)))
+                    except OSError:
+                        continue
+            except OSError:
+                continue
+    else:
+        lsof = next((x for x in ("/usr/sbin/lsof", "/usr/bin/lsof") if os.path.exists(x)), None)
+        if lsof is None:
+            return None
+        try:
+            found = subprocess.run([lsof, "-a", "-c", "codex", "-u", str(os.getuid()), "-Fn"],
+                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=4)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        paths = {line[1:] for line in found.stdout.decode("utf-8", "replace").splitlines() if line.startswith("n")}
+    logs = [Path(p) for p in paths if p.endswith(".jsonl")]
+    return {agent_id("codex", p): p for p in logs if inside(p, codex_roots())}
+
+
+def mark_running(nodes):
+    """Set `running` on each node: a session is running while its process lives,
+    even when it's idle; subagents and runs, while they work. Open sessions
+    too quiet to be in the window are added."""
+    now = time.time()
+    claude, codex = claude_open(), codex_open()
+    by_id = {n["id"]: n for n in nodes}
+    for n in nodes:
+        opened = claude if n["agent"] == "claude" else codex
+        if n["kind"] == "run":
+            n["running"] = not n["finished"] and now - n["lastTs"] / 1000 < 6 * 3600
+            n["active"] = n["running"]
+        elif n["kind"] == "subagent" or opened is None:
+            n["running"] = n["active"]
+        else:
+            n["running"] = n["id"] in opened
+            n["active"] = n["active"] and n["running"]
+    for key, info in (claude or {}).items():
+        n = by_id.get(key)
+        if n is None:
+            session = key[len("claude:"):]
+            last = 0
+            if re.match(r"[0-9a-zA-Z-]+\Z", session):
+                for root in claude_roots():
+                    for path in root.glob("*/" + session + ".jsonl"):
+                        try:
+                            last = max(last, path.stat().st_mtime)
+                        except OSError:
+                            pass
+            n = quiet_node(key, "claude", info["cwd"], info["startTs"] or last or now, last)
+            nodes.append(n)
+        # Claude Code says itself whether it's working or waiting for you.
+        if info["status"] in ("busy", "idle"):
+            n["active"] = info["status"] == "busy"
+        n["detail"] = n["detail"] or short(info["name"], 160)
+    for key, path in (codex or {}).items():
+        if key in by_id:
+            continue
+        meta = codex_meta(path)
+        if meta.get("parent_thread_id") or isinstance(meta.get("source"), dict):
+            continue        # a subagent's thread, not an instance
+        try:
+            last = path.stat().st_mtime
+        except OSError:
+            last = 0
+        cwd = meta.get("cwd") if isinstance(meta.get("cwd"), str) else ""
+        nodes.append(quiet_node(key, "codex", cwd, parse_time(meta.get("timestamp")) or last or now, last))
+
+
+def quiet_node(key, agent, cwd, first, last):
+    folder = cwd.rstrip("/").split("/")[-1]
+    home = str(Path.home())
+    return {"id": short(key, 120), "agent": agent, "kind": "session",
+            "label": short(folder or ("Claude Code" if agent == "claude" else "Codex"), 80), "detail": "", "model": "",
+            "project": short("~" + cwd[len(home):] if cwd == home or cwd.startswith(home + "/") else cwd, 300),
+            "parent": "", "firstTs": int(first * 1000), "lastTs": int(last * 1000),
+            "calls": 0, "active": False, "finished": False, "running": True}
+
+
 def main():
     args = sys.argv[1:]
     if "--swarm" in args:
@@ -1426,6 +1560,7 @@ def main():
         for edge in graph["edges"]:
             for end in (edge["from"], edge["to"]):
                 messages[end] = messages.get(end, 0) + len(edge["events"])
+        mark_running(graph["nodes"])
         for n in graph["nodes"]:
             n["messages"] = messages.get(n["id"], 0)
         json.dump({"generatedAt": graph["generatedAt"], "hours": hours, "agents": graph["nodes"]}, sys.stdout)

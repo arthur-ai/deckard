@@ -19,6 +19,8 @@ public struct SwarmNode: Equatable, Identifiable {
     public let finished: Bool
     /// Messages it sent to or got from another agent (agent lists only).
     public var messages: Int = 0
+    /// Its process is alive, or it's a subagent or run still at work (agent lists only).
+    public var running: Bool = false
 
     public init(id: String, agent: String = "claude", kind: String = "session", label: String = "", detail: String = "",
                 model: String = "", project: String = "", parent: String = "", firstTs: Int64 = 0, lastTs: Int64 = 0,
@@ -46,6 +48,7 @@ extension SwarmNode {
             calls: Clean.count(n["calls"], cap: 10_000_000),
             active: (n["active"] as? Bool) == true, finished: (n["finished"] as? Bool) == true)
         node.messages = Clean.count(n["messages"], cap: 10_000_000)
+        node.running = (n["running"] as? Bool) == true
         return node
     }
 
@@ -55,6 +58,38 @@ extension SwarmNode {
         let ids = Set(nodes.map(\.id))
         for i in nodes.indices where !ids.contains(nodes[i].parent) { nodes[i].parent = "" }
         return nodes
+    }
+}
+
+/// One harness's instances added up. An instance is a session or a run;
+/// subagents live inside one, so they are counted apart.
+public struct Harness: Equatable, Identifiable {
+    public let id: String            // claude | codex
+    public var running = 0
+    public var working = 0
+    public var instances = 0
+    public var subagents = 0
+    public var calls = 0
+    public var lastTs: Int64 = 0
+
+    public init(id: String, agents: [SwarmNode]) {
+        self.id = id
+        for n in agents where n.agent == id {
+            calls += n.calls
+            lastTs = max(lastTs, n.lastTs)
+            if n.kind == "subagent" {
+                subagents += 1
+                continue
+            }
+            instances += 1
+            if n.running { running += 1 }
+            if n.running && n.active { working += 1 }
+        }
+    }
+
+    /// The harness an agent's id belongs to: "codex:…" is Codex's.
+    public static func of(_ agentId: String) -> String {
+        agentId.hasPrefix("codex") ? "codex" : "claude"
     }
 }
 
