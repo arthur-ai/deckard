@@ -111,6 +111,7 @@ struct AgentsPage: View {
     @EnvironmentObject private var model: AgentsModel
     @EnvironmentObject private var window: WindowModel
     @ObservedObject private var discover = DiscoverModel.shared
+    @ObservedObject private var guardModel = GuardModel.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -148,37 +149,55 @@ struct AgentsPage: View {
             if !discover.failure.isEmpty {
                 Text(verbatim: discover.failure).foregroundColor(.red).textSelection(.enabled)
             }
-            if let result = discover.result {
-                FoundAgents(result: result)
+            if discover.result != nil || !GovernedAgent.unseen(guardModel.status?.agents ?? [:], found: []).isEmpty {
+                FoundAgents(result: discover.result)
             }
         }
-        .onAppear { discover.loadLast() }
+        .onAppear {
+            discover.loadLast()
+            guardModel.refresh()
+        }
     }
 }
 
-/// What the last scan found: one row per agent, opening to show what gave it away.
+/// What the last scan found: one row per agent, with whether the guard is in it
+/// and a button to put it there. A row opens to show what gave the agent away.
 struct FoundAgents: View {
-    let result: Discovery
+    let result: Discovery?
+    @ObservedObject private var guardModel = GuardModel.shared
     @State private var openId = ""
+
+    private var governed: [String: GovernedAgent] { guardModel.status?.agents ?? [:] }
+    private var agents: [FoundAgent] {
+        let found = result?.agents ?? []
+        return found + GovernedAgent.unseen(governed, found: found)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(verbatim: "Also on this machine").font(.headline)
-            TimelineView(.periodic(from: .now, by: 15)) { timeline in
-                note("Looked for \(Fmt.number(result.known)) known agents with ai-detection-spec \(result.specVersion), \(Ago.text(result.scannedAt, now: timeline.date)). Deckard doesn't record these agents' tool calls or guard them.")
+            if let result = result {
+                TimelineView(.periodic(from: .now, by: 15)) { timeline in
+                    note("Looked for \(Fmt.number(result.known)) known agents with ai-detection-spec \(result.specVersion), \(Ago.text(result.scannedAt, now: timeline.date)). Govern one to check its tool calls against your rules.")
+                }
+                .padding(.top, 2)
+                .padding(.bottom, 8)
             }
-            .padding(.top, 2)
-            .padding(.bottom, 8)
-            if result.agents.isEmpty {
+            if !guardModel.error.isEmpty {
+                Text(verbatim: guardModel.error).font(.callout).foregroundColor(.red).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 8)
+            }
+            if let result = result, agents.isEmpty {
                 note(result.gaps.isEmpty ? "No other known agents found."
                      : "No other known agents found in the places that could be checked.")
             }
-            ForEach(result.agents) { agent in
+            ForEach(agents) { agent in
                 Divider()
                 row(agent)
                 if openId == agent.id { evidence(agent) }
             }
-            if !result.gaps.isEmpty {
+            if let result = result, !result.gaps.isEmpty {
                 note("Couldn't check: " + result.gaps.joined(separator: ", ") + ".").padding(.top, 8)
             }
         }
@@ -201,14 +220,42 @@ struct FoundAgents: View {
             Spacer()
             if agent.isNew { Chip(text: "NEW", color: .accentColor) }
             Text(verbatim: agent.status).foregroundColor(agent.running ? .accentColor : .secondary)
+            governing(agent).frame(width: 150, alignment: .trailing)
         }
         .padding(.vertical, 8)
         .contentShape(Rectangle())
         .onTapGesture { openId = openId == agent.id ? "" : agent.id }
     }
 
+    /// A Govern button where the guard can go in, else where things stand.
+    @ViewBuilder private func governing(_ agent: FoundAgent) -> some View {
+        let entry = governed[agent.id]
+        if entry?.state == "off" {
+            Button("Govern") { guardModel.run(GuardCommand.govern(agent.id)) }
+                .disabled(guardModel.busy)
+                .help("Check this agent's tool calls against your rules before they run")
+        } else if guardModel.status != nil {
+            Text(verbatim: GovernedAgent.label(entry))
+                .foregroundColor(["broken", "unfinished"].contains(entry?.state ?? "") ? .red
+                                 : ["on", "through"].contains(entry?.state ?? "") ? .accentColor : .secondary)
+        }
+    }
+
     private func evidence(_ agent: FoundAgent) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let entry = governed[agent.id]
+        return VStack(alignment: .leading, spacing: 4) {
+            note(GovernedAgent.about(entry))
+            if let entry = entry {
+                if !entry.canAsk { note("This agent can't stop to ask you, so rules set to ask block instead.") }
+                if !entry.step.isEmpty && ["on", "off", "waiting", "unfinished"].contains(entry.state) { note("To finish: " + entry.step) }
+                if !entry.note.isEmpty { note(entry.note) }
+                if ["on", "waiting", "unfinished", "broken"].contains(entry.state) && !entry.through {
+                    Button(entry.state == "broken" ? "Install again" : "Stop governing") {
+                        guardModel.run(entry.state == "broken" ? GuardCommand.govern(agent.id) : GuardCommand.ungovern(agent.id))
+                    }
+                    .disabled(guardModel.busy)
+                }
+            }
             if agent.traceOnly { note("Only its settings folder was found, so it may have been removed.") }
             ForEach(Array(agent.evidence.enumerated()), id: \.offset) { _, item in note(item.text) }
         }

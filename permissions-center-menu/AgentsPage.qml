@@ -7,11 +7,12 @@ import "Owl.js" as Owl
 
 // The agent harnesses Deckard watches (Claude Code, Codex), one row each with
 // how many instances are running now. Click a row for its instances. Below
-// them, the other agents a scan found on this machine.
+// them, the other agents a scan found on this machine, to put the guard in.
 ColumnLayout {
   id: root
   required property var feed          // AgentsFeed
   required property var discover      // DiscoverFeed
+  required property var guard         // GuardState
   signal openHarness(string id)
 
   property real now: Date.now()
@@ -184,9 +185,11 @@ ColumnLayout {
   }
 
   FoundAgents {
-    visible: !!root.discover.result || root.discover.error !== ""
+    id: found
+    visible: !!root.discover.result || root.discover.error !== "" || found.governedAny
     Layout.fillWidth: true
     feed: root.discover
+    guard: root.guard
     now: root.now
   }
 }

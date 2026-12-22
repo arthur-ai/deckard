@@ -532,6 +532,20 @@ final class DiscoveryTests: XCTestCase {
         XCTAssertTrue(Discovery.failure(["error": "osquery"]).contains("brew install"))
         XCTAssertNotEqual(Discovery.failure(nil), "")
     }
+
+    func testGoverned() {
+        let agents = GuardStatus.parse(["agents": [
+            "pi": ["name": "Pi", "state": "on", "canAsk": true, "through": "", "step": "Restart Pi.", "note": ""],
+            "claude-desktop": ["name": "Claude Desktop", "state": "through", "partly": true, "through": "claude"],
+            "odd": ["name": "Odd", "state": "weird"],
+        ]]).agents
+        XCTAssertEqual(Set(agents.keys), ["pi", "claude-desktop"])
+        XCTAssertEqual(GovernedAgent.label(agents["pi"]), "Governed")
+        XCTAssertEqual(GovernedAgent.label(agents["claude-desktop"]), "Partly governed")
+        XCTAssertEqual(GovernedAgent.label(agents["dia"]), "Can't govern yet")
+        XCTAssertEqual(GovernedAgent.unseen(agents, found: []).map(\.id), ["pi"])
+        XCTAssertEqual(GuardCommand.govern("pi"), ["govern", "pi"])
+    }
 }
 
 final class PremadePolicyTests: XCTestCase {

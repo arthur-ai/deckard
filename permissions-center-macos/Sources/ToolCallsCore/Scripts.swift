@@ -202,6 +202,10 @@ public enum Scripts {
 
 /// apply.py arguments for the commands that take ids.
 public enum GuardCommand {
+    /// Put the hook in another agent, or take it out: `govern pi`.
+    public static func govern(_ id: String) -> [String] { ["govern", id] }
+    public static func ungovern(_ id: String) -> [String] { ["ungovern", id] }
+
     /// Drop live rules: `remove-rule r1,r3`.
     public static func removeRule(_ ids: [String]) -> [String] {
         ["remove-rule", ids.joined(separator: ",")]

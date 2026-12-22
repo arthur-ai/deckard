@@ -1,14 +1,365 @@
 {
-  "about": "How each agent names the parts of a tool call (input, tools) and which answers it understands (deny, ask, allow). REASON is replaced by the explanation. An agent with no ask can't ask the person, so hook.py blocks instead.",
+  "about": "How each agent names the parts of a tool call (input, tools), which answers it understands (deny, ask, allow) and where its hook goes (install). REASON is replaced by the explanation, COMMAND by the command that runs hook.py. An agent with no ask can't ask the person, so hook.py blocks instead. An agent that isn't here can't be governed yet.",
   "agents": {
     "claude": {
       "name": "Claude Code",
       "deny": {"exit": 2, "stderr": "REASON"},
-      "ask": {"exit": 0, "stdout": {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "REASON"}}}
+      "ask": {"stdout": {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "REASON"}}}
     },
     "codex": {
       "name": "Codex",
       "deny": {"exit": 2, "stderr": "REASON"}
+    },
+    "hermes": {
+      "name": "Hermes Agent",
+      "tools": {"edit": ["write_file", "patch"], "read": ["read_file", "search_files"], "run": ["terminal", "process_manage", "execute_code"]},
+      "deny": {"stdout": {"decision": "deny", "reason": "REASON"}},
+      "allow": {"stdout": {"decision": "allow"}},
+      "ask": {"stdout": {"decision": "ask", "reason": "REASON"}},
+      "install": {"env": {"HERMES_HOME": "~/.hermes"}, "files": {"~/.hermes/plugins/deckard-guard/__init__.py": "hermes/__init__.py", "~/.hermes/plugins/deckard-guard/plugin.yaml": "hermes/plugin.yaml"}, "finished": {"file": "~/.hermes/config.yaml", "text": "deckard-guard"}},
+      "step": "Run hermes plugins enable deckard-guard --no-allow-tool-override, then start a new Hermes session. This can remove the comments from Hermes's config.yaml, so copy the file first if you want to keep them.",
+      "note": "Hermes profiles other than the default one aren't covered."
+    },
+    "pi": {
+      "name": "Pi",
+      "tools": {"edit": ["edit", "write"], "read": ["read", "grep", "find", "ls"], "run": ["bash", "powershell"]},
+      "deny": {"stdout": {"decision": "deny", "reason": "REASON"}},
+      "allow": {"stdout": {"decision": "allow"}},
+      "ask": {"stdout": {"decision": "ask", "reason": "REASON"}},
+      "install": {"env": {"PI_CODING_AGENT_DIR": "~/.pi/agent"}, "files": {"~/.pi/agent/extensions/deckard-guard.js": "pi/deckard-guard.js"}},
+      "step": "Type /reload in an open Pi session, or start a new one."
+    },
+    "oh-my-pi": {
+      "name": "Oh My Pi",
+      "tools": {"edit": ["edit", "write", "ast_edit"], "read": ["read", "grep", "glob", "find", "ast_grep", "lsp"], "run": ["bash", "eval", "debug"]},
+      "deny": {"stdout": {"decision": "deny", "reason": "REASON"}},
+      "allow": {"stdout": {"decision": "allow"}},
+      "ask": {"stdout": {"decision": "ask", "reason": "REASON"}},
+      "install": {"env": {"PI_CODING_AGENT_DIR": "~/.omp/agent"}, "files": {"~/.omp/agent/extensions/deckard-guard.js": "oh-my-pi/deckard-guard.js"}},
+      "step": "Start a new session.",
+      "note": "Profiles other than the default one aren't covered."
+    },
+    "openclaw": {
+      "name": "OpenClaw",
+      "tools": {"edit": ["write", "edit", "apply_patch"], "read": ["read", "ls"], "run": ["exec", "process", "code_execution"]},
+      "deny": {"stdout": {"decision": "deny", "reason": "REASON"}},
+      "allow": {"stdout": {"decision": "allow"}},
+      "ask": {"stdout": {"decision": "ask", "reason": "REASON"}},
+      "install": {"env": {"OPENCLAW_STATE_DIR": "~/.openclaw"}, "files": {"~/.openclaw/extensions/deckard-guard/index.mjs": "openclaw/index.mjs", "~/.openclaw/extensions/deckard-guard/openclaw.plugin.json": "openclaw/openclaw.plugin.json"}},
+      "step": "Run openclaw gateway restart, then check openclaw plugins inspect deckard-guard. If your OpenClaw settings list the plugins it may load, add deckard-guard to that list."
+    },
+    "antigravity": {
+      "name": "Antigravity",
+      "input": {"tool_name": "toolCall.name", "tool_input": "toolCall.args", "cwd": ["cwd", "workspacePaths"], "session_id": "conversationId"},
+      "tools": {"edit": ["write_file", "edit_file", "write_to_file", "replace_file_content"], "read": ["read_file", "view_file", "read_resource", "list_resources"], "run": ["run_command", "manage_task", "schedule", "call_mcp_tool"]},
+      "deny": {"stdout": {"decision": "deny", "reason": "REASON"}},
+      "allow": {"stdout": {}},
+      "ask": {"stdout": {"decision": "force_ask", "reason": "REASON"}},
+      "install": {"json": {"file": "~/.gemini/config/hooks.json", "list": ["deckard-agent-guard", "PreToolUse"], "entry": {"matcher": "", "hooks": [{"type": "command", "command": "COMMAND || printf '%s' '{\"decision\":\"deny\",\"reason\":\"The Deckard guard could not run.\"}'", "timeout": 30}]}}},
+      "step": "Start a new session."
+    },
+    "openhands": {
+      "name": "OpenHands",
+      "input": {"cwd": "working_dir"},
+      "tools": {"edit": ["file_editor", "planning_file_editor", "apply_patch", "write_file", "edit"], "read": ["read_file", "list_directory", "grep", "glob"], "run": ["terminal"]},
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "install": {"env": {"OH_PERSISTENCE_DIR": "~/.openhands"}, "json": {"file": "~/.openhands/hooks.json", "list": ["hooks", "PreToolUse"], "entry": {"matcher": "*", "hooks": [{"type": "command", "command": "COMMAND || exit 2", "timeout": 30}]}}},
+      "step": "Start a new conversation.",
+      "note": "A project with its own .openhands/hooks.json replaces this hook there. OpenHands in a sandbox or the cloud isn't covered."
+    },
+    "grok": {
+      "name": "Grok Build",
+      "through": "claude",
+      "host": {"env": ["GROK_HOOK_EVENT"]},
+      "tools": {"edit": ["search_replace", "write", "hashline_edit", "apply_patch", "StrReplace", "Write", "EditNotebook"], "read": ["read_file", "hashline_read", "grep", "list_dir"], "run": ["run_terminal_command", "Shell"]},
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "ask": {"stdout": {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "REASON"}}},
+      "step": "Trust the project's folder in Grok (/hooks-trust). Grok skips hooks in folders it doesn't trust."
+    },
+    "devin-cli": {
+      "name": "Devin CLI",
+      "through": "claude",
+      "host": {"env": ["DEVIN_PROJECT_DIR"]},
+      "input": {"cwd": ["cwd", "$DEVIN_PROJECT_DIR"]},
+      "tools": {"edit": ["edit", "write", "apply_patch", "notebook_edit"], "read": ["read", "grep", "glob", "notebook_read"], "run": ["exec", "write_to_process", "mcp_call_tool"]},
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "step": "Restart Devin."
+    },
+    "craft-agents": {
+      "name": "Craft Agents",
+      "through": "claude",
+      "partly": true,
+      "host": {"env": ["CRAFT_DEBUG"]},
+      "tools": {"edit": ["Edit", "Write", "NotebookEdit"], "read": ["Read", "Grep", "Glob"], "run": ["Bash"]},
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "note": "Only its Claude sessions are covered."
+    },
+    "cline": {
+      "name": "Cline",
+      "tools": {"edit": ["editor", "apply_patch"], "read": ["read_files", "search_codebase"], "run": ["run_commands"]},
+      "deny": {"stdout": {"decision": "deny", "reason": "REASON"}},
+      "allow": {"stdout": {"decision": "allow"}},
+      "install": {"env": {"CLINE_DIR": "~/.cline"}, "files": {"~/.cline/plugins/deckard-agent-guard.js": "cline/deckard-agent-guard.js"}},
+      "step": "Start a new Cline session.",
+      "note": "This covers the Cline command line. It may not cover the editor extensions."
+    },
+    "kilo-code": {
+      "name": "Kilo Code",
+      "tools": {"edit": ["edit", "write", "apply_patch", "notebook_edit"], "read": ["read", "glob", "grep", "semantic_search", "notebook_read"], "run": ["bash", "background_process", "notebook_execute"]},
+      "deny": {"stdout": {"decision": "deny", "reason": "REASON"}},
+      "allow": {"stdout": {"decision": "allow"}},
+      "install": {"env": {"XDG_CONFIG_HOME": "~/.config"}, "files": {"~/.config/kilo/plugin/deckard-agent-guard.js": "kilo-code/deckard-agent-guard.js"}},
+      "step": "Restart Kilo Code and your editor."
+    },
+    "augment": {
+      "name": "Augment",
+      "input": {"session_id": "conversation_id"},
+      "tools": {"edit": ["edit", "write", "str-replace-editor", "save-file", "remove-files"], "read": ["read", "grep", "find", "codebase-retrieval", "view"], "run": ["bash", "launch-process"]},
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "install": {"files": {"~/.augment/hooks/deckard-agent-guard.sh": "augment/deckard-agent-guard.sh"}, "json": {"file": "~/.augment/settings.json", "list": ["hooks", "PreToolUse"], "entry": {"hooks": [{"type": "command", "command": "COMMAND", "timeout": 10000}]}, "script": true}},
+      "step": "Start a new session."
+    },
+    "trae": {
+      "name": "Trae",
+      "tools": {"edit": ["Edit", "Write"], "read": ["Read", "Glob", "Grep", "LS"], "run": ["RunCommand"]},
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "ask": {"stdout": {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "REASON"}}},
+      "install": {"json": {"file": "~/.trae/hooks.json", "list": ["hooks", "PreToolUse"], "entry": {"matcher": "*", "hooks": [{"type": "command", "command": "COMMAND", "timeout": 10}]}, "top": {"version": 1}}},
+      "step": "Turn hooks on in Trae's settings, and set hook commands to run locally."
+    },
+    "junie": {
+      "name": "Junie",
+      "tools": {"edit": ["Edit", "Write", "apply_patch"], "read": ["Read", "Glob", "Grep"], "run": ["Bash", "powershell"]},
+      "deny": {"exit": 2, "stdout": {"decision": "deny", "reason": "REASON"}, "stderr": "REASON"},
+      "ask": {"stdout": {"decision": "ask", "reason": "REASON"}},
+      "install": {"env": {"JUNIE_HOME": "~/.junie"}, "json": {"file": "~/.junie/config.json", "list": ["hooks", "PreToolUse"], "entry": {"hooks": [{"type": "command", "command": "COMMAND", "timeout": 10, "blockOnError": true}]}}},
+      "note": "This covers the Junie command line. It may not cover the IDE plugin."
+    },
+    "codewhale": {
+      "name": "CodeWhale",
+      "fromEnvironment": true,
+      "input": {"tool_name": "DEEPSEEK_TOOL_NAME", "tool_input": "DEEPSEEK_TOOL_ARGS", "cwd": "DEEPSEEK_WORKSPACE", "session_id": "DEEPSEEK_SESSION_ID"},
+      "tools": {"edit": ["write", "edit", "apply_patch", "fim_edit", "write_file", "edit_file", "revert_turn"], "read": ["read", "read_file", "list_dir", "file_search", "grep_files", "read_media", "image_ocr"], "run": ["bash", "Bash", "exec_shell", "Run", "Git", "code_execution", "execute_tools", "tasks", "terminal_run", "terminal/run"]},
+      "deny": {"exit": 2, "stdout": {"decision": "deny", "reason": "REASON"}},
+      "install": {"env": {"CODEWHALE_HOME": "~/.codewhale"}, "block": {"file": "~/.codewhale/config.toml", "table": "hooks", "on": ["hooks", "enabled"], "text": "[hooks]\nenabled = true\n\n[[hooks.hooks]]\nevent = \"tool_call_before\"\nname = \"deckard agent-guard\"\ncommand = \"COMMAND\"\ntimeout_secs = 30\nbackground = false\ncontinue_on_error = false\n", "inTable": "[[hooks.hooks]]\nevent = \"tool_call_before\"\nname = \"deckard agent-guard\"\ncommand = \"COMMAND\"\ntimeout_secs = 30\nbackground = false\ncontinue_on_error = false\n"}},
+      "step": "Start a new session.",
+      "note": "Its sub-agents aren't covered."
+    },
+    "octomind": {
+      "name": "Octomind",
+      "tools": {"edit": ["text_edit", "batch_edit"], "read": ["view", "symbol"], "run": ["shell", "code"]},
+      "deny": {"stdout": {"decision": "deny", "reason": "REASON"}},
+      "allow": {"stdout": {"decision": "allow"}},
+      "install": {"env": {"OCTOMIND_DATA_DIR": "~/.local/share/octomind"}, "needs": "~/.local/share/octomind/config/config.toml", "files": {"~/.local/share/octomind/deckard/deckard_agent_guard.py": "octomind/deckard_agent_guard.py", "~/.local/share/octomind/config/deckard.toml": "octomind/deckard.toml"}},
+      "step": "Restart Octomind."
+    },
+    "reasonix": {
+      "name": "Reasonix",
+      "input": {"tool_name": "toolName", "tool_input": "toolArgs", "session_id": "sessionId"},
+      "tools": {"edit": ["write_file", "edit_file", "multi_edit", "notebook_edit", "move_file", "delete_range", "delete_symbol"], "read": ["read_file", "ls", "glob", "grep", "code_index", "view_image", "read_video"], "run": ["bash", "run_script"]},
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "install": {"env": {"REASONIX_HOME": "~/.reasonix"}, "json": {"file": "~/.reasonix/settings.json", "list": ["hooks", "PreToolUse"], "entry": {"match": "*", "command": "COMMAND", "description": "deckard agent-guard", "timeout": 10000}}},
+      "step": "Start a new session."
+    },
+    "gemini-cli": {
+      "name": "Gemini CLI",
+      "tools": {"edit": ["replace", "write_file"], "read": ["read_file", "read_many_files", "list_directory", "glob", "grep_search"], "run": ["run_shell_command"]},
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "ask": {"stdout": {"decision": "ask", "reason": "REASON", "systemMessage": "REASON"}},
+      "install": {"env": {"GEMINI_CLI_HOME": "~"}, "json": {"file": "~/.gemini/settings.json", "list": ["hooks", "BeforeTool"], "entry": {"matcher": "*", "hooks": [{"name": "deckard-agent-guard", "type": "command", "command": "COMMAND || exit 2", "timeout": 10000}]}}},
+      "step": "Restart Gemini CLI."
+    },
+    "copilot-cli": {
+      "name": "GitHub Copilot CLI",
+      "tools": {"edit": ["Edit", "Write"], "read": ["Read", "Grep", "Glob"], "run": ["Bash", "run_program"]},
+      "deny": {"stdout": {"permissionDecision": "deny", "permissionDecisionReason": "REASON"}},
+      "ask": {"stdout": {"permissionDecision": "ask", "permissionDecisionReason": "REASON"}},
+      "install": {"env": {"COPILOT_HOME": "~/.copilot"}, "json": {"file": "~/.copilot/hooks/deckard-agent-guard.json", "list": ["hooks", "PreToolUse"], "entry": {"type": "command", "command": "COMMAND", "timeoutSec": 10}, "top": {"version": 1}}},
+      "step": "Restart Copilot CLI."
+    },
+    "opencode": {
+      "name": "OpenCode",
+      "tools": {"edit": ["edit", "write", "patch", "apply_patch"], "read": ["read", "grep", "glob"], "run": ["shell", "bash"]},
+      "deny": {"stdout": {"decision": "deny", "reason": "REASON"}},
+      "allow": {"stdout": {"decision": "allow"}},
+      "ask": {"stdout": {"decision": "ask", "reason": "REASON"}},
+      "install": {"env": {"XDG_CONFIG_HOME": "~/.config"}, "files": {"~/.config/opencode/plugins/deckard-agent-guard.js": "opencode/deckard-agent-guard.js"}},
+      "step": "Restart OpenCode.",
+      "note": "OpenCode 1 can't stop to ask you, so rules set to ask block there."
+    },
+    "goose": {
+      "name": "Goose",
+      "input": {"cwd": "working_dir"},
+      "tools": {"edit": ["edit", "write"], "read": ["tree", "read_image"], "run": ["shell"]},
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "install": {"env": {"GOOSE_PATH_ROOT": "~"}, "files": {"~/.agents/plugins/deckard-agent-guard/plugin.json": "goose/plugin.json"}, "json": {"file": "~/.agents/plugins/deckard-agent-guard/hooks/hooks.json", "list": ["hooks", "PreToolUse"], "entry": {"hooks": [{"type": "command", "command": "COMMAND", "timeout": 10, "on_failure": "block"}]}}},
+      "step": "Start a new Goose session."
+    },
+    "amp": {
+      "name": "Amp",
+      "tools": {"edit": ["edit_file", "create_file", "apply_patch"], "read": ["Read"], "run": ["shell_command", "Bash"]},
+      "deny": {"stdout": {"decision": "deny", "reason": "REASON"}},
+      "allow": {"stdout": {"decision": "allow"}},
+      "ask": {"stdout": {"decision": "ask", "reason": "REASON"}},
+      "install": {"env": {"XDG_CONFIG_HOME": "~/.config"}, "files": {"~/.config/amp/plugins/deckard-agent-guard.ts": "amp/deckard-agent-guard.ts"}},
+      "step": "Restart Amp.",
+      "note": "Tools that run on Amp's servers aren't covered."
+    },
+    "factory-droid": {
+      "name": "Factory Droid",
+      "tools": {"edit": ["Edit", "Create", "ApplyPatch"], "read": ["Read", "LS", "Glob", "Grep"], "run": ["Execute"]},
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "install": {"json": {"file": "~/.factory/hooks.json", "list": ["PreToolUse"], "entry": {"hooks": [{"type": "command", "command": "COMMAND", "timeout": 10, "onFailure": "block"}]}, "unless": {"file": "~/.factory/settings.json", "list": ["hooks", "PreToolUse"]}}},
+      "step": "Restart Droid."
+    },
+    "crush": {
+      "name": "Crush",
+      "tools": {"edit": ["edit", "write", "download", "lsp_replace_symbol", "lsp_rename"], "read": ["view", "ls", "glob", "grep"], "run": ["bash"]},
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "install": {"env": {"CRUSH_GLOBAL_CONFIG": "~/.config/crush", "XDG_CONFIG_HOME": "~/.config"}, "json": {"file": "~/.config/crush/crush.json", "list": ["hooks", "PreToolUse"], "entry": {"name": "deckard-agent-guard", "command": "COMMAND", "timeout": 10, "on_error": "deny"}}},
+      "step": "Restart Crush."
+    },
+    "qwen-code": {
+      "name": "Qwen Code",
+      "tools": {"edit": ["edit", "write_file", "notebook_edit"], "read": ["read_file", "list_directory", "glob", "grep_search", "zoom_image"], "run": ["run_shell_command", "monitor", "exec"]},
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "ask": {"stdout": {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "REASON"}}},
+      "install": {"env": {"QWEN_HOME": "~/.qwen"}, "json": {"file": "~/.qwen/settings.json", "list": ["hooks", "PreToolUse"], "entry": {"matcher": "*", "hooks": [{"type": "command", "command": "COMMAND", "name": "deckard-agent-guard", "timeout": 10, "onFailure": "block"}]}}},
+      "step": "Restart Qwen Code."
+    },
+    "kiro-cli": {
+      "name": "Kiro CLI",
+      "tools": {"edit": ["fs_write", "fs_append", "str_replace", "delete_file"], "read": ["read_file", "grep_search"], "run": ["execute_bash"]},
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "install": {"env": {"KIRO_HOME": "~/.kiro"}, "json": {"file": "~/.kiro/hooks/deckard-agent-guard.json", "list": ["hooks"], "entry": {"name": "deckard-agent-guard", "trigger": "PreToolUse", "action": {"type": "command", "command": "COMMAND || exit 2"}, "timeout": 10, "enabled": true}, "top": {"version": "v1"}}},
+      "step": "Start a new session.",
+      "note": "Only sessions on Kiro's V3 engine are covered."
+    },
+    "cursor": {
+      "name": "Cursor",
+      "through": "claude",
+      "host": {"keys": ["cursor_version"]},
+      "tools": {"edit": ["Write", "Delete"], "read": ["Read", "Grep"], "run": ["Shell"]},
+      "deny": {"exit": 2, "stdout": {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "REASON"}, "permission": "deny", "user_message": "REASON", "agent_message": "REASON"}, "stderr": "REASON"},
+      "note": "Cursor does this while Include Third-Party Plugins, Skills, and Other Configs is on in its settings, as it is by default."
+    },
+    "windsurf": {
+      "name": "Devin Desktop",
+      "through": "claude",
+      "partly": true,
+      "tools": {"edit": ["edit", "write", "apply_patch", "notebook_edit"], "read": ["read", "grep", "glob", "notebook_read"], "run": ["exec", "write_to_process"]},
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "note": "Older Windsurf versions with Cascade aren't covered."
+    },
+    "claude-desktop": {
+      "name": "Claude Desktop",
+      "through": "claude",
+      "partly": true,
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "ask": {"stdout": {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "REASON"}}},
+      "note": "Only its Code tab is covered."
+    },
+    "claude-in-chrome": {
+      "name": "Claude in Chrome",
+      "through": "claude",
+      "partly": true,
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "ask": {"stdout": {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "REASON"}}},
+      "note": "It's covered only while Claude Code is driving the browser."
+    },
+    "chatgpt-desktop": {
+      "name": "ChatGPT desktop app",
+      "through": "codex",
+      "partly": true,
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "note": "Only its Codex side is covered."
+    },
+    "muse-code": {
+      "name": "Muse Code",
+      "tools": {"edit": ["edit_file", "write_file", "edit_memory", "add_memory"], "read": ["read_file", "search", "read_memory"], "run": ["bash", "shell", "exec_command", "bash_input", "write_stdin", "monitor", "workflow"]},
+      "deny": {"stdout": {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "REASON"}}},
+      "install": {"env": {"XDG_CONFIG_HOME": "~/.config"}, "json": {"file": "~/.config/muse/settings.json", "list": ["hooks", "PreToolUse"], "entry": {"matcher": ".*", "hooks": [{"type": "command", "command": "COMMAND"}]}, "top": {"schema_version": 1}}},
+      "step": "Start a new session."
+    },
+    "deepseek-harness": {
+      "name": "DeepSeek Harness",
+      "tools": {"edit": ["edit", "write", "apply_patch", "str_replace_editor"], "read": ["read", "read_image", "glob", "grep", "lsp"], "run": ["bash", "pwsh", "run_code", "terminal_open", "terminal_send"]},
+      "deny": {"stdout": {"decision": "deny", "reason": "REASON"}},
+      "allow": {"stdout": {"decision": "allow"}},
+      "ask": {"stdout": {"decision": "ask", "reason": "REASON"}},
+      "install": {"env": {"DSH_HOME": "~/.dsh"}, "files": {"~/.dsh/deckard/deckard-agent-guard.mjs": "deepseek-harness/deckard-agent-guard.mjs"}, "block": {"file": "~/.dsh/cordis.patch.yml", "text": "- insert:\n    - id: deckard-agent-guard\n      name: \"__PLUGIN__\"\n"}},
+      "step": "Restart dsh."
+    },
+    "mistral-vibe": {
+      "name": "Mistral Vibe",
+      "tools": {"edit": ["file_system.edit", "file_system.write_file", "edit", "write_file"], "read": ["file_system.read_file", "read_file", "file_system.grep", "grep"], "run": ["file_system.bash", "bash", "process.start", "process.write"]},
+      "deny": {"stdout": {"decision": "deny", "reason": "REASON"}},
+      "install": {"env": {"VIBE_HOME": "~/.vibe"}, "block": {"file": "~/.vibe/hooks.toml", "text": "[[hooks]]\nname = \"deckard-agent-guard\"\ntype = \"pre_tool\"\ncommand = \"COMMAND\"\ntimeout = 30.0\nstrict = true\n"}},
+      "step": "Start a new session.",
+      "note": "Needs Vibe 2.21 or later."
+    },
+    "kimi-code": {
+      "name": "Kimi Code",
+      "tools": {"edit": ["Edit", "Write"], "read": ["Read", "ReadMediaFile", "Glob", "Grep"], "run": ["Bash"]},
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "install": {"env": {"KIMI_CODE_HOME": "~/.kimi-code"}, "block": {"file": "~/.kimi-code/config.toml", "text": "[[hooks]]\nevent = \"PreToolUse\"\ncommand = \"COMMAND\"\ntimeout = 30\n"}},
+      "step": "Run /reload in an open session, or start a new one."
+    },
+    "codebuddy": {
+      "name": "CodeBuddy Code",
+      "tools": {"edit": ["Edit", "Write", "MultiEdit", "NotebookEdit"], "read": ["Read", "Glob", "Grep", "ListFiles"], "run": ["Bash", "PowerShell"]},
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "ask": {"stdout": {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "REASON"}}},
+      "install": {"env": {"CODEBUDDY_CONFIG_DIR": "~/.codebuddy"}, "json": {"file": "~/.codebuddy/settings.json", "list": ["hooks", "PreToolUse"], "entry": {"matcher": "*", "hooks": [{"type": "command", "command": "COMMAND", "timeout": 30}]}}},
+      "step": "Restart CodeBuddy."
+    },
+    "qoder": {
+      "name": "Qoder CLI",
+      "tools": {"edit": ["Edit", "Write", "NotebookEdit"], "read": ["Read", "Glob", "Grep"], "run": ["Bash"]},
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "ask": {"stdout": {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "REASON"}}},
+      "install": {"env": {"QODER_CONFIG_DIR": "~/.qoder"}, "json": {"file": "~/.qoder/settings.json", "list": ["hooks", "PreToolUse"], "entry": {"hooks": [{"type": "command", "command": "COMMAND", "timeout": 30}]}}},
+      "step": "Restart Qoder and trust the project when it asks."
+    },
+    "letta": {
+      "name": "Letta Code",
+      "tools": {"edit": ["Edit", "Write", "ApplyPatch", "write_artifact_file", "Memory"], "read": ["Read", "Glob", "Grep", "LS", "ReadLSP", "ViewImage", "read_artifact_file"], "run": ["Bash", "exec_command", "write_stdin", "Monitor", "CodeMode", "Workflow"]},
+      "deny": {"stdout": {"decision": "deny", "reason": "REASON"}},
+      "allow": {"stdout": {"decision": "allow"}},
+      "ask": {"stdout": {"decision": "ask", "reason": "REASON"}},
+      "install": {"env": {"LETTA_CONFIG_DIR": "~/.letta"}, "files": {"~/.letta/mods/deckard-agent-guard.mjs": "letta/deckard-agent-guard.mjs"}, "renamed": ["~/.letta/mods", "~/.letta/extensions"]},
+      "step": "Run /reload in Letta Code, or restart it."
+    },
+    "mastracode": {
+      "name": "Mastra Code",
+      "tools": {"edit": ["string_replace_lsp", "ast_smart_edit", "write_file", "delete_file", "mkdir"], "read": ["view", "search_content", "find_files", "file_stat", "lsp_inspect"], "run": ["execute_command"]},
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "install": {"json": {"file": "~/.mastracode/hooks.json", "list": ["PreToolUse"], "entry": {"type": "command", "command": "COMMAND", "timeout": 30000, "description": "deckard agent-guard"}}},
+      "step": "Restart Mastra Code."
+    },
+    "command-code": {
+      "name": "Command Code",
+      "tools": {"edit": ["edit_file", "write_file"], "read": ["read_file", "read_multiple_files", "read_directory", "grep", "glob"], "run": ["shell_command", "monitor_command"]},
+      "deny": {"stdout": {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "REASON"}}},
+      "install": {"json": {"file": "~/.commandcode/settings.json", "list": ["hooks", "PreToolUse"], "entry": {"hooks": [{"type": "command", "command": "COMMAND", "timeout": 30}]}}},
+      "step": "Restart Command Code."
+    },
+    "maki": {
+      "name": "Maki",
+      "tools": {"edit": ["edit", "write", "multiedit", "edit_lines", "insert_lines", "memory"], "read": ["read", "list", "glob", "grep", "index", "view_image"], "run": ["bash", "code_execution", "batch"]},
+      "deny": {"stdout": {"decision": "deny", "reason": "REASON"}},
+      "allow": {"stdout": {"decision": "allow"}},
+      "ask": {"stdout": {"decision": "ask", "reason": "REASON"}},
+      "install": {"env": {"XDG_CONFIG_HOME": "~/.config"}, "files": {"~/.config/maki/lua/deckard_agent_guard.lua": "maki/deckard_agent_guard.lua", "~/.config/maki/plugin.toml": "maki/plugin.toml"}, "block": {"file": "~/.config/maki/init.lua", "text": "require(\"deckard_agent_guard\")\n"}},
+      "step": "Run /reload in Maki, or restart it.",
+      "note": "To check every tool, Deckard's plugin needs all of Maki's plugin permissions. Anything else in your Maki init.lua gets them too."
+    },
+    "minimax-code": {
+      "name": "MiniMax Code",
+      "tools": {"edit": ["edit", "write"], "read": ["read", "glob", "grep"], "run": ["bash"]},
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "ask": {"stdout": {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "REASON"}}},
+      "install": {"env": {"MINIMAX_DATA_DIR": "~/.minimax"}, "json": {"file": "~/.minimax/hooks.json", "list": ["hooks", "PreToolUse"], "entry": {"hooks": [{"type": "command", "command": "COMMAND", "timeout": 10}]}, "top": {"enabled": true}, "on": ["enabled"]}}
     }
   }
 }

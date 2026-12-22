@@ -39,6 +39,7 @@ CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "a
 STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "agent-guard"
 SHARE = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "agent-guard"
 POLICY = CONFIG / "policy.json"
+GOVERNED = CONFIG / "governed.json"                  # other agents, and where their hooks live
 EVENTS = STATE / "events.jsonl"
 
 
@@ -88,16 +89,18 @@ WRITE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch", "wri
 WRITE_WORDS = {"edit", "write", "replace", "patch", "create", "delete", "remove", "move", "rename", "copy",
                "insert", "append", "mkdir", "overwrite", "truncate", "multiedit", "diff"}
 RUN_WORDS = {"bash", "shell", "exec", "execute", "terminal", "command", "powershell", "pwsh"}
-RECURSIVE_TOOLS = {"Grep", "Glob"}
+RECURSIVE_TOOLS = {"Grep", "Glob", "grep", "glob", "grep_search", "search_file_content", "search_files",
+                   "search_codebase", "codebase_search"}
 # Tools that take no file paths: their text (prompts, URLs, todo items) is
 # never read as a path, so mentioning a protected path there is fine.
 NON_FILE_TOOLS = {"WebFetch", "WebSearch", "TodoWrite", "Task", "Agent", "Skill", "AskUserQuestion",
                   "ToolSearch", "ExitPlanMode", "EnterPlanMode", "SendMessage", "ScheduleWakeup",
                   "update_plan", "web_search", "view_image"}
 PATH_KEYS = ("file_path", "notebook_path", "path", "filePath", "file", "directory", "dir", "target",
-             "absolute_path", "target_file", "dir_path", "directory_path", "old_path", "new_path", "source",
-             "destination", "AbsolutePath", "TargetFile", "DirectoryPath", "SearchPath", "SearchDirectory")
-SHELL_KEYS = ("command", "cmd", "CommandLine")
+             "source_path", "destination_path", "absolute_path", "target_file", "targetFile", "target_directory", "dir_path",
+             "directory_path", "old_path", "new_path", "source", "destination", "rename", "Path", "AbsolutePath", "TargetFile", "DirectoryPath", "SearchPath", "SearchDirectory")
+PATH_LISTS = ("files", "paths", "file_paths", "filePaths")
+SHELL_KEYS = ("command", "cmd", "CommandLine", "check")      # check: Octomind's edits can run one after
 WRITE_VERBS = {"rm", "rmdir", "mv", "cp", "tee", "truncate", "chmod", "chown", "ln", "dd", "install",
                "rsync", "shred", "unlink", "touch", "mkdir", "patch"}
 # git commands that change files in the work tree (status, log, diff, grep only read).
@@ -201,6 +204,10 @@ class Rule:
 
 def load_rules():
     rules = [Rule(r) for r in BUILTIN_RULES]
+    if GOVERNED.exists():
+        for path in json.loads(GOVERNED.read_text()).get("paths", []):
+            rules.append(Rule({"id": "builtin-governed", "pattern": str(path), "access": "write", "action": "ask",
+                               "reason": "where agent-guard is hooked into another agent"}))
     if not POLICY.exists():
         return rules, False
     data = json.loads(POLICY.read_text())      # a broken policy raises: fail closed
@@ -359,10 +366,14 @@ def shell_targets(command, cwd):
     return targets, full
 
 
+PATCHED = re.compile(r"^(?:\*\*\* (?:Add|Update|Delete) File: |\*\*\* Move to: |@@:open |--- (?:a/)?|\+\+\+ (?:b/)?)([^\t\n]+)", re.M)
+
+
 def patch_targets(text, cwd):
+    """The files a patch names, in Codex's format, a unified diff or Oh My Pi's."""
     out = []
-    for m in re.finditer(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$", text, re.M):
-        name = (m.group(1) or m.group(2)).strip()
+    for m in PATCHED.finditer(text):
+        name = m.group(1).strip()
         for path in absolutize(name, [cwd]):
             out.append(Target(path, True, False))
     return out
@@ -387,6 +398,26 @@ def tool_words(tool):
     return {w for w in re.split(r"[^A-Za-z0-9]+", name.lower()) if w}
 
 
+def path_values(value, depth=0, named=False):
+    """The strings under a path's key, however deep: {"files": [{"path": "a"}]}."""
+    if depth > 6:
+        return
+    if isinstance(value, str):
+        if named and value and "\n" not in value and len(value) < 4096:
+            yield value[7:] if value.startswith("file://") else value
+            lines = re.sub(r":\d[\d,:+-]*$", "", value)
+            if lines != value:         # "a.py:10-20"
+                yield lines
+            if "|" in value:           # several in one string
+                yield from (v.strip() for v in value.split("|") if v.strip())
+    elif isinstance(value, list):
+        for v in value[:200]:
+            yield from path_values(v, depth + 1, named)
+    elif isinstance(value, dict):
+        for k, v in list(value.items())[:200]:
+            yield from path_values(v, depth + 1, k in PATH_KEYS or k in PATH_LISTS)
+
+
 def collect_targets(tool, tool_input, cwd):
     targets, shell_text = [], ""
     if not isinstance(tool_input, dict):
@@ -394,9 +425,14 @@ def collect_targets(tool, tool_input, cwd):
     kind = category(tool)
     write = kind == "edit"
     recursive = tool in RECURSIVE_TOOLS
-    folder = next((tool_input[k] for k in ("workdir", "Cwd", "cwd") if isinstance(tool_input.get(k), str) and tool_input[k]), cwd)
+    folder = next((tool_input[k] for k in ("workdir", "Cwd", "cwd") + (("directory", "dir_path") if kind == "run" else ())
+                   if isinstance(tool_input.get(k), str) and tool_input[k]), cwd)
 
-    commands = [tool_input[k] for k in SHELL_KEYS if tool_input.get(k)]
+    # Codex sends a patch as the "command": the files it names count, not the text it writes.
+    commands = [tool_input[k] for k in SHELL_KEYS
+                if tool_input.get(k) and not str(tool_input[k]).lstrip().startswith("*** Begin Patch")]
+    if commands and isinstance(tool_input.get("args"), list):
+        commands.append(tool_input["args"])
     if not commands and kind == "run":
         commands = list(walk_strings(tool_input))      # a shell tool whose key we don't know
     for command in commands:
@@ -404,24 +440,26 @@ def collect_targets(tool, tool_input, cwd):
         targets += found
         shell_text += text + "\n"
 
-    for key in PATH_KEYS:
-        value = tool_input.get(key)
-        if isinstance(value, str) and value:
-            if value.startswith("file://"):
-                value = value[7:]
-            for path in absolutize(value, [cwd]):
-                targets.append(Target(path, write, recursive))
-                if tool == "Glob" and isinstance(tool_input.get("pattern"), str):
-                    for found in expand_globs(os.path.join(path, tool_input["pattern"])):
-                        targets.append(Target(found, False, False))
-    if tool in RECURSIVE_TOOLS and not any(isinstance(tool_input.get(k), str) and tool_input.get(k) for k in PATH_KEYS):
+    named = list(path_values(tool_input))
+    for value in named:
+        for path in absolutize(value, [cwd]):
+            targets.append(Target(path, write, recursive))
+            if tool in ("Glob", "glob") and isinstance(tool_input.get("pattern"), str):
+                for found in expand_globs(os.path.join(path, tool_input["pattern"])):
+                    targets.append(Target(found, False, False))
+    if recursive and not named:
         targets.append(Target(cwd, False, True))   # Grep/Glob with no path search the project
 
     recognized = bool(targets) or bool(shell_text)
     for text in walk_strings(tool_input):
-        if "*** Begin Patch" in text:
-            targets += patch_targets(text, cwd)
-            recognized = True
+        if "*** Begin Patch" in text or "patch" in tool_words(tool) or (write and not recognized):
+            patched = patch_targets(text, cwd)
+            targets += patched
+            recognized = recognized or bool(patched)
+    if write and not recognized:
+        # An edit that names its file in a way we don't know: anything in it could be the file.
+        for text in walk_strings(tool_input):
+            targets += body_targets(text, True, True, [cwd])
 
     # Tools we don't know (MCP servers and the like): any path-looking string in
     # their input counts. Known tools are left alone here, so the text an edit
@@ -429,7 +467,8 @@ def collect_targets(tool, tool_input, cwd):
     if tool.startswith("mcp__") or (not recognized and tool not in NON_FILE_TOOLS):
         for text in walk_strings(tool_input):
             text = text.strip()
-            if ("/" in text or text.startswith("~")) and "\n" not in text and len(text) < 1000:
+            pathlike = "/" in text or text.startswith("~") or (kind == "read" and "." in text and " " not in text)
+            if pathlike and "\n" not in text and len(text) < 1000:
                 for path in absolutize(text, [cwd]):
                     targets.append(Target(path, write, False))
     return targets, shell_text
@@ -613,10 +652,22 @@ def host_agent(agents, agent, payload):
 
 
 def dig(payload, path):
-    """payload["toolCall"]["name"] for "toolCall.name"."""
+    """payload["toolCall"]["name"] for "toolCall.name"; "$NAME" is an environment variable."""
+    if path.startswith("$"):
+        return os.environ.get(path[1:])
     for key in path.split("."):
         payload = payload.get(key) if isinstance(payload, dict) else None
     return payload
+
+
+def cut_input(text, tool):
+    """The input of a call too long for the agent to pass on whole. The path
+    usually comes first and survives; without one, or for a command, what was
+    cut could be anything."""
+    found = {k: json.loads(v) for k, v in re.findall(r'"(path|file_path|filePath)"\s*:\s*("(?:[^"\\]|\\.)*")', text)}
+    if not found or category(tool) == "run" or "patch" in tool:
+        raise ValueError("the call is too long to check")
+    return found
 
 
 def read_call(raw, spec):
@@ -632,9 +683,21 @@ def read_call(raw, spec):
         try:
             payload["tool_input"] = json.loads(payload["tool_input"])
         except ValueError:
-            pass                       # free text: checked as it is
+            if payload["tool_input"].endswith("...[truncated]"):
+                payload["tool_input"] = cut_input(payload["tool_input"], str(payload.get("tool_name")))
+            # else free text: checked as it is
     if not payload.get("tool_name"):
         raise ValueError("the call names no tool")
+    if raw.get("toolInputTruncated") and category(str(payload["tool_name"])) != "read":     # Grok
+        raise ValueError("the call is too long to check")
+    tool_input = payload.get("tool_input")
+    if isinstance(tool_input, dict):
+        if isinstance(tool_input.get("Arguments"), dict) and tool_input.get("ToolName"):
+            # Antigravity's one tool for every MCP server: check the tool it calls.
+            payload["tool_name"] = f"mcp__{tool_input.get('ServerName')}__{tool_input['ToolName']}"
+            payload["tool_input"] = tool_input["Arguments"]
+        elif tool_input.get("command") == "view" and category(str(payload["tool_name"])) == "edit":
+            AGENT_TOOLS[payload["tool_name"]] = "read"        # one tool that both views and edits
     return payload
 
 
@@ -661,8 +724,10 @@ def main():
         agent = sys.argv[i + 1] if i + 1 < len(sys.argv) else agent
     spec = CLAUDE
     try:
-        raw = json.loads(sys.stdin.read() or "{}")
+        text = sys.stdin.read()
         agents = load_agents()
+        # Codewhale leaves the message empty and sets environment variables.
+        raw = dict(os.environ) if agents.get(agent, {}).get("fromEnvironment") else json.loads(text or "{}")
         agent = host_agent(agents, agent, raw)
         spec = agents[agent]
         for kind, names in (spec.get("tools") or {}).items():

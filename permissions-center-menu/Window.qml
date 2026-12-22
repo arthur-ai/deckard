@@ -266,6 +266,7 @@ Item {
                 Layout.fillWidth: true
                 feed: agentsFeed
                 discover: discoverFeed
+                guard: guardState
                 onOpenHarness: function(id) { root.openAgent(id) }
               }
               HarnessPage {

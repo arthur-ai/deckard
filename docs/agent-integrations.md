@@ -9,6 +9,19 @@ Researched on 21 December 2026 from official docs and source code. **No agent wa
 1. **"Ask" rules did not stop Codex** (fixed). Codex 0.179.0 rejects a hook's "ask" reply and runs the call; its own test for this is named `unsupported_permission_decision_fails_open`. Deckard now blocks instead when an agent can't ask.
 2. **Edits under unknown tool names got past edit-only rules** (fixed). `hook.py` only knew a few names for an edit, so it missed `search_replace` (Grok), `replace`, `write`, `patch` and `StrReplace`. It now goes by the words in the name.
 3. **Agents name the parts of a call differently.** Antigravity, for one, sends `toolCall.name` and `toolCall.args`. `guard/agents.json` describes this per agent.
+4. **The hook in Claude Code's settings used the matcher `*`** (fixed). Devin reads the same file and treats the matcher as a regular expression, where `*` isn't valid. It is now empty, which matches everything in both.
+
+## What Deckard can govern now
+
+`guard/agents.json` lists 42 agents besides Claude Code and Codex: 34 that **Govern** on the Agents page puts a hook or plugin into, and 8 that already run the hooks in Claude Code's or Codex's settings (some only in part). Everything else shows "Can't govern yet".
+
+This was tested by installing and removing each one in a throwaway home folder and sending the hook the messages each agent's docs or source describe. **None of it has run inside the real agents.** The least certain are Muse Code, Trae, Devin, Amp, Maki and Octomind, whose formats come from docs or other people's code, or whose plugins were only checked for syntax.
+
+Left out on purpose:
+
+- **Kiro IDE**: its docs credit the shared hooks folder to the Kiro CLI only.
+- **Open WebUI**: only an admin's server setting comes close, and it can ask but never block.
+- **Pinvou Agent**: its hook list is built into the app.
 
 ## What registering an agent needs
 

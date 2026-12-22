@@ -5,16 +5,36 @@ import qs.Commons as Commons
 import qs.Ui
 import "Owl.js" as Owl
 
-// What the last scan found: one row per agent, opening to show what gave it away.
+// What the last scan found: one row per agent, with whether the guard is in it
+// and a button to put it there. A row opens to show what gave the agent away.
 Card {
   id: root
   required property var feed        // DiscoverFeed
+  required property var guard       // GuardState
   property real now: Date.now()
   property string openId: ""
 
   readonly property color fg: Commons.Color.foreground
   readonly property var result: feed.result
-  readonly property var agents: result ? result.agents : []
+  // The agents the guard was put in that the scan didn't list, so they can be let go.
+  readonly property var unseen: {
+    var found = (result ? result.agents : []).map(function(a) { return a.id }), out = []
+    for (var id in guard.agents) {
+      var a = guard.agents[id]
+      if (["on", "waiting", "unfinished", "broken"].indexOf(a.state) !== -1 && !a.through && found.indexOf(id) === -1)
+        out.push({ id: id, name: String(a.name).slice(0, 80), type: "", version: "", running: false, traceOnly: false,
+                   isNew: false, unseen: true, evidence: [] })
+    }
+    return out
+  }
+  readonly property bool governedAny: unseen.length > 0
+  readonly property var agents: (result ? result.agents : []).concat(unseen)
+
+  // on | off | waiting | unfinished | broken | through | partly, or none: no way in yet.
+  function governState(id) {
+    var a = guard.agents[id]
+    return !a ? "none" : a.state === "through" && a.partly ? "partly" : a.state
+  }
 
   implicitWidth: 0
   spacing: 0
@@ -46,6 +66,13 @@ Card {
     opacity: 1
   }
   Small {
+    visible: root.guard.error !== ""
+    Layout.bottomMargin: Style.space(8)
+    text: root.guard.error === "output" ? strings.t("govern.failed") : root.guard.error
+    color: Commons.Color.urgent
+    opacity: 1
+  }
+  Small {
     visible: !!root.result && root.agents.length === 0
     text: strings.t(root.result && root.result.gaps.length ? "discover.noneSoFar" : "discover.none")
   }
@@ -56,6 +83,8 @@ Card {
       id: item
       required property var modelData
       readonly property bool open: root.openId === modelData.id
+      readonly property string govern: root.governState(modelData.id)
+      readonly property var about: root.guard.agents[modelData.id] || null
       Layout.fillWidth: true
       spacing: 0
 
@@ -91,7 +120,25 @@ Card {
             font.pixelSize: Style.font.bodySmall
             color: item.modelData.running ? Commons.Color.accent : root.fg
             opacity: item.modelData.running ? 1 : 0.6
-            text: strings.t(item.modelData.running ? "discover.running" : item.modelData.traceOnly ? "discover.traceOnly" : "discover.installed")
+            text: strings.t(item.modelData.unseen ? "discover.unseen" : item.modelData.running ? "discover.running" : item.modelData.traceOnly ? "discover.traceOnly" : "discover.installed")
+          }
+          Item {
+            Layout.alignment: Qt.AlignVCenter
+            implicitWidth: Style.space(170)
+            implicitHeight: Math.max(governText.implicitHeight, governButton.implicitHeight)
+            Txt {
+              id: governText
+              visible: item.govern !== "off"
+              anchors.verticalCenter: parent.verticalCenter
+              width: parent.width
+              horizontalAlignment: Text.AlignRight
+              elide: Text.ElideRight
+              font.pixelSize: Style.font.bodySmall
+              font.bold: item.govern === "on"
+              color: ["broken", "unfinished"].indexOf(item.govern) !== -1 ? Commons.Color.urgent : ["on", "through"].indexOf(item.govern) !== -1 ? Commons.Color.accent : root.fg
+              opacity: item.govern === "none" ? 0.45 : 1
+              text: strings.t("govern.state." + item.govern)
+            }
           }
         }
         MouseArea {
@@ -101,6 +148,17 @@ Card {
           cursorShape: Qt.PointingHandCursor
           onClicked: root.openId = item.open ? "" : item.modelData.id
         }
+        // Over the row's own click area, in the space the row keeps for it.
+        Button {
+          id: governButton
+          visible: item.govern === "off"
+          anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+          text: strings.t("govern.button")
+          tooltipText: strings.t("govern.tooltip")
+          bordered: true
+          enabled: !root.guard.busy
+          onClicked: root.guard.run(["govern", item.modelData.id])
+        }
       }
       ColumnLayout {
         visible: item.open
@@ -108,6 +166,17 @@ Card {
         Layout.leftMargin: Style.space(18)
         Layout.bottomMargin: Style.space(10)
         spacing: Style.space(4)
+        Small { text: item.govern === "none" ? strings.t("govern.none") : strings.t("govern.about." + item.govern); opacity: 0.85 }
+        Small { visible: !!item.about && item.govern !== "none" && !item.about.canAsk; text: strings.t("govern.cantAsk") }
+        Small { visible: !!item.about && item.about.step !== "" && ["on", "off", "waiting", "unfinished"].indexOf(item.govern) !== -1; text: item.about ? strings.t("govern.step").arg(item.about.step) : "" }
+        Small { visible: !!item.about && item.about.note !== ""; text: item.about ? item.about.note : "" }
+        Button {
+          visible: ["on", "waiting", "unfinished", "broken"].indexOf(item.govern) !== -1 && !(item.about && item.about.through)
+          text: strings.t(item.govern === "broken" ? "govern.again" : "govern.stop")
+          bordered: true
+          enabled: !root.guard.busy
+          onClicked: root.guard.run([item.govern === "broken" ? "govern" : "ungovern", item.modelData.id])
+        }
         Small { visible: item.modelData.traceOnly; text: strings.t("discover.traceHint") }
         Repeater {
           model: item.open ? item.modelData.evidence : []

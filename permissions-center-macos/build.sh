@@ -17,6 +17,7 @@ cp "$bin/ToolCalls" "$app/Contents/MacOS/ToolCalls"
 cp "$here/Info.plist" "$app/Contents/Info.plist"
 cp "$scripts/collect.py" "$scripts/discover.py" "$app/Contents/Resources/scripts/"
 cp "$scripts/guard/apply.py" "$scripts/guard/agents.json" "$scripts/guard/hook.py" "$scripts/guard/translate.py" "$app/Contents/Resources/scripts/guard/"
+cp -R "$scripts/guard/plugins" "$app/Contents/Resources/scripts/guard/"
 
 # Ad-hoc signature, enough to run it on this Mac.
 codesign --force --sign - "$app"

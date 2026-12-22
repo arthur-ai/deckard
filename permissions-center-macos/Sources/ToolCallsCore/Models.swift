@@ -588,6 +588,8 @@ public struct GuardStatus: Equatable {
     public let drafters: [String: Bool]
     /// The pre-made policies and how much of each is in force.
     public var policies: [PremadePolicy] = []
+    /// The other agents the guard can be in, by catalog id.
+    public var agents: [String: GovernedAgent] = [:]
 
     public static let drafterNames = ["api", "claude", "codex"]
 
@@ -615,6 +617,7 @@ public struct GuardStatus: Equatable {
                                (name, ((object["drafters"] as? [String: Any])?[name] as? Bool) ?? false)
                            }))
         status.policies = PremadePolicy.parseList(object["policies"])
+        status.agents = GovernedAgent.parse(object["agents"])
         return status
     }
 

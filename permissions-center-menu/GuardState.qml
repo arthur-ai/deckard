@@ -23,6 +23,8 @@ Item {
   readonly property bool enabled: !!(status && status.enabled)
   readonly property var rules: policy && Array.isArray(policy.rules) ? policy.rules : []
   readonly property string home: Quickshell.env("HOME")
+  // The other agents the guard can be in, by catalog id: { name, state, canAsk, through, partly, step, note }.
+  readonly property var agents: status && status.agents && typeof status.agents === "object" ? status.agents : ({})
   // How rules get drafted: "api" (Anthropic SDK in the private venv), "claude" or "codex".
   readonly property string drafter: status && status.drafter ? status.drafter : "api"
   readonly property bool drafterReady: !!(status && status.drafters && status.drafters[drafter])

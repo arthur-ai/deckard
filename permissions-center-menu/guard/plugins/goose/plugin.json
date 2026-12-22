@@ -1,0 +1,5 @@
+{
+  "name": "deckard-agent-guard",
+  "version": "1.0.0",
+  "description": "deckard agent-guard (installed by Deckard; remove it from Deckard's Agents page)"
+}

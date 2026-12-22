@@ -12,6 +12,8 @@
                                  (indexes into its remove list, "0,2")
     apply.py set-key             one JSON line on stdin: {"key": "..."}; empty deletes
     apply.py setup               create the private venv with the Anthropic SDK
+    apply.py govern <id>         install the hook in another agent too (agents.json says how)
+    apply.py ungovern <id>       take it out again
     apply.py set-drafter <api|claude|codex>
                                  how translate.py drafts rules: the Anthropic API, or the
                                  Claude Code or Codex command line the person is signed in to
@@ -53,7 +55,10 @@ ICON_SRC = HOOK_SRC.parent.parent / "owl.svg"
 ICON_DST = SHARE.parent / "icons/hicolor/scalable/apps/agent-guard-symbolic.svg"
 CLAUDE_SETTINGS = Path(os.environ.get("CLAUDE_CONFIG_DIR") or HOME / ".claude") / "settings.json"
 CODEX_HOOKS = Path(os.environ.get("CODEX_HOME") or HOME / ".codex") / "hooks.json"
+GOVERNED = CONFIG / "governed.json"                  # the other agents the person chose: {"agents": [ids]}
+MAC = sys.platform == "darwin"
 MARK = "agent-guard/hook.py"
+FILE_MARK = "deckard agent-guard"                    # in every file that is wholly ours
 
 
 def out(payload, code=0):
@@ -164,7 +169,8 @@ def sync_claude(rules, enabled, applied):
     added = {"deny": [], "ask": []}
     if enabled:
         hooks.setdefault("PreToolUse", []).append(
-            {"matcher": "*", "hooks": [{"type": "command", "command": hook_command("claude"), "timeout": 10}]})
+            # Not "*": Devin runs these hooks too and reads the matcher as a regular expression.
+            {"matcher": "", "hooks": [{"type": "command", "command": hook_command("claude"), "timeout": 10}]})
         deny, ask = claude_rule_strings(rules)
         for kind, new in (("deny", deny), ("ask", ask)):
             for rule in new:
@@ -215,6 +221,343 @@ def hook_registered(path):
     return False
 
 
+# ------------------------------------------------------------------ other agents
+#
+# agents.json describes each one. Its "install" says where the hook goes:
+#   json   an entry for a list inside a settings file the person may also use
+#   block  lines added at the end of such a file (TOML, YAML or Lua), between two marker lines
+#   files  whole files of ours: plugins, or small scripts that start the hook
+# "through" means the agent runs Claude Code's hooks itself: nothing to install.
+
+def agent_specs():
+    return json.loads(AGENTS_SRC.read_text())["agents"]
+
+
+def governed():
+    data = read_json(GOVERNED, {})
+    ids = data.get("agents") if isinstance(data, dict) else None
+    return [i for i in ids if isinstance(i, str)] if isinstance(ids, list) else []
+
+
+def agent_path(install, path):
+    """A path from agents.json here: ~ expanded, and moved if the agent's own
+    variable for its folder is set."""
+    if isinstance(path, dict):
+        path = path["darwin" if MAC else "linux"]
+    for variable, default in (install.get("env") or {}).items():
+        moved = os.environ.get(variable)
+        if moved and (path == default or path.startswith(default + "/")):
+            return Path(moved + path[len(default):])
+    return Path(HOME, path[2:]) if path.startswith("~/") else Path(path)
+
+
+def python():
+    """The Python that runs the hook for other agents: a full path, since some
+    clear the environment first."""
+    if MAC and sys.executable:
+        return sys.executable
+    return "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else "python3"
+
+
+def with_command(value, command):
+    if isinstance(value, dict):
+        return {k: with_command(v, command) for k, v in value.items()}
+    if isinstance(value, list):
+        return [with_command(v, command) for v in value]
+    return value.replace("COMMAND", command) if isinstance(value, str) else value
+
+
+def is_ours(entry):
+    text = json.dumps(entry)
+    return MARK in text or "deckard-agent-guard" in text
+
+
+def is_our_file(path):
+    text = path.read_text(errors="replace")
+    return FILE_MARK in text or '"deckard-guard"' in text       # the second: a manifest with no room for comments
+
+
+def write_text(path, text, mode):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix="." + path.name + ".")
+    with os.fdopen(fd, "w") as handle:
+        handle.write(text)
+    os.chmod(tmp, mode)
+    os.replace(tmp, path)
+
+
+def real(path):
+    """Settings files are often links into a dotfiles folder: change the file, keep the link."""
+    return Path(os.path.realpath(path))
+
+
+def json_spec(install):
+    """Where the entry goes. Some agents read one of two files: the second one
+    only while the first has hooks of its own in it."""
+    spec = install["json"]
+    other = spec.get("unless")
+    if other:
+        node = read_json(agent_path(install, other["file"]), {})
+        if node is None:
+            raise RuntimeError(f"{agent_path(install, other['file'])} isn't plain JSON, so Deckard can't tell where its hook goes")
+        if isinstance(node, dict) and node.get(other["list"][0]):
+            return {**spec, **other}
+    return spec
+
+
+def sync_json(install, command, enabled, created):
+    if not enabled and install["json"].get("unless"):
+        for spec in (install["json"], {**install["json"], **install["json"]["unless"]}):
+            sync_json_at(install, spec, command, False, created)
+        return
+    sync_json_at(install, json_spec(install), command, enabled, created)
+
+
+def prune(folder):
+    """Remove the folders of ours that are now empty."""
+    while "deckard" in str(folder.name) or "deckard" in str(folder.parent.name):
+        if any(folder.iterdir()):
+            return
+        folder.rmdir()
+        folder = folder.parent
+
+
+def sync_json_at(install, spec, command, enabled, created):
+    path = real(agent_path(install, spec["file"]))
+    data = read_json(path, {})
+    if not isinstance(data, dict):
+        raise RuntimeError(f"{path} isn't plain JSON (it may have comments), so Deckard can't add its hook to it")
+    before, before_top = json.dumps(data, sort_keys=True), dict(data)
+    parents, node = [], data
+    for key in spec["list"][:-1]:
+        parents.append((node, key))
+        node = node.setdefault(key, {})
+        if not isinstance(node, dict):
+            raise RuntimeError(f"{path} has something else where hooks go")
+    last = spec["list"][-1]
+    current = node.get(last, [])
+    if not isinstance(current, list):
+        raise RuntimeError(f"{path} has something else where hooks go")
+    kept = [e for e in current if not is_ours(e)]
+    if not enabled and len(kept) == len(current):
+        return
+    if enabled:
+        if before_top and any(before_top.get(key) is not True for key in spec.get("on", [])):
+            raise RuntimeError(f"Hooks are turned off in {path}. Turn them on there first")
+        for key, value in (spec.get("top") or {}).items():
+            data.setdefault(key, value)
+        # Some take only the path of a script, not a command line.
+        script = next((str(agent_path(install, f)) for f in install.get("files", {}) if f.endswith(".sh")), "")
+        kept.append(with_command(spec["entry"], script if spec.get("script") else command))
+    if kept:
+        node[last] = kept
+    else:
+        node.pop(last, None)
+        for parent, key in reversed(parents):
+            if not parent[key]:
+                parent.pop(key)
+    if json.dumps(data, sort_keys=True) == before:
+        return
+    if not enabled and str(path) in created and all((spec.get("top") or {}).get(k) == v for k, v in data.items()):
+        path.unlink()                  # we made it, and nothing else is in it
+        created.remove(str(path))
+        prune(path.parent)
+        return
+    if not path.exists():
+        created.append(str(path))
+    backup(path)
+    write_json(path, data, mode=path.stat().st_mode & 0o777 if path.exists() else 0o600)
+
+
+OUR_BLOCK = re.compile(r"\n*(?:#|--) >>> " + FILE_MARK + r".*?(?:#|--) <<< " + FILE_MARK + r"[^\n]*\n?", re.S)
+
+
+def fits(kind, kept):
+    """Whether lines can go at the end of this YAML or Lua file: there is no
+    parser for either here, so anything out of the ordinary is left alone."""
+    lines = [line for line in kept.splitlines() if line.strip()]
+    if kind == "yaml":                 # a list whose items start at the margin
+        return all(line.startswith(("- ", " ", "#")) for line in lines) and \
+            not next((line for line in lines if not line.startswith("#")), "- ").startswith(" ")
+    return not any(line.startswith("return") for line in lines)      # Lua: nothing may follow it
+
+
+def sync_block(install, command, enabled, created):
+    spec = install["block"]
+    kind, comment = spec["file"].rsplit(".", 1)[-1], "--" if spec["file"].endswith(".lua") else "#"
+    path = real(agent_path(install, spec["file"]))
+    text = path.read_text() if path.exists() else ""
+    kept = OUR_BLOCK.sub("\n", text)
+    if kept.strip() == "" or kind == "yml" and kept.strip() == "[]":
+        kept = ""
+    new = kept
+    if enabled:
+        # A table can appear only once: with one there already, leave its header out.
+        body = spec["text"]
+        if spec.get("table") and re.search(r"^\s*\[" + re.escape(spec["table"]) + r"\]", kept, re.M):
+            body = spec["inTable"]
+        plugin = next((str(agent_path(install, f)) for f in install.get("files", {}) if f.endswith(".mjs")), "")
+        body = body.replace('"COMMAND"', json.dumps(command)).replace('"__PLUGIN__"', json.dumps(plugin))
+        if kind != "toml" and not fits("yaml" if kind == "yml" else kind, kept):
+            raise RuntimeError(f"Deckard's hook doesn't fit into {path} as it is now, so nothing was changed")
+        new = (kept.rstrip("\n") + "\n\n" if kept else "") + \
+            f"{comment} >>> {FILE_MARK} (installed by Deckard; remove it from Deckard's Agents page)\n{body.strip()}\n{comment} <<< {FILE_MARK}\n"
+        try:
+            import tomllib             # Python 3.11 and later: a broken file could stop the agent
+            node = tomllib.loads(new) if kind == "toml" else {}
+            for key in spec.get("on", []):
+                node = node.get(key, {})
+            if spec.get("on") and node is not True:
+                raise RuntimeError(f"Hooks are turned off in {path}. Turn them on there first")
+        except ImportError:
+            pass
+        except ValueError:
+            raise RuntimeError(f"Deckard's hook doesn't fit into {path} as it is now, so nothing was changed")
+    if new == text:
+        return
+    if not new and kind == "yml" and str(path) not in created:
+        new = "[]\n"                   # an empty file isn't a list
+    if not new and str(path) in created:
+        path.unlink()
+        created.remove(str(path))
+        return
+    if not path.exists():
+        created.append(str(path))
+    backup(path)
+    write_text(path, new, path.stat().st_mode & 0o777 if path.exists() else 0o600)
+
+
+def sync_files(install, command, enabled):
+    plugin = next((str(agent_path(install, f)) for f in install["files"] if f.endswith(".py")), "")
+    for target, source in install["files"].items():
+        path = agent_path(install, target)
+        ours = path.is_file() and is_our_file(path)
+        if path.exists() and not ours:
+            raise RuntimeError(f"{path} already exists and isn't Deckard's")
+        if not enabled:
+            if ours:
+                path.unlink()
+                prune(path.parent)
+            continue
+        text = (HOOK_SRC.parent / "plugins" / source).read_text()
+        for token, value in (("__PYTHON__", python()), ("__HOOK__", str(HOOK_DST)), ("__PLUGIN__", plugin)):
+            text = text.replace(token, json.dumps(value)[1:-1])
+        text = text.replace("COMMAND", command) if path.suffix in (".sh", "") else text
+        if not ours or path.read_text() != text:
+            write_text(path, text, 0o700 if text.startswith("#!") else 0o600)
+
+
+def sync_agent(ident, spec, enabled, applied):
+    install = spec.get("install") or {}
+    command = f"{shlex.quote(python())} -I {shlex.quote(str(HOOK_DST))} --agent {ident}"
+    renamed = [agent_path(install, path) for path in install.get("renamed", [])]     # new folder, old folder
+    if enabled and renamed and renamed[1].exists() and not renamed[0].exists():
+        raise RuntimeError(f"{spec['name']} would stop reading {renamed[1]} once {renamed[0]} exists. Move that folder there first")
+    if enabled and install.get("needs") and not agent_path(install, install["needs"]).exists():
+        raise RuntimeError(f"{spec['name']} hasn't been set up here yet. Start it once, then try again")
+    created = applied.setdefault("created", [])
+    # Files first when adding (the settings point at them), last when removing.
+    steps = [("files", lambda: sync_files(install, command, enabled)),
+             ("json", lambda: sync_json(install, command, enabled, created)),
+             ("block", lambda: sync_block(install, command, enabled, created))]
+    for kind, step in steps if enabled else reversed(steps):
+        if kind in install:
+            step()
+
+
+def installed(spec, ident):
+    """Whether the hook is where it should be now."""
+    install = spec.get("install") or {}
+    try:
+        for target in install.get("files", {}):
+            if not is_our_file(agent_path(install, target)):
+                return False
+        if "json" in install:
+            where = json_spec(install)
+            node = read_json(agent_path(install, where["file"]), {})
+            for key in where["list"]:
+                node = node.get(key) if isinstance(node, dict) else None
+            if not isinstance(node, list) or not any(is_ours(e) for e in node):
+                return False
+        if "block" in install and not OUR_BLOCK.search(agent_path(install, install["block"]["file"]).read_text()):
+            return False
+    except (OSError, RuntimeError):
+        return False
+    return bool(install)
+
+
+def finished(spec):
+    """Whether the person has done a step only they can, where that can be seen."""
+    check = (spec.get("install") or {}).get("finished")
+    try:
+        return not check or check["text"] in agent_path(spec["install"], check["file"]).read_text(errors="replace")
+    except OSError:
+        return False
+
+
+def hook_paths(ids):
+    """The files of other agents that hold our hook: hook.py asks before one is changed."""
+    specs, paths = agent_specs(), set()
+    for ident in ids:
+        install = (specs.get(ident) or {}).get("install") or {}
+        shared = [install[k] for k in ("json", "block", "finished") if k in install]
+        shared += [spec["unless"] for spec in shared if spec.get("unless")]
+        for path in [spec["file"] for spec in shared] + list(install.get("files", {})):
+            paths |= {str(agent_path(install, path)), str(real(agent_path(install, path)))}
+    return sorted(paths)
+
+
+def write_governed(ids):
+    write_json(GOVERNED, {"agents": sorted(ids), "paths": hook_paths(ids)})
+
+
+def agent_states(enabled):
+    """What the Agents page says about each agent the guard can be in:
+    off | on | waiting (chosen, but the guard is off) | unfinished (the person
+    has a step left) | broken (chosen, but the hook is gone) | through (it runs Claude Code's or Codex's hooks)."""
+    chosen = governed()
+    out = {}
+    for ident, spec in agent_specs().items():
+        if ident in ("claude", "codex"):
+            continue
+        if spec.get("through"):
+            state = "through" if hook_registered(CODEX_HOOKS if spec["through"] == "codex" else CLAUDE_SETTINGS) else "waiting"
+        elif ident not in chosen:
+            state = "off"
+        else:
+            state = "waiting" if not enabled else "broken" if not installed(spec, ident) else "on" if finished(spec) else "unfinished"
+        out[ident] = {"name": spec["name"], "state": state, "canAsk": bool(spec.get("ask")),
+                      "through": spec.get("through") or "",
+                      "partly": bool(spec.get("partly")), "step": spec.get("step") or "", "note": spec.get("note") or ""}
+    return out
+
+
+def set_governed(ident, on):
+    spec = agent_specs().get(ident)
+    if not spec or not spec.get("install"):
+        fail("Deckard can't govern this agent yet.")
+    policy = read_json(POLICY, None)
+    enabled = isinstance(policy, dict) and policy.get("enabled", True)
+    applied = read_json(APPLIED, {}) or {}
+    ids = [i for i in governed() if i != ident]
+    if on and enabled:
+        install_hook()
+    if enabled or not on:
+        try:
+            sync_agent(ident, spec, on, applied)
+        except (OSError, RuntimeError) as error:
+            if on:                     # don't leave half of it behind
+                try:
+                    sync_agent(ident, spec, False, applied)
+                except (OSError, RuntimeError):
+                    pass
+                write_json(APPLIED, applied)
+            fail(str(error).replace(str(HOME), "~") + ".")
+        write_json(APPLIED, applied)
+    write_governed(ids + [ident] if on else ids)
+    out({"ok": True})
+
+
 def install_icon():
     """The owl as a symbolic theme icon, named in the hook's notifications. The
     Omarchy shell tints -symbolic icons with the theme's text colour. Linux
@@ -231,17 +574,31 @@ def sync(enabled):
     rules = policy.get("rules", []) if isinstance(policy, dict) else []
     applied = read_json(APPLIED, {}) or {}
     if enabled:
-        SHARE.mkdir(parents=True, exist_ok=True)
-        # The data first: the hook blocks every call when it can't read it.
-        shutil.copy2(AGENTS_SRC, SHARE / AGENTS_SRC.name)
-        shutil.copy2(HOOK_SRC, HOOK_DST)
-        os.chmod(HOOK_DST, 0o700)
-        # The hook protects its own source from agents: tell it where that is.
-        (SHARE / "source").write_text(str(HOOK_SRC.parent) + "\n")
-        install_icon()
+        install_hook()
     sync_claude(rules, enabled, applied)
     sync_codex(enabled)
+    # One agent's settings that can't be changed don't keep the guard out of the rest.
+    problems, specs = [], agent_specs()
+    for ident in governed():
+        if ident in specs:
+            try:
+                sync_agent(ident, specs[ident], enabled, applied)
+            except (OSError, RuntimeError) as error:
+                problems.append(f"{specs[ident]['name']}: {error}")
     write_json(APPLIED, applied)
+    if problems:
+        raise RuntimeError(" ".join(problems))
+
+
+def install_hook():
+    SHARE.mkdir(parents=True, exist_ok=True)
+    # The data first: the hook blocks every call when it can't read it.
+    shutil.copy2(AGENTS_SRC, SHARE / AGENTS_SRC.name)
+    shutil.copy2(HOOK_SRC, HOOK_DST)
+    os.chmod(HOOK_DST, 0o700)
+    # The hook protects its own source from agents: tell it where that is.
+    (SHARE / "source").write_text(str(HOOK_SRC.parent) + "\n")
+    install_icon()
 
 
 # ------------------------------------------------------------------ commands
@@ -282,8 +639,10 @@ def status():
     policy = read_json(POLICY, None)
     proposed = read_json(PROPOSED, None)
     available = drafters()
+    enabled = bool(isinstance(policy, dict) and policy.get("enabled", True) and hook_registered(CLAUDE_SETTINGS) | hook_registered(CODEX_HOOKS))
     out({
-        "enabled": bool(isinstance(policy, dict) and policy.get("enabled", True) and hook_registered(CLAUDE_SETTINGS) | hook_registered(CODEX_HOOKS)),
+        "enabled": enabled,
+        "agents": agent_states(enabled),
         "policy": policy if isinstance(policy, dict) else None,
         "proposed": proposed if isinstance(proposed, dict) else None,
         "hooks": {"claude": hook_registered(CLAUDE_SETTINGS), "codex": hook_registered(CODEX_HOOKS)},
@@ -302,9 +661,6 @@ def status():
 # Sets of rules added with one click on the Govern page. Clicking stages them
 # in the review card like a drafted change, so nothing applies until Apply.
 # Rules in a policy share a name, so the review card shows them as one row.
-
-MAC = sys.platform == "darwin"
-
 
 def _rules(name, reason, action, patterns, access="any"):
     return [{"pattern": p, "access": access, "action": action, "name": name, "reason": reason} for p in patterns]
@@ -562,6 +918,8 @@ def main():
             stage_policy(sys.argv[2] if len(sys.argv) > 2 else "")
         elif command == "remove-policy":
             remove_policy(sys.argv[2] if len(sys.argv) > 2 else "")
+        elif command in ("govern", "ungovern"):
+            set_governed(sys.argv[2] if len(sys.argv) > 2 else "", command == "govern")
         elif command == "set-drafter":
             set_drafter(sys.argv[2] if len(sys.argv) > 2 else "")
         else:

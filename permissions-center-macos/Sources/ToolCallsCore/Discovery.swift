@@ -22,9 +22,75 @@ public struct FoundAgent: Equatable, Identifiable {
     public let traceOnly: Bool
     public let isNew: Bool
     public let evidence: [FoundEvidence]
+    /// Governed, but not in the last scan.
+    public var unseen = false
 
     public var status: String {
-        running ? "Running" : traceOnly ? "Settings folder only" : "Installed"
+        unseen ? "Not in the last scan" : running ? "Running" : traceOnly ? "Settings folder only" : "Installed"
+    }
+}
+
+/// Whether the guard can be in another agent, and is: from `apply.py status`,
+/// which reads guard/agents.json. An agent it doesn't list can't be governed yet.
+public struct GovernedAgent: Equatable {
+    public let id: String
+    public let name: String
+    /// on | off | waiting | unfinished | broken | through | partly
+    public let state: String
+    public let canAsk: Bool
+    public let through: Bool
+    public let step: String
+    public let note: String
+
+    public static func parse(_ value: Any?) -> [String: GovernedAgent] {
+        var out: [String: GovernedAgent] = [:]
+        for (id, raw) in ((value as? [String: Any]) ?? [:]).prefix(200) {
+            guard let a = raw as? [String: Any] else { continue }
+            let state = Clean.text(a["state"], max: 10)
+            guard ["on", "off", "waiting", "unfinished", "broken", "through"].contains(state) else { continue }
+            out[id] = GovernedAgent(
+                id: Clean.text(id, max: 80), name: Clean.text(a["name"], max: 80),
+                state: state == "through" && (a["partly"] as? Bool ?? false) ? "partly" : state,
+                canAsk: a["canAsk"] as? Bool ?? false, through: !Clean.text(a["through"], max: 20).isEmpty,
+                step: Clean.text(a["step"], max: 400), note: Clean.text(a["note"], max: 400))
+        }
+        return out
+    }
+
+    /// The row's label; nil is an agent there is no way into yet.
+    public static func label(_ agent: GovernedAgent?) -> String {
+        switch agent?.state {
+        case "on", "through": return "Governed"
+        case "off": return "Not governed"
+        case "waiting": return "When the guard is on"
+        case "unfinished": return "One step left"
+        case "broken": return "Hook missing"
+        case "partly": return "Partly governed"
+        default: return "Can't govern yet"
+        }
+    }
+
+    public static func about(_ agent: GovernedAgent?) -> String {
+        switch agent?.state {
+        case "on": return "Deckard's hook is in this agent's settings, so your rules apply to its tool calls."
+        case "off": return "Govern adds Deckard's hook to this agent's settings, so your rules apply to its tool calls."
+        case "waiting": return "The guard is off. Your rules will apply to this agent when you turn it on."
+        case "unfinished": return "Deckard's hook is in place, but this agent won't run it until you do the step below. Your rules don't apply to it yet."
+        case "broken": return "Deckard's hook is no longer in this agent's settings, so your rules don't apply to it."
+        case "through": return "This agent runs the hook Deckard put in Claude Code's settings, so your rules apply to it too."
+        case "partly": return "Your rules reach only part of what this agent does."
+        default: return "Deckard has no way to check this agent's tool calls before they run."
+        }
+    }
+
+    /// The agents the guard was put in that the scan didn't list, so they can be let go.
+    public static func unseen(_ agents: [String: GovernedAgent], found: [FoundAgent]) -> [FoundAgent] {
+        let seen = Set(found.map(\.id))
+        return agents.values
+            .filter { ["on", "waiting", "unfinished", "broken"].contains($0.state) && !$0.through && !seen.contains($0.id) }
+            .sorted { $0.name < $1.name }
+            .map { FoundAgent(id: $0.id, name: $0.name, type: "", version: "", running: false, traceOnly: false,
+                              isNew: false, evidence: [], unseen: true) }
     }
 }
 
