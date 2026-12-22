@@ -61,7 +61,7 @@ Item {
     return {
       id: /^[0-9]{10,16}-[0-9a-z]{1,12}$/.test(String(e.id)) ? String(e.id) : "",
       ts: count(e.ts, 1e15),
-      agent: oneOf(e.agent, ["claude", "codex"], "other"),
+      agent: text(e.agent, 40) || "other",
       tool: text(e.tool, 80),
       category: oneOf(e.category, ["read", "run", "edit", "other"], "other"),
       outcome: outcome,

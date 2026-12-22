@@ -654,6 +654,8 @@ def transcript_of(event):
     """The session log an event came from: the path Claude Code handed the hook,
     if it's inside a known log folder, else found by session id."""
     agent = event.get("agent")
+    if agent not in ("claude", "codex"):
+        return None                    # Deckard doesn't read other agents' session logs
     session = str(event.get("session") or "")
     roots = claude_roots() if agent == "claude" else codex_roots()
     given = event.get("transcript")
@@ -785,15 +787,20 @@ def resolution(event, cache):
     return "denied" if is_error and DENIED.search(text) else "allowed"
 
 
+def event_agent(event):
+    """claude, codex, or the name of another agent the guard is installed in."""
+    agent = event.get("agent")
+    return agent if agent in ("claude", "codex") else short(event.get("agentName"), 40) or "other"
+
+
 def guarded_item(event, cache):
-    agent = str(event.get("agent") or "")
     tool = clean_name(event.get("tool"))
     return {
         "id": event["id"],
         "ts": int(event["ts"]),
-        "agent": agent if agent in ("claude", "codex") else "other",
+        "agent": event_agent(event),
         "tool": tool,
-        "category": category(tool),
+        "category": event["category"] if event.get("category") in CATEGORIES else category(tool),
         "outcome": event["outcome"],
         "target": target_of(event),
         "rule": rule_of(event),

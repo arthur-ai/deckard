@@ -1,0 +1,14 @@
+{
+  "about": "How each agent names the parts of a tool call (input, tools) and which answers it understands (deny, ask, allow). REASON is replaced by the explanation. An agent with no ask can't ask the person, so hook.py blocks instead.",
+  "agents": {
+    "claude": {
+      "name": "Claude Code",
+      "deny": {"exit": 2, "stderr": "REASON"},
+      "ask": {"exit": 0, "stdout": {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "REASON"}}}
+    },
+    "codex": {
+      "name": "Codex",
+      "deny": {"exit": 2, "stderr": "REASON"}
+    }
+  }
+}

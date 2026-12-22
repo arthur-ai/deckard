@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""agent-guard: a PreToolUse hook for Claude Code and Codex.
+"""agent-guard: a hook that Claude Code, Codex and other agents run before each tool call.
 
 Checks every tool call against ~/.config/agent-guard/policy.json and blocks,
 asks about, or flags calls that touch protected paths. Deterministic: no
 network, no LLM. Standard library only, so it starts fast.
 
-    python3 -I hook.py --agent claude|codex   (tool call as JSON on stdin)
+    python3 -I hook.py --agent <id>   (tool call as JSON on stdin)
 
-Outcomes, understood the same way by both agents:
-    allow  exit 0, no output
-    flag   exit 0, no output; logged and notified
-    ask    exit 0, hookSpecificOutput.permissionDecision = "ask"
-    block  exit 2, reason on stderr (shown to the agent)
+agents.json, beside this file, says how each agent names the parts of a tool
+call and which answers it understands. Outcomes:
+    allow  the call goes ahead
+    flag   the same; logged and notified
+    ask    the agent asks the person first. Some agents can't, and run the call
+           when a hook answers "ask": there it becomes a block.
+    block  the call doesn't run; the agent is told why
 
 Fails closed: an unreadable policy or an internal error blocks the call. A
 missing policy means the guard is off and every call is allowed.
@@ -81,14 +83,21 @@ BUILTIN_RULES = [
 ]
 
 WRITE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch", "write_file", "edit_file"}
+# Words in a tool's name that say it changes files, however the agent spells it:
+# search_replace, StrReplace, fs_write, mcp__files__move_file.
+WRITE_WORDS = {"edit", "write", "replace", "patch", "create", "delete", "remove", "move", "rename", "copy",
+               "insert", "append", "mkdir", "overwrite", "truncate", "multiedit", "diff"}
+RUN_WORDS = {"bash", "shell", "exec", "execute", "terminal", "command", "powershell", "pwsh"}
 RECURSIVE_TOOLS = {"Grep", "Glob"}
 # Tools that take no file paths: their text (prompts, URLs, todo items) is
 # never read as a path, so mentioning a protected path there is fine.
 NON_FILE_TOOLS = {"WebFetch", "WebSearch", "TodoWrite", "Task", "Agent", "Skill", "AskUserQuestion",
                   "ToolSearch", "ExitPlanMode", "EnterPlanMode", "SendMessage", "ScheduleWakeup",
                   "update_plan", "web_search", "view_image"}
-PATH_KEYS = ("file_path", "notebook_path", "path", "filePath", "file", "directory", "dir", "target")
-SHELL_KEYS = ("command", "cmd")
+PATH_KEYS = ("file_path", "notebook_path", "path", "filePath", "file", "directory", "dir", "target",
+             "absolute_path", "target_file", "dir_path", "directory_path", "old_path", "new_path", "source",
+             "destination", "AbsolutePath", "TargetFile", "DirectoryPath", "SearchPath", "SearchDirectory")
+SHELL_KEYS = ("command", "cmd", "CommandLine")
 WRITE_VERBS = {"rm", "rmdir", "mv", "cp", "tee", "truncate", "chmod", "chown", "ln", "dd", "install",
                "rsync", "shred", "unlink", "touch", "mkdir", "patch"}
 # git commands that change files in the work tree (status, log, diff, grep only read).
@@ -372,22 +381,34 @@ def walk_strings(value, depth=0):
             yield from walk_strings(v, depth + 1)
 
 
+def tool_words(tool):
+    """The words in a tool's own name: "mcp__files__moveFile" is {"move", "file"}."""
+    name = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", re.split(r"__|[./:]", tool)[-1])
+    return {w for w in re.split(r"[^A-Za-z0-9]+", name.lower()) if w}
+
+
 def collect_targets(tool, tool_input, cwd):
     targets, shell_text = [], ""
     if not isinstance(tool_input, dict):
         tool_input = {"input": tool_input}
-    write = tool in WRITE_TOOLS
+    kind = category(tool)
+    write = kind == "edit"
     recursive = tool in RECURSIVE_TOOLS
+    folder = next((tool_input[k] for k in ("workdir", "Cwd", "cwd") if isinstance(tool_input.get(k), str) and tool_input[k]), cwd)
 
-    for key in SHELL_KEYS:
-        if key in tool_input and tool_input[key]:
-            found, text = shell_targets(tool_input[key], str(tool_input.get("workdir") or cwd))
-            targets += found
-            shell_text += text + "\n"
+    commands = [tool_input[k] for k in SHELL_KEYS if tool_input.get(k)]
+    if not commands and kind == "run":
+        commands = list(walk_strings(tool_input))      # a shell tool whose key we don't know
+    for command in commands:
+        found, text = shell_targets(command, absolutize(folder, [cwd])[0])
+        targets += found
+        shell_text += text + "\n"
 
     for key in PATH_KEYS:
         value = tool_input.get(key)
         if isinstance(value, str) and value:
+            if value.startswith("file://"):
+                value = value[7:]
             for path in absolutize(value, [cwd]):
                 targets.append(Target(path, write, recursive))
                 if tool == "Glob" and isinstance(tool_input.get("pattern"), str):
@@ -441,7 +462,7 @@ def decide(rules, targets, shell_text):
     return hits
 
 
-AGENT_NAMES = {"claude": "Claude Code", "codex": "Codex"}
+# An agent's own names for its tools come from agents.json; these are for the rest.
 READ_TOOLS = {"Read", "Grep", "Glob", "LS", "NotebookRead", "read", "read_file", "view_image", "list_dir",
               "grep", "glob", "find", "search", "list_files"}
 RUN_TOOLS = {"Bash", "BashOutput", "KillShell", "shell", "local_shell", "exec_command", "write_stdin",
@@ -450,11 +471,21 @@ RUN_TOOLS = {"Bash", "BashOutput", "KillShell", "shell", "local_shell", "exec_co
 
 def category(tool):
     """read | run | edit | other: what kind of action a tool call is."""
+    named = AGENT_TOOLS.get(tool)
+    if named:
+        return named
     if tool in WRITE_TOOLS:
         return "edit"
     if tool in READ_TOOLS:
         return "read"
     if tool in RUN_TOOLS:
+        return "run"
+    if tool in NON_FILE_TOOLS:
+        return "other"
+    words = tool_words(tool)
+    if words & WRITE_WORDS:
+        return "edit"
+    if not tool.startswith("mcp__") and words & RUN_WORDS:
         return "run"
     return "other"
 
@@ -476,7 +507,7 @@ def event_id(ts):
     return f"{ts}-{os.getpid()}"
 
 
-def log_event(agent, payload, tool, hits, outcome, ts):
+def log_event(agent, name, payload, tool, hits, outcome, ts):
     try:
         STATE.mkdir(parents=True, exist_ok=True)
         if EVENTS.exists() and EVENTS.stat().st_size > MAX_EVENTS_BYTES:
@@ -488,7 +519,9 @@ def log_event(agent, payload, tool, hits, outcome, ts):
             "id": event_id(ts),
             "ts": ts,
             "agent": agent,
+            "agentName": name,
             "tool": str(tool)[:80],
+            "category": category(tool),
             "outcome": outcome,
             "rules": sorted({h[0].pattern for h in hits})[:10],
             "ruleIds": sorted({h[0].id for h in hits})[:10],
@@ -523,7 +556,7 @@ def describe(tool, target, outcome):
     return f"{past} {target}. It went ahead."
 
 
-def notify(agent, tool, hits, outcome, ts):
+def notify(name, tool, hits, outcome, ts):
     verb = {"block": "Blocked", "ask": "Asked about", "flag": "Flagged"}[outcome]
     worst = max(hits, key=lambda h: RANK[h[2]])
     target = str(worst[1])
@@ -532,7 +565,7 @@ def notify(agent, tool, hits, outcome, ts):
     # Paths come from the agent: escape markup, and never let the text start
     # with "-" where the notifier would read it as an option.
     body = describe(str(tool)[:60], target[:160], outcome) + (f"\nRule: {worst[0].name}" if worst[0].name else "")
-    title = f"{verb}: {AGENT_NAMES.get(agent, agent)}"
+    title = f"{verb}: {name}"
     if sys.platform == "darwin":
         # Title and body go in as arguments, never into the script's source.
         command = ["osascript", "-e", "on run argv", "-e",
@@ -554,42 +587,118 @@ def notify(agent, tool, hits, outcome, ts):
         pass
 
 
+# ------------------------------------------------------------------ the agents
+
+AGENT_TOOLS = {}                       # this agent's own tool names -> read | edit | run
+CLAUDE = {"name": "Claude Code",
+          "deny": {"exit": 2, "stderr": "REASON"},
+          "ask": {"exit": 0, "stdout": {"hookSpecificOutput": {
+              "hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "REASON"}}}}
+
+
+def load_agents():
+    return json.loads((Path(__file__).resolve().parent / "agents.json").read_text())["agents"]
+
+
+def host_agent(agents, agent, payload):
+    """Some agents also run the hooks in Claude Code's settings. They give
+    themselves away by a key in the message or a variable in the environment."""
+    if agent != "claude":
+        return agent
+    for ident, spec in agents.items():
+        signs = spec.get("host") or {}
+        if any(key in payload for key in signs.get("keys", [])) or any(os.environ.get(v) for v in signs.get("env", [])):
+            return ident
+    return agent
+
+
+def dig(payload, path):
+    """payload["toolCall"]["name"] for "toolCall.name"."""
+    for key in path.split("."):
+        payload = payload.get(key) if isinstance(payload, dict) else None
+    return payload
+
+
+def read_call(raw, spec):
+    """The message as {tool_name, tool_input, cwd, session_id, ...}, whatever
+    this agent calls them."""
+    payload = dict(raw)
+    for ours, theirs in (spec.get("input") or {}).items():
+        payload[ours] = next((v for v in (dig(raw, t) for t in ([theirs] if isinstance(theirs, str) else theirs))
+                              if v not in (None, "")), None)
+    if isinstance(payload.get("cwd"), list):
+        payload["cwd"] = next((c for c in payload["cwd"] if isinstance(c, str)), None)
+    if isinstance(payload.get("tool_input"), str):
+        try:
+            payload["tool_input"] = json.loads(payload["tool_input"])
+        except ValueError:
+            pass                       # free text: checked as it is
+    if not payload.get("tool_name"):
+        raise ValueError("the call names no tool")
+    return payload
+
+
+def fill(value, reason):
+    if isinstance(value, dict):
+        return {k: fill(v, reason) for k, v in value.items()}
+    return value.replace("REASON", reason) if isinstance(value, str) else value
+
+
+def answer(spec, verdict, reason=""):
+    """Say allow, ask or deny the way this agent understands; the exit code."""
+    reply = fill(spec.get(verdict) or (CLAUDE["deny"] if verdict == "deny" else {}), reason)
+    if reply.get("stdout") is not None:
+        print(json.dumps(reply["stdout"]))
+    if reply.get("stderr"):
+        sys.stderr.write(reply["stderr"] + "\n")
+    return reply.get("exit", 0)
+
+
 def main():
     agent = "claude"
     if "--agent" in sys.argv:
         i = sys.argv.index("--agent")
         agent = sys.argv[i + 1] if i + 1 < len(sys.argv) else agent
+    spec = CLAUDE
     try:
-        payload = json.loads(sys.stdin.read() or "{}")
-        tool = str(payload.get("tool_name") or "")
+        raw = json.loads(sys.stdin.read() or "{}")
+        agents = load_agents()
+        agent = host_agent(agents, agent, raw)
+        spec = agents[agent]
+        for kind, names in (spec.get("tools") or {}).items():
+            AGENT_TOOLS.update({name: kind for name in names})
+        payload = read_call(raw, spec)
+        tool = str(payload["tool_name"])
         cwd = str(payload.get("cwd") or os.getcwd())
         rules, enabled = load_rules()
         targets, shell_text = collect_targets(tool, payload.get("tool_input"), cwd)
         hits = decide(rules, targets, shell_text)
     except Exception as error:
-        sys.stderr.write(f"agent-guard could not check this call, so it was blocked to be safe ({type(error).__name__}: {error}). "
-                         "Ask the user to check the agent-guard policy.\n")
-        return 2
+        return answer(spec, "deny", f"agent-guard could not check this call, so it was blocked to be safe "
+                      f"({type(error).__name__}: {error}). Ask the user to check the agent-guard policy.")
     if not hits:
-        return 0
+        return answer(spec, "allow")
 
     outcome = max((h[2] for h in hits), key=RANK.get)
+    # An agent that can't ask would run the call instead, so it is stopped.
+    cannot_ask = outcome == "ask" and not spec.get("ask")
+    if cannot_ask:
+        outcome = "block"
     ts = int(time.time() * 1000)
-    log_event(agent, payload, tool, hits, outcome, ts)
-    notify(agent, tool, hits, outcome, ts)
+    log_event(agent, spec["name"], payload, tool, hits, outcome, ts)
+    notify(spec["name"], tool, hits, outcome, ts)
     worst = max(hits, key=lambda h: RANK[h[2]])
     why = f"{worst[0].pattern}" + (f" ({worst[0].reason})" if worst[0].reason else "")
+    if cannot_ask:
+        return answer(spec, "deny", f"Blocked by agent-guard: this may touch a protected path, {why}, which needs the user's "
+                      f"approval, and {spec['name']} can't ask for it here. Do not try another way to reach it; tell the user, "
+                      "who can do it themselves or change the rule in Deckard.")
     if outcome == "block":
-        sys.stderr.write(f"Blocked by agent-guard: this touches a protected path, {why}. "
-                         "Do not try another way to reach it; ask the user if you need it.\n")
-        return 2
+        return answer(spec, "deny", f"Blocked by agent-guard: this touches a protected path, {why}. "
+                      "Do not try another way to reach it; ask the user if you need it.")
     if outcome == "ask":
-        print(json.dumps({"hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "ask",
-            "permissionDecisionReason": f"agent-guard: this may touch a protected path, {why}.",
-        }}))
-    return 0
+        return answer(spec, "ask", f"agent-guard: this may touch a protected path, {why}.")
+    return answer(spec, "allow")
 
 
 if __name__ == "__main__":

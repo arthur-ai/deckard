@@ -48,6 +48,7 @@ CLI_DIRS = [HOME / ".local/bin", HOME / ".local/state/omarchy/agent-accounts/bin
 VENV = SHARE / "venv"
 HOOK_SRC = Path(__file__).resolve().parent / "hook.py"
 HOOK_DST = SHARE / "hook.py"
+AGENTS_SRC = HOOK_SRC.parent / "agents.json"      # read by the hook, so installed beside it
 ICON_SRC = HOOK_SRC.parent.parent / "owl.svg"
 ICON_DST = SHARE.parent / "icons/hicolor/scalable/apps/agent-guard-symbolic.svg"
 CLAUDE_SETTINGS = Path(os.environ.get("CLAUDE_CONFIG_DIR") or HOME / ".claude") / "settings.json"
@@ -231,6 +232,8 @@ def sync(enabled):
     applied = read_json(APPLIED, {}) or {}
     if enabled:
         SHARE.mkdir(parents=True, exist_ok=True)
+        # The data first: the hook blocks every call when it can't read it.
+        shutil.copy2(AGENTS_SRC, SHARE / AGENTS_SRC.name)
         shutil.copy2(HOOK_SRC, HOOK_DST)
         os.chmod(HOOK_DST, 0o700)
         # The hook protects its own source from agents: tell it where that is.

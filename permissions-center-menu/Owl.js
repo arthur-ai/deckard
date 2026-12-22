@@ -61,7 +61,8 @@ function hits(row, ruleHits) {
 }
 
 function agentName(strings, agent) {
-  return agent === "claude" ? "Claude Code" : agent === "codex" ? "Codex" : strings.t("agent.other")
+  return agent === "claude" ? "Claude Code" : agent === "codex" ? "Codex"
+    : !agent || agent === "other" ? strings.t("agent.other") : agent      // another agent the guard is in: its name
 }
 
 // "Claude Code tried to read" / "Codex wanted to edit · you allowed it" / "Claude Code read"

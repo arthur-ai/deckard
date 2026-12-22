@@ -423,14 +423,14 @@ extension GuardedItem {
     static func parse(_ g: [String: Any]) -> GuardedItem? {
         guard let outcome = Clean.outcome(g["outcome"]) else { return nil }
         let r = (g["rule"] as? [String: Any]) ?? [:]
-        let agent = Clean.text(g["agent"], max: 10)
+        let agent = Clean.text(g["agent"], max: 40)
         let category = Clean.text(g["category"], max: 10)
         let resolutions = ["stopped", "wentAhead", "allowed", "denied", "pending", "unknown"]
         let resolution = Clean.text(g["resolution"], max: 12)
         return GuardedItem(
             id: Clean.text(g["id"], max: 40),
             ts: Clean.ms(g["ts"]),
-            agent: ["claude", "codex"].contains(agent) ? agent : "other",
+            agent: agent.isEmpty ? "other" : agent,
             tool: Clean.text(g["tool"], max: 80),
             category: ["read", "run", "edit"].contains(category) ? category : "other",
             outcome: outcome,
@@ -724,7 +724,8 @@ public enum Words {
         switch id {
         case "claude": return "Claude Code"
         case "codex": return "Codex"
-        default: return "An agent"
+        case "", "other": return "An agent"
+        default: return id      // another agent the guard is in: its name
         }
     }
 
