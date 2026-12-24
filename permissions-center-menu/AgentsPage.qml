@@ -7,7 +7,8 @@ import "Owl.js" as Owl
 
 // The agent harnesses Deckard watches (Claude Code, Codex and the agents the
 // guard is in), one row each with how many instances are running now. Click a row for its instances. Below
-// them, the other agents a scan found on this machine, to put the guard in.
+// them, the other agents a scan found on this machine, to put the guard in, and
+// the button that scans.
 ColumnLayout {
   id: root
   required property var feed          // AgentsFeed
@@ -50,16 +51,6 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: Style.space(12)
     Txt { Layout.fillWidth: true; text: strings.t("agents.title"); font.pixelSize: Style.font.display; font.bold: true }
-    Button {
-      Layout.alignment: Qt.AlignTop
-      text: strings.t(root.discover.scanning ? "discover.scanning" : "discover.button")
-      iconText: "󰑐"
-      iconSpinning: root.discover.scanning
-      tooltipText: strings.t("discover.tooltip")
-      bordered: true
-      enabled: !root.discover.scanning
-      onClicked: root.discover.scan()
-    }
     Segmented {
       Layout.alignment: Qt.AlignTop
       options: [{ value: "24", label: strings.t("activity.24h") }, { value: "168", label: strings.t("activity.7d") }]
@@ -218,7 +209,6 @@ ColumnLayout {
   }
 
   FoundAgents {
-    visible: !!root.discover.result || root.discover.error !== "" || root.guard.error !== ""
     Layout.fillWidth: true
     feed: root.discover
     guard: root.guard

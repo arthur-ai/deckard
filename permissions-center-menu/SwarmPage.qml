@@ -5,7 +5,8 @@ import qs.Commons as Commons
 import qs.Ui
 import "Owl.js" as Owl
 
-// The swarm: every agent Deckard has seen lately as a node, and a line
+// The swarm: every open session, and the agents they started that are still
+// going, as nodes, and a line
 // between two agents that talked: a session starting or messaging a subagent,
 // the subagent reporting back, one agent running another. Each new message
 // sends a dot along its line, from the sender to the receiver. Sessions that

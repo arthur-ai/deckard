@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "thomas.tool-calls",
-  "name": "Tool calls",
+  "name": "Deckard",
   "version": "1.0.0",
   "author": "thomas",
   "description": "Tool calls made by Claude Code and Codex in the last 24 hours, read from their local session logs",
   "kinds": ["bar-widget", "panel"],
   "entryPoints": { "barWidget": "BarWidget.qml", "panel": "Window.qml" },
   "barWidget": {
-    "displayName": "Tool calls",
+    "displayName": "Deckard",
     "description": "Agent tool calls in the last 24 hours",
     "category": "Tools",
     "allowMultiple": false,

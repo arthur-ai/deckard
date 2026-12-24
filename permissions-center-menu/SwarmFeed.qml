@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell.Io
 
-// The agents active lately and the messages between them, from
+// The sessions open now, the agents they started and the messages between them, from
 // `collect.py --swarm`, refreshed every few seconds while `active`.
 // Labels, descriptions and message text come from the agents' logs, so they
 // are bounded and kept to known values here and drawn as plain text.

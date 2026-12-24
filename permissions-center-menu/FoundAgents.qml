@@ -7,6 +7,7 @@ import "Owl.js" as Owl
 
 // What the last scan found that isn't in the main table: one row per agent, with
 // a button to put the guard in it, which moves it there. A row opens to show what gave the agent away.
+// With no agents to list, the Discover agents button stands in the section's place, without the card.
 Card {
   id: root
   required property var feed        // DiscoverFeed
@@ -19,6 +20,10 @@ Card {
   readonly property var result: feed.result
   readonly property var agents: (result ? result.agents : []).filter(function(a) { return root.listed.indexOf(a.id) === -1 })
 
+  readonly property bool listing: agents.length > 0
+  readonly property string lookedFor: result ? strings.t("discover.lookedFor").arg(number(result.known)).arg(result.specVersion)
+    .arg(Owl.ago(strings, number, result.scannedAt, now)) : ""
+
   // off, partly, through or none (no way in yet); the rest are in the main table.
   function governState(id) {
     var a = guard.agents[id]
@@ -27,6 +32,9 @@ Card {
 
   implicitWidth: 0
   spacing: 0
+  padding: listing ? Style.space(14) : 0
+  color: listing ? Qt.alpha(tint, tintAlpha) : "transparent"
+  border.width: listing ? 1 : 0
 
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
   function number(n) { return Commons.I18n.formatNumber(n) }
@@ -39,31 +47,53 @@ Card {
     font.pixelSize: Style.font.bodySmall
   }
 
-  Txt { text: strings.t("discover.title"); font.pixelSize: Style.font.subtitle; font.bold: true }
+  RowLayout {
+    Layout.fillWidth: true
+    spacing: Style.space(12)
+    Txt {
+      visible: root.listing
+      Layout.fillWidth: true
+      text: strings.t("discover.title")
+      font.pixelSize: Style.font.subtitle
+      font.bold: true
+    }
+    Button {
+      text: strings.t(root.feed.scanning ? "discover.scanning" : "discover.button")
+      iconText: "󰑐"
+      iconSpinning: root.feed.scanning
+      tooltipText: strings.t("discover.tooltip")
+      bordered: true
+      enabled: !root.feed.scanning
+      onClicked: root.feed.scan()
+    }
+    Item { visible: !root.listing; Layout.fillWidth: true }
+  }
   Small {
     Layout.topMargin: Style.space(2)
     Layout.bottomMargin: Style.space(8)
-    visible: !!root.result
-    text: root.result ? strings.t("discover.subtitle").arg(root.number(root.result.known)).arg(root.result.specVersion)
-      .arg(Owl.ago(strings, root.number, root.result.scannedAt, root.now)) : ""
+    visible: root.listing
+    text: root.lookedFor + " " + strings.t("discover.governHint")
   }
   Small {
     visible: root.feed.error !== ""
-    Layout.bottomMargin: Style.space(8)
+    Layout.topMargin: root.listing ? 0 : Style.space(8)
+    Layout.bottomMargin: root.listing ? Style.space(8) : 0
     text: root.feed.error ? strings.t("discover.error." + root.feed.error) : ""
     color: Commons.Color.urgent
     opacity: 1
   }
   Small {
     visible: root.guard.error !== ""
-    Layout.bottomMargin: Style.space(8)
+    Layout.topMargin: root.listing ? 0 : Style.space(8)
+    Layout.bottomMargin: root.listing ? Style.space(8) : 0
     text: root.guard.error === "output" ? strings.t("govern.failed") : root.guard.error
     color: Commons.Color.urgent
     opacity: 1
   }
   Small {
-    visible: !!root.result && root.agents.length === 0
-    text: strings.t(root.result && root.result.gaps.length ? "discover.noneSoFar" : "discover.none")
+    visible: !!root.result && !root.listing
+    Layout.topMargin: Style.space(8)
+    text: strings.t(root.result && root.result.gaps.length ? "discover.noneSoFar" : "discover.none") + " " + root.lookedFor
   }
 
   Repeater {
