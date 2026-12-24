@@ -297,7 +297,7 @@ struct PopupView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Spacer()
-            Button("Quit Tool Calls") { NSApp.terminate(nil) }
+            Button("Quit Deckard") { NSApp.terminate(nil) }
                 .buttonStyle(.borderless)
                 .font(.caption)
         }

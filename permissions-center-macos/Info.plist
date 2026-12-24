@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleName</key>
-	<string>Tool Calls</string>
+	<string>Deckard</string>
 	<key>CFBundleDisplayName</key>
-	<string>Tool Calls</string>
+	<string>Deckard</string>
 	<key>CFBundleIdentifier</key>
 	<string>ai.arthur.deckard.tool-calls</string>
 	<key>CFBundleExecutable</key>
-	<string>ToolCalls</string>
+	<string>Deckard</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

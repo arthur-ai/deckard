@@ -1,4 +1,4 @@
-# Tool Calls for macOS
+# Deckard for macOS
 
 The macOS version of the [Omarchy permissions-center-menu plugin](../permissions-center-menu): a
 menu-bar app that shows the tool calls Claude Code and Codex made in the last 24 hours, each
@@ -21,7 +21,7 @@ environment.
 
 ```bash
 ./build.sh
-open "build/Tool Calls.app"
+open "build/Deckard.app"
 ```
 
 With only the command-line tools, `build.sh` uses their macOS 26 SDK if it's there: from the

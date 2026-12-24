@@ -75,12 +75,12 @@ final class StatsModel: ObservableObject {
     private static func read(hours: Int) async -> Stats? {
         let result = await Scripts.collect(hours: hours)
         if !result.stderr.isEmpty {
-            NSLog("Tool Calls: collect.py: %@", String(result.stderr.prefix(500)))
+            NSLog("Deckard: collect.py: %@", String(result.stderr.prefix(500)))
         }
         do {
             return try Stats.parse(Data(result.stdout.utf8))
         } catch {
-            NSLog("Tool Calls: could not read collector output: %@", "\(error)")
+            NSLog("Deckard: could not read collector output: %@", "\(error)")
             return nil
         }
     }
