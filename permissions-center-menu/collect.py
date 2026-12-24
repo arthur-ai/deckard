@@ -1206,6 +1206,7 @@ MAX_SWARM_NODES = 60
 MAX_AGENTS = 300
 MAX_EDGE_EVENTS = 30
 SWARM_ACTIVE = 90               # seconds since its last call for a node to count as working
+SWARM_QUIET = 15 * 60           # a subagent silent this long is over, even if its log doesn't say so
 SPAWN_TOOLS = {"Agent", "Task"}
 # The program where a shell command starts: at the start or after ; & | ( $(
 # or a newline, past env/timeout wrappers and VAR=value assignments.
@@ -1237,6 +1238,30 @@ def window_entries(agent, path, since):
         if whole or limit >= LIVE_MAX_TAIL or (stamps and min(stamps) <= since):
             return entries
         limit *= 2
+
+
+def interrupted(path):
+    """Whether a Claude Code subagent was stopped: its log then ends with an
+    interruption, and nothing marks it finished. Resuming it adds more lines."""
+    try:
+        with open(path, "rb") as handle:
+            handle.seek(max(0, handle.seek(0, 2) - LIVE_TAIL))
+            tail = handle.read().splitlines()
+    except OSError:
+        return False
+    for raw in reversed(tail):
+        try:
+            entry = json.loads(raw)
+        except (ValueError, UnicodeDecodeError):
+            continue
+        if not isinstance(entry, dict) or entry.get("type") not in ("user", "assistant"):
+            continue
+        message = entry.get("message") if isinstance(entry.get("message"), dict) else {}
+        content = message.get("content")
+        last = content[-1] if isinstance(content, list) and content else content
+        text = last.get("text") if isinstance(last, dict) else last
+        return entry["type"] == "user" and isinstance(text, str) and text.startswith("[Request interrupted by user")
+    return False
 
 
 def codex_meta(path):
@@ -1356,6 +1381,7 @@ def swarm(minutes, max_nodes=MAX_SWARM_NODES):
                      finished=bool(meta.get("finished")))
             n["spawnedBy"] = str(meta.get("toolUseId") or "")
             n["session"] = "claude:" + path.parent.parent.name
+            n["stopped"] = interrupted(path)
         else:
             n = node("claude:" + path.stem, agent="claude", project=tidy_path(cwd) if cwd.startswith("/") else "")
             n["entrypoint"] = entrypoint
@@ -1478,6 +1504,8 @@ def swarm(minutes, max_nodes=MAX_SWARM_NODES):
         if not n["label"]:
             folder = n["project"].rstrip("/").split("/")[-1] if n["project"] else ""
             n["label"] = folder or ("Claude Code" if n["agent"] == "claude" else "Codex")
+        # Stopped is over too, but only now: it sent no reply to draw above.
+        n["finished"] = n["finished"] or n.get("stopped", False)
         n["active"] = not n["finished"] and n["lastTs"] is not None and now - n["lastTs"] < SWARM_ACTIVE
 
     # Keep the most recent nodes, plus every ancestor of a kept one.
@@ -1584,7 +1612,8 @@ def codex_open():
 def mark_running(nodes):
     """Set `running` on each node: a session is running while its process lives,
     even when it's idle; subagents and runs, while they work. Open sessions
-    too quiet to be in the window are added."""
+    too quiet to be in the window are added. Returns the agents whose open
+    sessions could be told: for the others, `running` is only a guess."""
     now = time.time()
     claude, codex = claude_open(), codex_open()
     by_id = {n["id"]: n for n in nodes}
@@ -1628,6 +1657,53 @@ def mark_running(nodes):
             last = 0
         cwd = meta.get("cwd") if isinstance(meta.get("cwd"), str) else ""
         nodes.append(quiet_node(key, "codex", cwd, parse_time(meta.get("timestamp")) or last or now, last))
+    return {agent for agent, opened in (("claude", claude), ("codex", codex)) if opened is not None}
+
+
+def open_swarm(minutes):
+    """The swarm without what's over: the sessions that are open now, however
+    quiet, and the subagents, runs and sessions they started that are still
+    going. One that ended stays only while something it started goes on.
+    Sessions of an agent whose processes can't be listed all stay."""
+    now = time.time()
+    graph = swarm(minutes, MAX_AGENTS)
+    known = mark_running(graph["nodes"])
+    by_id = {n["id"]: n for n in graph["nodes"]}
+
+    def is_open(n):
+        return n["kind"] == "session" and (n["running"] or n["agent"] not in known)
+
+    def going(n):
+        quiet = now - n["lastTs"] / 1000
+        if n["kind"] == "session":      # one started by another agent may not be listed as open
+            return is_open(n) or bool(n["parent"]) and not n["finished"] and quiet < SWARM_ACTIVE
+        return n["running"] or n["kind"] == "subagent" and not n["finished"] and quiet < SWARM_QUIET
+
+    def chain(n):
+        """The node, then the agent that started it, up to the first."""
+        out = []
+        while n and n not in out:
+            out.append(n)
+            n = by_id.get(n["parent"])
+        return out
+
+    wanted = set()
+    for n in graph["nodes"]:
+        line = chain(n)
+        tops = [i for i, a in enumerate(line) if is_open(a)]
+        if going(n) and tops:
+            wanted.update(a["id"] for a in line[:tops[-1] + 1])
+    # Open sessions come first, so subagents can't crowd one out.
+    ranked = sorted((n for n in graph["nodes"] if n["id"] in wanted),
+                    key=lambda n: (not is_open(n), -n["lastTs"]))
+    nodes = ranked[:MAX_SWARM_NODES]
+    keep = {n["id"] for n in nodes}
+    for n in nodes:
+        if n["parent"] not in keep:
+            n["parent"] = ""
+    graph["nodes"] = sorted(nodes, key=lambda n: -n["lastTs"])
+    graph["edges"] = [e for e in graph["edges"] if e["from"] in keep and e["to"] in keep]
+    return graph
 
 
 def quiet_node(key, agent, cwd, first, last):
@@ -1649,7 +1725,7 @@ def main():
                 minutes = max(1, min(int(args[args.index("--minutes") + 1]), 7 * 24 * 60))
             except ValueError:
                 pass
-        json.dump(swarm(minutes), sys.stdout)
+        json.dump(open_swarm(minutes), sys.stdout)
         return
     if "--agents" in args:
         hours = 24

@@ -98,7 +98,7 @@ struct SwarmPage: View {
                     }
                     Text(verbatim: swarm.failed && !swarm.loaded
                          ? "Couldn't read the agents' logs."
-                         : "The agents Deckard has seen and the messages between them. Click an agent for details.")
+                         : "The sessions open now, the agents they started and the messages between them. Click an agent for details.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -160,7 +160,7 @@ struct SwarmGraphView: View {
                     }
                 }
                 if swarm.loaded && swarm.graph.nodes.isEmpty {
-                    Text(verbatim: "No agents ran in this time.")
+                    Text(verbatim: "No sessions are open right now.")
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
