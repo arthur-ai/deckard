@@ -673,15 +673,17 @@ def drafters():
 
 
 def drafter(available):
-    """The chosen drafter; with no choice saved, the API for anyone already set
-    up for it, otherwise the first command line that's installed."""
+    """The chosen drafter; with no choice saved, Claude Code if it's installed,
+    then the API for anyone already set up for it, then Codex."""
     settings = read_json(SETTINGS, {})
     chosen = settings.get("drafter") if isinstance(settings, dict) else None
     if chosen in DRAFTERS:
         return chosen
+    if available["claude"]:
+        return "claude"
     if KEY_FILE.exists() or available["api"]:
         return "api"
-    return next((d for d in ("claude", "codex") if available[d]), "api")
+    return "codex" if available["codex"] else "api"
 
 
 def set_drafter(name):

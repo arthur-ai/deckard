@@ -14,8 +14,8 @@ other agents with [ai-detection-spec](https://github.com/arthur-ai/ai-detection-
 
 You need macOS 13 or later, Xcode or Apple's command-line tools (`xcode-select --install`), and
 a `python3` of 3.9 or newer. Apple's command-line tools include one, and so does Homebrew. The
-guard's "Draft rule changes" button drafts with Claude Code or Codex if either is installed and
-signed in (no API key needed), or with the Anthropic API. The API needs
+guard's "Draft rule changes" button drafts with Claude Code by default if it's installed, or with
+Codex (both need you signed in, but no API key), or with the Anthropic API. The API needs
 [uv](https://docs.astral.sh/uv/), to install Anthropic's Python SDK into the guard's private
 environment.
 
@@ -89,10 +89,10 @@ Written while the app had only been built on Linux, where the Swift couldn't be 
 8. Without osquery, **Discover agents** on Agents says how to install it. With it, the scan finishes in about ten seconds and lists the agents this Mac has. Clicking
    one shows the paths it was found at. The result is still there after reopening the app.
 9. Guard, start to finish:
-   - **Set up** installs the SDK (needs uv), and the description box becomes usable.
-   - Paste an API key into the key field with `⌘V`, and save it.
-   - Under **Draft rules with**, switch to Claude Code (and Codex, if installed), draft a change
-     with each, and discard it. Then switch back to Anthropic API.
+   - With no choice saved, **Draft rules with** starts on Claude Code if it's installed. Draft a
+     change with it (and with Codex, if installed), and discard each.
+   - Switch to Anthropic API. **Set up** installs the SDK (needs uv), and the description box
+     becomes usable. Paste an API key into the key field with `⌘V`, and save it.
    - Describe something, for example "flag anything that reads ~/guard-test.txt", and send it
      with `⌘↩`. A review card appears with an ADD row. Switch its action to Block and back to Flag,
      then **Apply** it.
