@@ -123,7 +123,6 @@ final class DiscoverModel: ObservableObject {
 struct AgentsPage: View {
     @EnvironmentObject private var model: AgentsModel
     @EnvironmentObject private var window: WindowModel
-    @ObservedObject private var discover = DiscoverModel.shared
     @ObservedObject private var guardModel = GuardModel.shared
 
     var body: some View {
@@ -134,11 +133,6 @@ struct AgentsPage: View {
                                ? "Couldn't read the agents' logs."
                                : "The coding agents Deckard watches and how many of each are running now. Click one to see its instances and what they did.")
                 Spacer()
-                Button { discover.scan() } label: {
-                    Label(discover.scanning ? "Scanning…" : "Discover agents", systemImage: "arrow.clockwise")
-                }
-                .disabled(discover.scanning)
-                .help("Look for other AI agents installed on this Mac")
                 Picker("", selection: $model.hours) {
                     Text(verbatim: "24 hours").tag(24)
                     Text(verbatim: "7 days").tag(168)
@@ -160,15 +154,10 @@ struct AgentsPage: View {
                 }
                 .card(padding: 0)
             }
-            if !discover.failure.isEmpty {
-                Text(verbatim: discover.failure).foregroundColor(.red).textSelection(.enabled)
-            }
-            if discover.result != nil || !guardModel.error.isEmpty {
-                FoundAgents(result: discover.result, listed: model.listed)
-            }
+            FoundAgents(listed: model.listed)
         }
         .onAppear {
-            discover.loadLast()
+            DiscoverModel.shared.loadLast()
             guardModel.refresh()
         }
     }
@@ -176,47 +165,84 @@ struct AgentsPage: View {
 
 /// What the last scan found that isn't in the main table: one row per agent,
 /// with a button to put the guard in it, which moves it there. A row opens to show what gave the agent away.
+/// With no agents to list, the Discover agents button stands in the section's place.
 struct FoundAgents: View {
-    let result: Discovery?
     /// Ids that have a row in the main table instead.
     let listed: [String]
+    @ObservedObject private var discover = DiscoverModel.shared
     @ObservedObject private var guardModel = GuardModel.shared
     @State private var openId = ""
 
+    private var result: Discovery? { discover.result }
     private var governed: [String: GovernedAgent] { guardModel.status?.agents ?? [:] }
     private var agents: [FoundAgent] {
         (result?.agents ?? []).filter { !listed.contains($0.id) }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: "Also on this machine").font(.headline)
-            if let result = result {
-                TimelineView(.periodic(from: .now, by: 15)) { timeline in
-                    note("Looked for \(Fmt.number(result.known)) known agents with ai-detection-spec \(result.specVersion), \(Ago.text(result.scannedAt, now: timeline.date)). Govern one to check its tool calls against your rules.")
+        if agents.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                discoverButton
+                errors
+                if let result = result {
+                    TimelineView(.periodic(from: .now, by: 15)) { timeline in
+                        note((result.gaps.isEmpty ? "No other known agents found. "
+                              : "No other known agents found in the places that could be checked. ")
+                             + lookedFor(result, now: timeline.date))
+                    }
+                    gaps(result)
                 }
-                .padding(.top, 2)
-                .padding(.bottom, 8)
             }
-            if !guardModel.error.isEmpty {
-                Text(verbatim: guardModel.error).font(.callout).foregroundColor(.red).textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text(verbatim: "Also on this machine").font(.headline)
+                    Spacer()
+                    discoverButton
+                }
+                if let result = result {
+                    TimelineView(.periodic(from: .now, by: 15)) { timeline in
+                        note(lookedFor(result, now: timeline.date) + " Govern one to check its tool calls against your rules.")
+                    }
+                    .padding(.top, 2)
                     .padding(.bottom, 8)
+                }
+                errors.padding(.bottom, 8)
+                ForEach(agents) { agent in
+                    Divider()
+                    row(agent)
+                    if openId == agent.id { evidence(agent) }
+                }
+                if let result = result { gaps(result).padding(.top, 8) }
             }
-            if let result = result, agents.isEmpty {
-                note(result.gaps.isEmpty ? "No other known agents found."
-                     : "No other known agents found in the places that could be checked.")
-            }
-            ForEach(agents) { agent in
-                Divider()
-                row(agent)
-                if openId == agent.id { evidence(agent) }
-            }
-            if let result = result, !result.gaps.isEmpty {
-                note("Couldn't check: " + result.gaps.joined(separator: ", ") + ".").padding(.top, 8)
-            }
+            .card()
         }
-        .card()
+    }
+
+    private var discoverButton: some View {
+        Button { discover.scan() } label: {
+            Label(discover.scanning ? "Scanning…" : "Discover agents", systemImage: "arrow.clockwise")
+        }
+        .disabled(discover.scanning)
+        .help("Look for other AI agents installed on this Mac")
+    }
+
+    /// Why the last scan or the last change to the guard failed.
+    private var errors: some View {
+        ForEach([discover.failure, guardModel.error].filter { !$0.isEmpty }, id: \.self) { error in
+            Text(verbatim: error).font(.callout).foregroundColor(.red).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func lookedFor(_ result: Discovery, now: Date) -> String {
+        "Looked for \(Fmt.number(result.known)) known agents with ai-detection-spec \(result.specVersion), \(Ago.text(result.scannedAt, now: now))."
+    }
+
+    @ViewBuilder private func gaps(_ result: Discovery) -> some View {
+        if !result.gaps.isEmpty {
+            note("Couldn't check: " + result.gaps.joined(separator: ", ") + ".")
+        }
     }
 
     private func note(_ text: String) -> some View {
