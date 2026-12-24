@@ -8,6 +8,20 @@ here=$(cd "$(dirname "$0")" && pwd)
 scripts="$here/../permissions-center-menu"
 app="$here/build/Tool Calls.app"
 
+# From the macOS 27 SDK on, SwiftUI's @State is a macro whose compiler plugin comes
+# with Xcode but not with the command-line tools. Without it, use a macOS 26 SDK.
+tools=$(xcode-select -p)
+if [[ -z "${SDKROOT:-}" && "$tools" == */CommandLineTools ]] &&
+   [[ ! -e "$tools/usr/lib/swift/host/plugins/libSwiftUIMacros.dylib" ]]; then
+  sdk=$(printf '%s\n' "$tools"/SDKs/MacOSX26.*.sdk | sort -V | tail -1)
+  if [[ -d "$sdk" ]]; then
+    export SDKROOT="$sdk"
+    echo "Xcode isn't selected; building with $(basename "$sdk")"
+  else
+    echo "Warning: no macOS 26 SDK in $tools/SDKs. If the build can't find SwiftUIMacros, install Xcode." >&2
+  fi
+fi
+
 swift build -c release --package-path "$here"
 bin=$(swift build -c release --package-path "$here" --show-bin-path)
 

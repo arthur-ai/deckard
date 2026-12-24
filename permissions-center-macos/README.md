@@ -24,8 +24,14 @@ environment.
 open "build/Tool Calls.app"
 ```
 
-Or, during development, `swift run` in this folder. It reads the scripts straight from
-`../permissions-center-menu`. `swift test` checks the parsing, and runs `collect.py` and
+With only the command-line tools, `build.sh` uses their macOS 26 SDK if it's there: from the
+macOS 27 SDK on, SwiftUI needs a compiler plugin that only comes with Xcode. If you have neither
+Xcode nor a macOS 26 SDK and the build can't find `SwiftUIMacros`, install Xcode and select it with
+`sudo xcode-select -s /Applications/Xcode.app`.
+
+Or, during development, `swift run` in this folder. With only the command-line tools, put
+`SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk` in front of it. It reads the scripts straight from
+`../permissions-center-menu`. `swift test` needs Xcode, for XCTest. It checks the parsing, and runs `collect.py` and
 `apply.py status` once each; they read this Mac's agent logs and change nothing.
 
 The app looks for Python in `/opt/homebrew/bin`, then `/usr/local/bin`, then `~/.local/bin`, then

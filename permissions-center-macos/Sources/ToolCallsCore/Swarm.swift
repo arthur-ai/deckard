@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// One agent in the swarm view, from `collect.py --swarm`. Labels, descriptions
