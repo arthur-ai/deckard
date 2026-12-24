@@ -141,6 +141,48 @@ struct GuardPill: View {
 
 // ------------------------------------------------------------------ popup
 
+/// The menu-bar item's popup. SwiftUI has no way to close a MenuBarExtra
+/// window, and showing another window doesn't close it.
+@MainActor
+enum MenuPopup {
+    fileprivate static weak var window: NSWindow?
+
+    /// Close the popup and open the main window on `page`.
+    static func leave(for page: Page, event: String? = nil) {
+        close()
+        MainWindowController.shared.show(page: page, event: event)
+    }
+
+    private static func close() {
+        let popup = window
+        // As a second click on the owl would, so the next click opens the
+        // popup again. The item is found by name: SwiftUI doesn't hand it out.
+        let key = "statusItem"
+        for bar in NSApp.windows where bar.responds(to: Selector((key))) {
+            if let button = (bar.value(forKey: key) as? NSStatusItem)?.button, button.state == .on {
+                button.performClick(nil)
+                break
+            }
+        }
+        // In case that only switched the owl off.
+        DispatchQueue.main.async {
+            if let popup = popup, popup.isVisible { popup.orderOut(nil) }
+        }
+    }
+
+    /// Notes which window the popup is in.
+    struct WindowReader: NSViewRepresentable {
+        final class Reader: NSView {
+            override func viewDidMoveToWindow() {
+                super.viewDidMoveToWindow()
+                if let window = window { MenuPopup.window = window }
+            }
+        }
+        func makeNSView(context: Context) -> Reader { Reader() }
+        func updateNSView(_ view: Reader, context: Context) {}
+    }
+}
+
 /// The card the menu-bar item opens: the day's totals per agent by kind of
 /// action, the newest guarded actions, and the ways into the window.
 struct PopupView: View {
@@ -167,6 +209,7 @@ struct PopupView: View {
             buttons
             footer
         }
+        .background(MenuPopup.WindowReader())
         .padding(14)
         .frame(width: 360)
         .help(Fmt.plural(stats.total, "%1 tool call in the last 24 hours", "%1 tool calls in the last 24 hours"))
@@ -232,14 +275,14 @@ struct PopupView: View {
     private var buttons: some View {
         HStack(spacing: 8) {
             Button {
-                MainWindowController.shared.show(page: .live)
+                MenuPopup.leave(for: .live)
             } label: {
                 Text(verbatim: "Open tool calls").frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             Button {
-                MainWindowController.shared.show(page: .protected)
+                MenuPopup.leave(for: .protected)
             } label: {
                 Text(verbatim: "Govern").frame(maxWidth: .infinity)
             }
@@ -339,7 +382,7 @@ struct GuardedPopupRow: View {
 
     var body: some View {
         Button {
-            MainWindowController.shared.show(page: .guarded, event: item.id)
+            MenuPopup.leave(for: .guarded, event: item.id)
         } label: {
             HStack(alignment: .top, spacing: 8) {
                 OutcomeChip(outcome: item.outcome)
