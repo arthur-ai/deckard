@@ -1,0 +1,7 @@
+# deckard agent-guard (installed by Deckard; remove it from Deckard's Agents page)
+[[plugins]]
+name = "deckard-agent-guard"
+type = "stdio"
+command = "__PYTHON__"
+args = ["-I", "__PLUGIN__"]
+enabled = true

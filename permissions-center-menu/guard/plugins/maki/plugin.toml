@@ -1,0 +1,15 @@
+# deckard agent-guard (installed by Deckard; remove it from Deckard's Agents page)
+# Maki only lets a plugin guard a tool whose permissions it also holds, so all are granted.
+min_maki_version = "0.5.7"
+
+[permissions]
+fs_read = true
+fs_write = true
+net = true
+run = true
+env = true
+session_read = true
+session_write = true
+session_settings = true
+agent = false
+input = false

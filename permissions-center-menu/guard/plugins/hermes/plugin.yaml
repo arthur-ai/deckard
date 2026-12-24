@@ -1,0 +1,6 @@
+# deckard agent-guard (installed by Deckard; remove it from Deckard's Agents page)
+name: deckard-guard
+version: "1.0.0"
+description: Checks every tool call with Deckard before it runs.
+provides_hooks:
+  - pre_tool_call
